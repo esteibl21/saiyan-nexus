@@ -1,0 +1,18 @@
+body .ink202{--tint202:color-mix(in srgb,var(--ki202) calc(var(--strength202)*92%),#101424);--dim202:color-mix(in srgb,var(--ki202) calc(var(--strength202)*38%),#111524);--surface202:linear-gradient(125deg,#101624 20%,var(--dim202) 95%)}
+.ink202[data-energy202=gold],.ink202[data-energy202=red]{--surface202:linear-gradient(100deg,#0a0e18ed 5%,#101321b8 48%,transparent 86%),repeating-conic-gradient(from 195deg at 80% 135%,transparent 0 3deg,var(--dim202) 3.5deg 5deg,transparent 5.5deg 12deg),radial-gradient(ellipse at 80% 145%,var(--light202) -18%,var(--tint202) 17%,var(--dim202) 40%,#0e1320 74%)}
+.ink202[data-energy202=blue]{--surface202:linear-gradient(94deg,#0a101ce8,transparent 80%),linear-gradient(148deg,#0c1522 20%,var(--dim202) 44%,var(--tint202) 48%,color-mix(in srgb,var(--light202) calc(var(--strength202)*100%),#19344b) 50%,var(--tint202) 52%,#14263b 57%,#0c1522 75%)}
+.ink202[data-energy202=violet]{--surface202:linear-gradient(95deg,#0d1120eb 12%,transparent 93%),repeating-radial-gradient(ellipse at 102% 110%,var(--dim202) 0 10px,var(--tint202) 11px 13px,#101523 16px 31px)}
+.ink202[data-energy202=storm]{--surface202:linear-gradient(96deg,#101521ef 7%,transparent 82%),conic-gradient(from 15deg at 78% 46%,transparent 0 24deg,var(--tint202) 25deg 31deg,transparent 32deg 201deg,var(--tint202) 202deg 208deg,transparent 209deg),conic-gradient(from 3deg at 76% 55%,transparent 0 32deg,var(--tint202) 33deg 39deg,transparent 40deg 211deg,var(--tint202) 212deg 218deg,transparent 219deg),linear-gradient(140deg,#0c1420,var(--dim202))}
+.ink202[data-edge202=manga]{border-radius:2px 15px 2px 13px!important}
+.ink202[data-edge202=electric]{border-style:dashed solid!important}
+.ink202.aura201{animation:edge202 2.4s ease-in-out infinite alternate}
+@keyframes edge202{from{border-color:var(--ki202)}to{border-color:var(--light202);box-shadow:inset 0 0 13px var(--ki202)}}
+@media(prefers-reduced-motion:reduce){.ink202.aura201{animation:none}}
+body.editing202{padding-bottom:min(50vh,380px)!important}
+.editing202 .picked202{outline:3px dashed #fff676!important;outline-offset:-4px!important}
+.live202{position:fixed;z-index:30000;bottom:0;right:0;width:min(100%,410px);box-sizing:border-box;max-height:48dvh;overflow:auto;overscroll-behavior:contain;background:#101a2a;color:#fff;border:1px solid #547499;border-top:3px solid #ffc64d;border-radius:10px 10px 0 0;padding:7px 12px max(8px,env(safe-area-inset-bottom));box-shadow:0 -4px 20px #0009;font:14px system-ui}
+.live202 header,.live202 footer{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.live202 header strong{font-size:16px}.live202 label{display:block;font-size:12px;margin:4px 0}.live202 select,.live202 input{width:100%;max-width:100%;box-sizing:border-box;display:block}
+.live202 select,.live202 button{font:inherit;color:white;background:#1a293e;border:1px solid #55718f;border-radius:5px;padding:4px 6px;min-height:32px}.live202 footer{margin-top:5px}.live202 [data-save]{color:#151619;background:#ffcf62}
+.livegrid202,.live202 [data-hero]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.live202 [hidden]{display:none!important}.audio202 iframe{border:0;width:100%}.audio202 a,.audio202 small{display:block;margin:8px 0}
