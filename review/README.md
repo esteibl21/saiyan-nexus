@@ -1,5 +1,13 @@
 # V1.4 review
 
+## Lookout and food scanner
+
+![Previous and updated Progress at 393 × 852](lookout-comparison.jpg)
+
+The Lookout now fits the phone width, revealing more of the approach to the tower. Theme Studio includes the original scenes and character artwork, independent foreground and background sizing, and horizontal and vertical positioning. [Background controls](mobile/22-theme-background.png)
+
+The browser submitted the bundled taco image to the local classifier, selected a USDA taco preparation, changed the serving to 150 g, confirmed it and reopened the saved entry. A separate live preview check looked up GTIN 3017620422003 in Open Food Facts and logged a 25 g serving. [Photo suggestions](mobile/20-food-photo-suggestions.png) · [Serving review](mobile/21-scanner-serving.png) · [Service setup](../scanner/README.md)
+
 ## Character framing
 
 ![Upper-body crops on Home, Training, Nutrition and Groceries](character-framing.jpg)
@@ -44,9 +52,9 @@ These are Chromium viewport captures from the running app. The primary screens u
 
 ## Browser checks
 
-**14 of 14 tests passed** in 74.525 seconds on Chromium 156.0.8078.79 (Linux), serving the extracted ZIP from application commit `eb15871`. The offline cache revision check passed. Node parsed the 31 inline scripts, both active JavaScript files and the service worker. [Test output](test-results.txt)
+**18 of 18 tests passed** against the extracted ZIP from application commit `e052f74`. Chromium 156.0.8078.79 ran the 15 app tests in 102.818 seconds and the three scanner integration tests in 21.983 seconds. The offline cache revision check passed. Node parsed the 31 inline scripts, all three active JavaScript files and the service worker. [Test output](test-results.txt)
 
-The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All nineteen saved captures use 393 × 852.
+The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All 22 saved captures use 393 × 852.
 
 | Area | Checks |
 | --- | --- |
@@ -70,8 +78,10 @@ node --check nexus14.js
 node --check movement14.js
 node --check sw.js
 NEXUS_SCREENSHOTS=review/mobile python3 tests/browser.py
+# After scanner setup, run with Playwright and the scanner dependencies in the same environment.
+NEXUS_SCREENSHOTS=review/mobile python3 tests/food_service.py
 ```
 
-Physical iOS and Android installation, hardware camera capture, audible playback and a live Open Food Facts response remain unverified. The scanner test used an uploaded image. The gesture test used Chromium touch input.
+Physical iOS and Android installation, hardware camera capture and audible playback remain unverified. Camera image processing was exercised with uploaded meal and barcode images. The gesture test used Chromium touch input.
 
 [Regression suite](../tests/browser.py)

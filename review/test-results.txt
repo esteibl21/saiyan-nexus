@@ -1,8 +1,9 @@
-Application revision eb15871
-Tested the extracted static ZIP (6105134 bytes, 164 files)
-SHA-256 4d3a91639182c052efe99449bfacb2701dfc99230b19bdd4209191fddfb44050
+Application revision e052f74
+Tested the extracted ZIP (6211693 bytes, 172 files)
+SHA-256 f39e31567b1c45458baf05c4a92fe29e9a5c9a416f9fcd184680e077e14a17b0
 
 Chromium 156.0.8078.79
+test_background_artwork (browser.MobileTests.test_background_artwork) ... ok
 test_character_framing (browser.MobileTests.test_character_framing) ... ok
 test_character_roster_and_scan_actions (browser.MobileTests.test_character_roster_and_scan_actions) ... ok
 test_dashboard_and_navigation (browser.MobileTests.test_dashboard_and_navigation) ... ok
@@ -19,8 +20,23 @@ test_v14_update_with_open_workout (browser.MobileTests.test_v14_update_with_open
 test_worlds_and_feature_navigation (browser.MobileTests.test_worlds_and_feature_navigation) ... ok
 
 ----------------------------------------------------------------------
-Ran 14 tests in 74.525s
+Ran 15 tests in 102.818s
 
 OK
 
-Offline inventory verified (161 cached assets). The 31 inline scripts, active JavaScript and service worker parsed successfully.
+Scanner integration suite
+test_api_validation_and_manual_search (__main__.ScannerTests.test_api_validation_and_manual_search) ... ok
+test_barcode_image_serving_and_network_error (__main__.ScannerTests.test_barcode_image_serving_and_network_error) ... ok
+test_meal_photo_to_logged_portion (__main__.ScannerTests.test_meal_photo_to_logged_portion) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 21.983s
+
+OK
+
+Private preview verification
+Live lookup: Nutella 134.8 kcal for 25 g
+Verified source, portion, stored food and total on reload. Both preview scopes serve the packaged shell and all 162 cached assets.
+
+The Food-101 weights were downloaded and verified by the packaged setup script.
+Offline inventory verified (162 cached assets). The 31 inline scripts, three active JavaScript files and service worker parsed successfully. All 22 gallery captures are 393 × 852.
