@@ -27,15 +27,11 @@ body.rb-mode:not(.rb-tools) #main,body.rb-mode:not(.rb-tools) #rb-back,.rb-tools
 .rb-frame:before,.rb-frame:after{content:'';position:absolute;pointer-events:none;width:27px;height:5px;border-top:2px solid var(--edge);top:-1px;left:6px;filter:drop-shadow(0 0 3px var(--accent));transform:skew(-38deg)}
 .rb-frame:after{top:auto;left:auto;bottom:-1px;right:6px;transform:rotate(180deg) skew(-38deg)}
 .rb-panel[data-border=gold]{--edge:#ffca63}.rb-panel[data-border=blue]{--edge:#71bfff}.rb-panel[data-border=plain]{border-radius:3px;box-shadow:none}.rb-panel[data-border=none]{border-color:transparent;box-shadow:none}.rb-panel:is([data-border=none],[data-border=plain]):before,.rb-panel:is([data-border=none],[data-border=plain]):after{display:none}
-.rb-panel[data-energy]{background-image:linear-gradient(120deg,transparent 15%,color-mix(in srgb,var(--energy) 28%,transparent) 51%,transparent 64%);background-color:color-mix(in srgb,var(--surface) var(--alpha),transparent);background-size:145% 100%}
-.rb-panel[data-energy=storm]{background-image:repeating-linear-gradient(115deg,transparent 0 30px,#9ab8ff30 32px,transparent 34px 62px)}
-.rb-panel[data-energy=disc]{background-image:radial-gradient(ellipse at 85% 54%,transparent 10%,#ffdb5866 14%,transparent 20%)}
-.rb-panel[data-animate=true]{animation:energy 2.8s ease-in-out infinite alternate}@keyframes energy{to{background-position:90% 50%;box-shadow:inset 0 0 16px color-mix(in srgb,var(--energy) 45%,transparent)}}
 .rb-row,.rb-shoprow,.rb-actions,.nx-session-actions,.nx-set-inputs{display:flex;align-items:center;gap:8px}.rb-between,.rb-shoprow{justify-content:space-between}.rb-grow{flex:1}.rb-bar{height:6px;background:#1d2c41;border:1px solid #8192ae6e;border-radius:9px;overflow:hidden}.rb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff5e16,var(--accent));box-shadow:0 0 8px var(--accent)}
 .power{display:flex;align-items:center;gap:8px;--edge:#f7bd54;--surface:#25180f}.power img{width:48px;height:48px;border-radius:50%}.power>div{min-width:0;flex:1}.power b{font:italic 900 28px/1 Arial;color:#ffcd62}.power .rank{font-size:10px;color:#ffe5ad}.power .xp{font-size:9px}.power .rb-bar{margin:3px 0}
 .scene .power{position:absolute;bottom:13px;left:13px;width:51%;margin:0;padding:7px 10px}
 [data-page=training]>.scene{background:linear-gradient(90deg,#250c1740,#15081540),url(theme-red.jpg) center/cover}
-[data-page=training]>.scene:not([data-custom]) .scene-art{width:59%;left:auto;right:2%;object-position:center 46%!important;mask-image:linear-gradient(90deg,transparent,#000 13%,#000 88%,transparent)}
+[data-page=training]>.scene:not([data-custom]) .scene-art{width:59%;left:auto;right:2%;mask-image:linear-gradient(90deg,transparent,#000 13%,#000 88%,transparent)}
 [data-page=training] .scene .power{width:auto;max-width:53%;padding:5px 8px;bottom:15px}
 [data-page=training] .scene .power img{width:31px;height:31px}[data-page=training] .scene .power .xp,[data-page=training] .scene .power .rb-bar{display:none}[data-page=training] .scene .power b{font-size:19px}
 [data-page=training] .wordmark>strong{font-size:clamp(27px,7.8vw,44px)!important}
@@ -84,7 +80,7 @@ body.rb-mode:not(.rb-tools) #main,body.rb-mode:not(.rb-tools) #rb-back,.rb-tools
 @keyframes battle-glint{0%,68%,100%{opacity:0}76%{opacity:.47}85%{opacity:.08}91%{opacity:.33}}@keyframes chamber-lamp{from{opacity:.12}to{opacity:.76}}@keyframes scouter-sweep{from{background-position:0 105%}to{background-position:0 -5%}}
 body[data-hud-motion=off] :is(.environment.energy-field,.rb-panel[data-animate=true]){animation:none}
 
-.console[data-page=nutrition]>.scene:not([data-custom]) .scene-art,.console[data-page=groceries]>.scene:not([data-custom]) .scene-art{object-position:83% center!important}
+.console[data-page=nutrition]>.scene:not([data-custom]) .scene-art,.console[data-page=groceries]>.scene:not([data-custom]) .scene-art{object-position:83% center}
 .console .meal-placeholder{font-size:28px;padding:8px}
 #rb-dialog .expand-preview{float:right;font-size:12px;margin:0 0 4px}
 #rb-dialog .live-preview{clear:both}
@@ -131,7 +127,7 @@ body[data-hud-motion=off] :is(.environment.energy-field,.rb-panel[data-animate=t
 .scene .scene-shortcut { right: 10px; }
 .rb-frame:not([data-border=none],[data-border=plain])::before {
   inset: -1px; width: auto; height: auto; transform: none; filter: none;
-  border: 10px solid transparent; border-image: url(rb-frame.svg) 18 stretch;
+  border: var(--frame-width,10px) solid transparent; border-image: url(rb-frame.svg) 18 stretch;
 }
 .rb-frame[data-border=blue]::before,
 [data-page=groceries] .rb-frame:not([data-border])::before { border-image-source: url(rb-frame-blue.svg); }
@@ -230,3 +226,63 @@ exercise-demo { display: block; width: 100%; max-width: 420px; margin-inline: au
 .nx-motion > a { grid-column: 1 / -1; }
 .nx-session .nx-active-set { border-top: 2px solid #f1a146; }
 .nx-motion .anatomy { width: 50px; }
+
+.console[data-plain=true]::before, .console[data-plain=true] > .horizon { display: none; }
+.with-art, .styled-element[data-energy] { position: relative; isolation: isolate; }
+.surface-art { position: absolute; inset: 0; pointer-events: none; background: center/cover; z-index: -1; border-radius: inherit; }
+.rb-panel[data-energy]::after, .styled-element[data-energy]::after {
+  content: ''; display: block; pointer-events: none; position: absolute; inset: 0; width: auto; height: auto;
+  border: 0; border-radius: inherit; transform: none; filter: none;
+  background: linear-gradient(110deg, transparent 20%,color-mix(in srgb,var(--energy) 23%,transparent) 52%, transparent 72%);
+  background-size: 170% 100%;
+}
+[data-energy=storm]::after { background-image: repeating-linear-gradient(118deg,transparent 0 25px,#94c7ff50 27px,transparent 30px 61px) !important; }
+[data-energy=disc]::after { background-image: radial-gradient(ellipse at 80% 50%,transparent 12%,#ffc44555 16%,transparent 22%) !important; }
+@media(prefers-reduced-motion:no-preference) {
+  body:not([data-hud-motion=off]) [data-animate=true]::after { animation: panel-surge 3s ease-in-out infinite alternate; }
+}
+@keyframes panel-surge { from {background-position: 0 50%;opacity: .5} to {background-position: 100% 50%;opacity: 1} }
+#rb-dialog.studio-dialog { padding: 0; background: #020711e6; }
+#rb-dialog .studio {
+  width: min(100%,560px); height: 100%; padding: 0 12px 8px;
+  border-radius: 0 !important; background: linear-gradient(160deg,#132338,#050e1e 64%) !important;
+}
+.studio-head {
+  margin: 0 -12px 6px; padding: 44px 44px 13px 16px; border-radius: 0;
+  background: linear-gradient(90deg,#071022d9,transparent 84%),url(battlefield.webp) center 34%/cover;
+  border-bottom: 2px solid #c8934d;
+}
+#rb-dialog .studio-head h2 { font: italic 700 42px/.98 'Barlow Condensed',sans-serif !important; }
+#rb-dialog .theme-list { gap: 6px; }
+#rb-dialog .theme-choice {
+  position: relative; width: 100%; display: grid; grid-template-columns: 39% minmax(0,1fr);
+  align-items: center; gap: 10px; padding: 0 23px 0 0; text-align: left;
+  background: linear-gradient(115deg,#102536,#081321); border: 1px solid var(--halo); border-radius: 10px 3px;
+}
+#rb-dialog .theme-choice img { width: 100%; height: 69px; object-fit: cover; }
+#rb-dialog .theme-choice b { font: italic 700 22px/.98 'Barlow Condensed',sans-serif; }
+#rb-dialog .theme-choice small { margin-top: 4px; font-size: 11px; }
+.theme-choice::after {
+  position: absolute; top: 6px; right: 7px; content: ''; width: 15px; height: 15px;
+  border: 1px solid #a9c4d8; border-radius: 50%; color: #ffd047; text-align: center; font-size: 12px;
+}
+.theme-choice.chosen::after { content: '✓'; border-color: #ffd047; }
+#rb-dialog .studio-nav {
+  display: grid; grid-template-columns: repeat(5,1fr); padding: 4px;
+  border: 1px solid var(--accent); background: #071424; border-radius: 8px 2px;
+}
+#rb-dialog .studio-nav button { padding: 2px; border-color: transparent; background: transparent; font-size: 9px; }
+#rb-dialog .studio-nav button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: #253045; }
+#rb-dialog .studio-nav img { width: 38px; height: 31px; object-fit: contain; margin: auto; }
+#rb-dialog .studio > .kicker { margin: 11px 0 5px; }
+#rb-dialog .studio > .expand-preview { margin: 3px 0 6px; font-size: 12px; }
+#rb-dialog .studio-group { padding: 10px 0; }
+#rb-dialog .art-library { padding: 8px 0; }
+.art-option[aria-pressed=true] { outline: 2px solid var(--accent); }
+.studio .crop-preview { min-height: 0; padding: 0; overflow: hidden; margin: 8px 0; }
+.studio .crop-preview > .scene { margin: 0; height: 165px; touch-action: none; cursor: grab; }
+.studio .crop-preview:active > .scene { cursor: grabbing; }
+.studio .field input[type=range] { accent-color: var(--accent); padding: 5px 0; min-height: 28px; }
+.studio-status:empty { display: none; }
+#rb-dialog .studio-actions { bottom: -8px; z-index: 2; padding: 8px 0; }
+#rb-dialog .studio-actions .nx-gold { font-size: 21px; }

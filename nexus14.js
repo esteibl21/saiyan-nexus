@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const artURL=nexusAsset;
+const artURL=path=> typeof path==='string' && path.startsWith('nx-art:') ? S.nexusArtwork14?.[path] || '' : nexusAsset(path);
 const nexus=document.documentElement.dataset.edition==='nexus',brand=nexus?'Saiyan Nexus':'Ascension X',q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],el=(tag,cl,txt)=>{const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;return n},btn=(txt,fn,cl='')=>{let b=el('button',cl,txt);b.type='button';b.onclick=fn;return b},num=n=>Number.isFinite(+n)?Math.round(+n*10)/10:0,fmt=n=>num(n).toLocaleString(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),pageMap={home:'home',training:'daily',nutrition:'nutritionlog',groceries:'shop',progress:'progress'},titles={home:'SAIYAN TRAINING',training:'GRAVITY CHAMBER',nutrition:'SENZU BEAN STATION',groceries:'CAPSULE CORP',progress:'TRAINING PROGRESS'};
 const shell=el('div');shell.id='rb-screen';shell.classList.add('console');if(nexus)shell.classList.add('rb-nexus');document.body.append(shell);const dock=el('div','rb-footer');dock.id='rb-dock';document.body.append(dock);const back=el('div');back.id='rb-back';back.append(btn('‹ Back to dashboard',()=>go(page)));document.body.prepend(back);document.body.classList.add('rb-mode');
 let page='home',sub={training:'Today',nutrition:'Today',groceries:'Shopping List',progress:'Overview'},tools=false,draft=null,rendering=false;
@@ -27,14 +27,26 @@ function card(id,frame=false){
  const c=el('div','rb-panel'+(frame?' rb-frame':''));c.dataset.card=id;applyStyle(c,styleFor(id));return c
 }
 function applyStyle(c,st){
- if(st.fill||st.background)c.classList.add('painted');
- 
+ const opacity = (st.alpha ?? 90) + '%';
+ const tint = color => 'color-mix(in srgb,' + color + ' ' + opacity + ',transparent)';
  if(st.border)c.dataset.border=st.border;
- if(st.background&&(!st.fill||st.fill==='solid'))c.style.setProperty('--surface',st.background);
- if(st.fill==='gradient')c.style.backgroundImage='linear-gradient(125deg,'+(st.background||'#101a2d')+','+(st.end||'#394a68')+')';
- if(st.fill==='art'&&st.picture)c.style.backgroundImage='url('+JSON.stringify(artURL(st.picture))+')';
- if(st.alpha!=null)c.style.setProperty('--alpha',st.alpha+'%');if(st.thickness!=null)c.style.borderWidth=st.thickness+'px';if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
- if(st.energy&&st.energy!=='none'){c.dataset.energy=st.energy;c.dataset.animate=String(!!st.animate);c.style.setProperty('--energy',palette[st.energy]||'#ffdc45')}
+ if(st.alpha!=null)c.style.setProperty('--alpha',opacity);
+ if(st.thickness!=null){
+   c.style.borderWidth=st.thickness+'px';
+   c.style.setProperty('--frame-width',st.thickness*4+'px');
+ }
+ if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
+ if(st.fill==='solid'||(!st.fill&&st.background))c.style.background=tint(st.background||'#101a2d');
+ if(st.fill==='gradient')c.style.background='linear-gradient(125deg,'+tint(st.background||'#101a2d')+','+tint(st.end||'#394a68')+')';
+ if(st.fill==='art'&&st.picture){
+   const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
+   art.style.backgroundImage='url('+JSON.stringify(artURL(st.picture))+')';
+   art.style.opacity=(st.alpha??100)/100;c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
+ }
+ if(st.energy&&st.energy!=='none'){
+   c.dataset.energy=st.energy;c.dataset.animate=String(!!st.animate);
+   c.style.setProperty('--energy',palette[st.energy]||'#ffdc45');
+ }
  return c
 }
 function bar(value,max,cls=''){const e=el('div','rb-bar '+cls),i=el('i');i.style.width=(max>0?clamp(value/max*100,0,100):0)+'%';e.append(i);return e}
@@ -48,18 +60,19 @@ const scenes={
 const defaultArt=()=>scenes[page][3];
 function backdrop(){
  const t=draft||pageTheme(page),scene=scenes[page];
- shell.style.setProperty('--accent',scene[5]);document.body.style.setProperty('--accent',scene[5]);
+ shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
  const layer=el('div','environment');layer.style.backgroundImage='url('+JSON.stringify(artURL(t.art||scene[4]))+')';
- if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}layer.style.backgroundPosition=(t.x??50)+'% '+(t.y??55)+'%';layer.style.opacity=t.fullPage===false?0:(t.backgroundStrength??67)/100;shell.append(layer)
+ if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}layer.style.backgroundPosition=(t.x??50)+'% '+(t.y??50)+'%';layer.style.transform='scale('+(t.zoom??1)+')';layer.style.transformOrigin=layer.style.backgroundPosition;layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??67)/100;shell.append(layer)
 }
 function scoreInfo(){
  const rows=allStats(),xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
  const ranks=['Base Saiyan','Kaioken','Super Saiyan','Super Saiyan 2','Super Saiyan 3','Super Saiyan Blue','Ultra Instinct Sign','Ultra Instinct','Mastered Ultra Instinct'];
  return {xp,rank:ranks[Math.min(8,Math.floor(xp/500))]}
 }
+function sceneX(theme){return !theme.art && ['nutrition','groceries'].includes(page)?83:50}
 function header(){
  const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
- im.src=artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??50)+'% '+(t.y??50)+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ im.src=artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??sceneX(t))+'% '+(t.y??50)+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]),el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');h.append(im,logo,menuButton);
  const shortcuts = {
@@ -268,57 +281,291 @@ function elements(){
  const entries=[...shell.querySelectorAll('.wordmark,.scene-art,.rb-cta,.tiles button,.mission .mini-cta,.rb-nline,.rb-foodrow,.rb-exrow,.rb-bar,.scan-row button')];
  const counts=new Map();for(const n of entries){
  const group=n.closest('[data-card]')?.dataset.card||page;
- const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
+ const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('.metric-name')?.lastChild.textContent||n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
  const base=group+' / '+label,idx=(counts.get(base)||0)+1;counts.set(base,idx);n.dataset.element=base+(idx>1?' '+idx:'');
  const st=theme.cards?.[n.dataset.element];if(st){n.classList.add('styled-element');applyStyle(n,st)}
  }
 }
-function draw(){if(tools){drawDock();return;}shell.replaceChildren();shell.dataset.page=page;const t=draft||pageTheme(page);shell.style.background=t.pageColor||'';backdrop();header();({home,training,nutrition,groceries,progress})[page]();elements();drawDock()}
+function draw(){if(tools){drawDock();return;}shell.replaceChildren();shell.dataset.page=page;const t=draft||pageTheme(page);shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';backdrop();header();({home,training,nutrition,groceries,progress})[page]();elements();drawDock()}
 function drawDock(){const active=tools?(['daily','weekly','training','exercises','exercise','guide'].includes(view)?'training':['nutritionlog','daymeals','shakes','snacks','dinners','routine'].includes(view)?'nutrition':['shop','meals'].includes(view)?'groceries':view==='progress'?'progress':'home'):page;dock.replaceChildren();Object.keys(pageMap).forEach((p,i)=>{const b=btn('',()=>{const modal=q('#rb-dialog');if(modal?.matches('.nx-session,.studio-dialog'))(modal.querySelector('.studio-head .gear')||q('button',modal))?.click();if(modal?.isConnected) modal.remove();if(active!==p)window.ascShortcut?.(b);go(p)},p===active?'rb-selected':'');const icon=el('img','rb-nav-art');icon.src=artURL('nav'+i+'.jpg');icon.alt='';icon.draggable=false;b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1)));b.setAttribute('aria-current',p===active?'page':'false');dock.append(b)})}
 
-function studio(){
- const origin=page,copy=x=>JSON.parse(JSON.stringify(x||{})),pending={}, {a,d}=dialog('Theme Studio');a.classList.add('studio');d.classList.add('studio-dialog');
- let target='all';draft=copy(pageTheme(page));
- const rebuild=()=>{
- a.replaceChildren(); const head=el('div','studio-head');head.append(el('small','kicker','Saiyan Nexus'),el('h2','','Theme Studio'),btn('×',cancel,'gear'));a.append(head);
- const field=(label,input,parent=a)=>{const l=el('label','field',label);l.append(input);parent.append(l);return input};
- const select=(options,value,change)=>{const s=el('select');options.forEach(([v,n])=>s.add(new Option(n,v)));s.value=value;s.onchange=()=>change(s.value);return s};
- const scope=select([...Object.keys(scenes).map(p=>[p,p[0].toUpperCase()+p.slice(1)]),['all','Entire application']],all?'all':page,v=>{pending[page]=copy(draft);all=v==='all';page=all?origin:v;view=pageMap[page];draft=copy(pending[page]||pageTheme(page));target='all';rebuild()});field('Apply to',scope);
- const list=el('div','theme-list');for(const [id,title,caption,img] of [['home','Saiyan Ascension','Golden aura · Battlefield','theme-gold.jpg'],['training','Gravity Chamber','Crimson glow · Capsule Corp','theme-red.jpg'],['progress','Hyperbolic Time Chamber','Blue energy · The Lookout','chamber.jpg']]){
- const b=btn('',()=>{draft.pageEnergy='';draft.plain=false;draft.fullPage=true;draft.art=id==='training'&&page==='training'?scenes.training[3]:img;draft.x=50;draft.y=50;draft.zoom=1;draft.all={...draft.all,border:id==='progress'?'blue':'gold',energy:{home:'gold',training:'red',progress:'blue'}[id]};rebuild()},'theme-choice');b.style.setProperty('--halo',scenes[id][5]);if((draft.art||defaultArt())===img||!draft.art&&page===id||draft.art===scenes.training[3]&&id==='training')b.classList.add('chosen');const pic=el('img');pic.src=artURL(img);pic.alt='';const label=el('div');label.append(el('b','',title),el('small','',caption));b.append(pic,label);list.append(b)
- }a.append(list);
- const details=(label,open=false)=>{const x=el('details','studio-group');x.open=open;x.append(el('summary','',label));a.append(x);return x};
- const pv=el('div','live-preview'),expand=btn('Full-page preview',()=>{const full=d.classList.toggle('expanded-preview');expand.textContent=full?'Back to editor':'Full-page preview';expand.setAttribute('aria-expanded',String(full));pv.scrollTop=0});expand.classList.add('expand-preview');expand.setAttribute('aria-expanded','false');a.append(el('small','kicker','Live page preview'),expand,pv);
- const art=details('Artwork & crop');field('Character-free energy scene',select([['','Character scene'],['storm','Lightning storm'],['gold','Golden aura'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc']],draft.pageEnergy||'',v=>{draft.pageEnergy=v;draft.plain=false;draft.fullPage=true;refresh()}),art);const plain=el('input');plain.type='checkbox';plain.checked=!!draft.plain;plain.onchange=()=>{draft.pageEnergy='';draft.plain=plain.checked;draft.fullPage=!plain.checked;refresh()};field('Plain page background',plain,art);const base=el('input');base.type='color';base.value=draft.pageColor||'#101828';base.oninput=()=>{draft.pageColor=base.value;refresh()};field('Page color',base,art);const options=el('div','rb-options');for(const file of ['','theme-gold.jpg','theme-red.jpg','chamber.jpg','art/chamber-vegeta.webp','korin.jpg','bulma.jpg','goku.jpg','gohan-ssj2.jpg','piccolo.jpg','trunks.jpg','frieza.jpg','perfect-cell.jpg','android-16.jpg','android-17.jpg','android-18.jpg','chi-chi.jpg','videl.jpg','launch.jpg','goten.jpg','krillin.jpg','majin-buu.jpg','art/capsule-horizon.webp']){
- const label=file?file.split('/').pop().split('.')[0].replaceAll('-',' '):'Page original',b=btn('',()=>{draft.pageEnergy='';draft.plain=false;draft.fullPage=true;draft.art=file;draft.zoom=1;draft.x=draft.y=50;refresh()},'art-option'),img=el('img');img.src=artURL(file||defaultArt());img.alt='';b.append(img,el('small','',label));options.append(b)
- }art.append(options);const up=el('input');up.type='file';up.accept='image/*';up.onchange=async()=>{if(up.files[0]){try{draft.art=await compactPhoto201(up.files[0],1100);draft.plain=false;draft.pageEnergy='';draft.fullPage=true;draft.x=draft.y=50;draft.zoom=1;refresh()}catch(error){alert(error.message)}}};field('Upload artwork',up,art);
- const setRange=(label,key,min,max,step,obj,fallback,parent)=>{const r=el('input');r.type='range';Object.assign(r,{min,max,step,value:obj()[key]??fallback});r.oninput=()=>{obj()[key]=+r.value;refresh()};field(label,r,parent);return r};
- setRange('Zoom','zoom',1,4,.05,()=>draft,1,art);setRange('Horizontal crop','x',0,100,1,()=>draft,50,art);setRange('Vertical crop','y',0,100,1,()=>draft,50,art);setRange('Scene visibility','backgroundStrength',0,100,1,()=>draft,67,art);
- const cfg=details('Customize selected element');const cur=()=>target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
- function fields(){
- cfg.replaceChildren(el('summary','','Customize · '+(target==='all'?'All panels':target)));
- field('Element',select([['all','All panels'],...[...new Set(qa('[data-card],[data-element]',shell).map(c=>c.dataset.element||c.dataset.card))].map(x=>[x,x])],target,v=>{target=v;fields();refresh()}),cfg);
- const prop=(label,key,opts,defaultVal)=>field(label,select(opts,cur()[key]??defaultVal,v=>{cur()[key]=v;refresh()}),cfg);
- prop('Border','border',[['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['plain','Plain'],['none','None']],'original');
- prop('Energy','energy',[['none','None'],['gold','Super Saiyan aura'],['storm','SSJ2 lightning'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc'],['red','Kaio-ken'],['green','Legendary aura']],'none');
- prop('Background','fill',[['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork']],'default');
- for(const [key,label,def] of [['background','Color','#101a2d'],['end','Gradient end','#394a68']]){const c=el('input');c.type='color';c.value=cur()[key]||def;c.oninput=()=>{cur()[key]=c.value;if(!cur().fill||cur().fill==='default')cur().fill='solid';refresh()};field(label,c,cfg)}
- const cp=el('input');cp.type='file';cp.accept='image/*';cp.onchange=async()=>{if(cp.files[0]){const selected=cur();try{selected.picture=await compactPhoto201(cp.files[0],800);selected.fill='art';refresh()}catch(error){alert(error.message)}}};field('Card artwork',cp,cfg);
- setRange('Border thickness','thickness',0,5,.5,cur,1,cfg);setRange('Glow strength','glow',0,24,1,cur,4,cfg);setRange('Background opacity','alpha',0,100,1,cur,90,cfg);
- const an=el('input');an.type='checkbox';an.checked=!!cur().animate;an.onchange=()=>{cur().animate=an.checked;refresh()};field('Animate energy',an,cfg)
+function studio() {
+ const origin = page, pending = {};
+ const copy = theme => JSON.parse(JSON.stringify(theme || {}));
+ const {a, d} = dialog('Theme Studio');
+ a.classList.add('studio');
+ d.classList.add('studio-dialog');
+ let all = false, target = 'all', busy = false, uploadVersion = 0;
+ draft = copy(pageTheme(page));
+ const choices = [
+   ['home','Saiyan Ascension','Battlefield · Golden aura','theme-gold.jpg','gold'],
+   ['training','Gravity Chamber','Capsule Corp · Crimson glow','theme-red.jpg','red'],
+   ['progress','Hyperbolic Time Chamber','The Lookout · Blue energy','chamber.jpg','blue']
+ ];
+ function cancel() {
+   uploadVersion++;
+   draft = null;
+   d.remove();
+   go(origin, false);
  }
- function refresh(){draw();const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');clone.querySelector('.environment')?.classList.add('preview-environment');pv.replaceChildren(clone);clone.querySelectorAll('input,button,select,a').forEach(e=>e.tabIndex=-1);const active=qa('[data-card],[data-element]',clone).find(c=>(c.dataset.element||c.dataset.card)===target);active?.classList.add('editing-card')}
- pv.addEventListener('click',e=>{if(moved)return;const c=e.target.closest('[data-element],[data-card]');if(c){d.classList.remove('expanded-preview');expand.textContent='Full-page preview';expand.setAttribute('aria-expanded','false');target=c.dataset.element||c.dataset.card;fields();cfg.open=true;refresh();cfg.scrollIntoView({block:'nearest'})}},true);
- let points=new Map(),last,moved=false;
- const geometry=()=>{const [u,v]=[...points.values()];return !u?null:v?[(u[0]+v[0])/2,(u[1]+v[1])/2,Math.hypot(v[0]-u[0],v[1]-u[1])]:[...u,0]};
- pv.onpointerdown=e=>{if(e.target.closest('[data-card]')||(!e.target.closest('.scene')&&!points.size))return;points.set(e.pointerId,[e.clientX,e.clientY]);last=geometry();moved=false};
- pv.onpointermove=e=>{if(!points.has(e.pointerId))return;if(e.buttons&&pv.hasPointerCapture&&!pv.hasPointerCapture(e.pointerId))pv.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);const n=geometry();if(!last)return;const dx=n[0]-last[0],dy=n[1]-last[1];moved=moved||Math.abs(dx)+Math.abs(dy)>1||n[2]>0;draft.x=clamp((draft.x??50)-dx/2,0,100);draft.y=clamp((draft.y??50)-dy/2,0,100);if(last[2]&&n[2])draft.zoom=clamp((draft.zoom??1)*n[2]/last[2],1,4);last=n;refresh()};
- pv.onpointerup=pv.onpointercancel=e=>{points.delete(e.pointerId);last=geometry();setTimeout(()=>{moved=false},180)};
- const presets=details('Saved presets');const name=el('input');name.placeholder='Preset name';field('Name',name,presets);presets.append(btn('Save preset',()=>{const n=name.value.trim();if(!n)return;(S.nexusPresets??=[]).push({name:n,theme:copy(draft)});save();rebuild()}));(S.nexusPresets||[]).forEach(p=>presets.append(btn(p.name,()=>{draft=copy(p.theme);rebuild()})));
- a.append(btn('Sound effects & volume',()=>{pending[page]=copy(draft);const current=page;d.remove();draft=null;effectSettings();const close=q('#rb-dialog button');if(close)close.onclick=()=>{q('#rb-dialog').remove();page=current;draft=copy(pending[page]);document.body.append(d);rebuild()}}));
- const actions=el('div','studio-actions');actions.append(btn('Restore default',()=>{draft={};rebuild()}),btn('Apply theme',()=>{pending[page]=copy(draft);if(all)for(const p of Object.keys(scenes))themes()[p]=copy(draft);else Object.assign(themes(),pending);save();cancel()},'nx-gold'));a.append(actions);refresh();fields()
- };
- let all=false;function cancel(){draft=null;page=origin;d.remove();go(origin)}rebuild()
+ function switchPage(next) {
+   if (!all) pending[page] = copy(draft);
+   page = next;
+   view = pageMap[next];
+   if (!all) draft = copy(pending[next] || pageTheme(next));
+   target = 'all';
+   rebuild();
+ }
+ // Store uploaded images once, including when a theme is applied to all five screens.
+ function persist(presetName) {
+   const oldThemes = S.rbThemes, oldPresets = S.nexusPresets, oldArt = S.nexusArtwork14;
+   const assets = {...oldArt};
+   function pack(theme) {
+     const saved = copy(theme);
+     function intern(object, key) {
+       const image = object?.[key];
+       if (typeof image !== 'string' || !image.startsWith('data:image/')) return;
+       let id = Object.keys(assets).find(key => assets[key] === image);
+       if (!id) {id = 'nx-art:' + crypto.randomUUID(); assets[id] = image}
+       object[key] = id;
+     }
+     intern(saved,'art');
+     for (const style of [saved.all,...Object.values(saved.cards || {})]) intern(style,'picture');
+     return saved;
+   }
+   if (presetName) S.nexusPresets = [...(oldPresets || []), {name:presetName,theme:pack(draft)}];
+   else {
+     const edits = all ? Object.fromEntries(Object.keys(scenes).map(key => [key,draft])) : {...pending,[page]:draft};
+     S.rbThemes = {...oldThemes};
+     for (const [key,theme] of Object.entries(edits)) S.rbThemes[key] = pack(theme);
+   }
+   const used = new Set();
+   for (const t of [...Object.values(S.rbThemes || {}), ...(S.nexusPresets || []).map(p => p.theme)]) {
+     used.add(t?.art);
+     for (const style of [t?.all,...Object.values(t?.cards || {})]) used.add(style?.picture);
+   }
+   S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
+   if (save()) return true;
+   S.rbThemes = oldThemes; S.nexusPresets = oldPresets; S.nexusArtwork14 = oldArt;
+   return false;
+ }
+ function rebuild() {
+   uploadVersion++; busy = false;
+   a.replaceChildren();
+   const head = el('div','studio-head');
+   const close = btn('×',cancel,'gear'); close.setAttribute('aria-label','Close Theme Studio');
+   head.append(el('small','kicker','Saiyan Nexus'),el('h2','','Theme Studio'),close);
+   a.append(head);
+   function field(label,input,parent) {
+     const node = el('label','field',label); input.setAttribute('aria-label',label);
+     node.append(input); parent.append(node); return input;
+   }
+   function select(options, value, change) {
+     const node = el('select');
+     for(const [id,label] of options) node.add(new Option(label,id));
+     node.value = value;
+     node.onchange = () => change(node.value);
+     return node;
+   }
+   function group(label) {
+     const node = el('details','studio-group');
+     node.append(el('summary','',label)); a.append(node); return node;
+   }
+   const scope = select([...Object.keys(scenes).map(p => [p,p[0].toUpperCase()+p.slice(1)]),['all','Entire application']],all?'all':page,value => {
+     if(value==='all') {pending[page]=copy(draft); all=true; rebuild()}
+     else {if(all){all=false; draft=copy(pending[page] || pageTheme(page))} switchPage(value)}
+   });
+   field('Apply to',scope,a);
+   const list = el('div','theme-list');
+   for(const [id,title,caption,file,energy] of choices) {
+     const choice = btn('',() => {
+       Object.assign(draft,{art:file,plain:false,pageEnergy:'',fullPage:true,x:50,y:50,zoom:1,accent:scenes[id][5]});
+       draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
+       refresh();
+       fields();
+     },'theme-choice');
+     choice.dataset.preset = id;
+     choice.style.setProperty('--halo',scenes[id][5]);
+     const pic = el('img'); pic.src=file; pic.alt='';
+     const label = el('div'); label.append(el('b','',title),el('small','',caption));
+     choice.append(pic,label); list.append(choice);
+   }
+   a.append(list,el('small','kicker','Themed navigation preview'));
+   const nav = el('div','studio-nav');
+   Object.keys(scenes).forEach((p,i) => {
+     const b=btn('',()=>switchPage(p)); const icon=el('img'); icon.src='nav'+i+'.jpg'; icon.alt='';
+     b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1))); b.setAttribute('aria-pressed',String(page===p)); nav.append(b);
+   });
+   a.append(nav);
+   const pv = el('div','live-preview');
+   const expand = btn('Full-page preview',()=> {
+     const expanded=d.classList.toggle('expanded-preview');
+     expand.textContent=expanded?'Back to editor':'Full-page preview';
+     expand.setAttribute('aria-expanded',String(expanded)); pv.scrollTop=0;
+   },'expand-preview');
+   expand.setAttribute('aria-expanded','false');
+   a.append(el('small','kicker','Live page preview'),expand,pv);
+   const art=group('Artwork & crop');
+   const sceneEffect=select([['','Character scene'],['storm','Lightning storm'],['gold','Golden aura'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc']],draft.pageEnergy||'',v=>{
+     draft.pageEnergy=v;draft.plain=false;draft.fullPage=true;refresh();
+   });
+   field('Scene effect',sceneEffect,art);
+   const plain=el('input');plain.type='checkbox';plain.onchange=()=>{
+     draft.plain=plain.checked;draft.pageEnergy='';draft.fullPage=!plain.checked;refresh();
+   };
+   field('Plain page background',plain,art);
+   const base=el('input');base.type='color';base.value=draft.pageColor||'#101828';
+   base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
+   const artOptions=el('div','rb-options');
+   function useImage(file) {
+     Object.assign(draft,{art:file,pageEnergy:'',plain:false,fullPage:true,x:50,y:50,zoom:1});refresh();
+   }
+   for(const file of ['', 'battlefield.webp','theme-gold.jpg','theme-red.jpg','chamber.jpg','chamber-vegeta.webp','korin.jpg','bulma.jpg','goku.jpg','gohan-ssj2.jpg','piccolo.jpg','trunks.jpg','frieza.jpg','perfect-cell.jpg','android-16.jpg','android-17.jpg','android-18.jpg','chi-chi.jpg','videl.jpg','launch.jpg','goten.jpg','krillin.jpg','majin-buu.jpg','capsule-horizon.webp']){
+     const label=file?file.split('.')[0].replaceAll('-',' '):'Page original',b=btn('',()=>useImage(file),'art-option'),im=el('img');
+     im.src=file||artURL(defaultArt());im.alt='';im.loading='lazy';b.dataset.file=file;
+     b.append(im,el('small','',label));artOptions.append(b);
+   }
+   const library=el('details','art-library');library.append(el('summary','','Choose supplied artwork'),artOptions);art.append(library);
+   const status=el('p','studio-status');status.setAttribute('role','status');
+   function upload(label,parent,size,accept) {
+     const input=el('input');input.type='file';input.accept='image/*';
+     input.onchange=async()=>{
+       if(!input.files.length)return;
+       const seq=++uploadVersion;busy=true;status.textContent='Reading artwork…'; apply.disabled=true;
+       try {
+         const image=await compactPhoto201(input.files[0],size);
+         if(seq===uploadVersion && d.isConnected){accept(image);status.textContent=''}
+       } catch(error){if(seq===uploadVersion)status.textContent=error.message}
+       finally {if(seq===uploadVersion){busy=false;apply.disabled=false}}
+     };
+     field(label,input,parent);
+   }
+   upload('Upload artwork',art,1100,useImage);
+   const cropPreview=el('div','console crop-preview');cropPreview.dataset.page=page;
+   art.append(cropPreview,el('small','','Drag the scene to position it. Pinch or use Zoom to crop.'));
+   const cropControls={};
+   function range(label,key,min,max,step,object,initial,parent,update) {
+     const input=el('input');
+     Object.assign(input,{type:'range',min,max,step,value:object[key]??initial});
+     input.oninput=()=>{object[key]=Number(input.value);update()};field(label,input,parent);return input;
+   }
+   for(const [label,key,min,max,step,initial] of [['Zoom','zoom',1,4,.05,1],['Horizontal crop','x',0,100,1,50],['Vertical crop','y',0,100,1,50],['Scene visibility','backgroundStrength',0,100,1,67]]) {
+     cropControls[key]=range(label,key,min,max,step,draft,initial,art,updateCrop);
+   }
+   const cfg=group('Customize selected element');
+   function fields() {
+     cfg.replaceChildren(el('summary','','Customize · '+(target==='all'?'All panels':target)));
+     const components=qa('[data-card],[data-element]',shell).filter(n=>!n.matches('.scene-art')).map(n=>n.dataset.element||n.dataset.card);
+     field('Element',select([['all','All panels'],...[...new Set(components)].map(key=>[key,key])],target,id=>{
+       target=id;fields();refresh();
+     }),cfg);
+     const style=target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
+     function property(label,key,options,initial) {
+       return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh()}),cfg);
+     }
+     property('Border','border',[['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['plain','Plain'],['none','None']],'original');
+     property('Energy','energy',[['none','None'],['gold','Super Saiyan aura'],['storm','SSJ2 lightning'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc'],['red','Kaio-ken'],['green','Legendary aura']],'none');
+     const fill=property('Background','fill',[['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork']],'default');
+     for(const [key,label,initial] of [['background','Color','#101a2d'],['end','Gradient end','#394a68']]){
+       const input=el('input');input.type='color';input.value=style[key]||initial;
+       input.oninput=()=>{style[key]=input.value;if(!style.fill||style.fill==='default')style.fill='solid';fill.value=style.fill;refresh()};
+       field(label,input,cfg);
+     }
+     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh()});
+     range('Border thickness','thickness',0,5,.5,style,1,cfg,refresh);
+     range('Glow strength','glow',0,24,1,style,4,cfg,refresh);
+     range('Background opacity','alpha',0,100,1,style,90,cfg,refresh);
+     const animate=el('input');animate.type='checkbox';animate.checked=!!style.animate;
+     animate.onchange=()=>{style.animate=animate.checked;refresh()};field('Animate energy',animate,cfg);
+   }
+   function updateCrop() {
+     for(const root of [shell,pv.querySelector('.mini-page'),cropPreview]){
+       if(!root)continue;
+       const img=q('.scene-art',root), bg=q('.environment',root);
+       const pos=(draft.x??sceneX(draft))+'% '+(draft.y??50)+'%',zoom='scale('+(draft.zoom??1)+')';
+       img.style.objectPosition=img.style.transformOrigin=pos;img.style.transform=zoom;
+       if(bg){bg.style.backgroundPosition=bg.style.transformOrigin=pos;bg.style.transform=zoom;
+         bg.style.opacity=draft.plain||draft.fullPage===false?0:(draft.backgroundStrength??67)/100}
+     }
+     for(const [key,value] of Object.entries({x:sceneX(draft),y:50,zoom:1,backgroundStrength:67}))cropControls[key].value=draft[key]??value;
+   }
+   function refresh() {
+     draw();
+     const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
+     const cropScene=q('.scene',clone).cloneNode(true);
+     cropScene.querySelectorAll('button,.power').forEach(n=>n.remove());
+     cropPreview.replaceChildren(cropScene);
+     const offset=pv.scrollTop;
+     for(const control of qa('input,button,select,a',clone))control.tabIndex=-1;
+     qa('select',clone).forEach((select,i)=>select.value=qa('select',shell)[i].value);
+     const selected=qa('[data-card],[data-element]',clone).find(n=>(n.dataset.element||n.dataset.card)===target);
+     selected?.classList.add('editing-card');pv.replaceChildren(clone);pv.scrollTop=offset;
+     const file=artURL(draft.art||'');
+     for(const [id,,,src] of choices){
+       const choice=list.querySelector('[data-preset="'+id+'"]');
+       const selected=!draft.plain&&!draft.pageEnergy&&(file===src || !file&&page===id || id==='training'&&file===artURL(scenes.training[3]));
+       choice.classList.toggle('chosen',selected);choice.setAttribute('aria-pressed',String(selected));
+     }
+     for(const option of artOptions.children)option.setAttribute('aria-pressed',String(option.dataset.file===file&&!draft.plain&&!draft.pageEnergy));
+     plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
+     nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();
+   }
+   const pointers=new Map();let last,dragged=false;
+   function geometry() {
+     const [u,v]=pointers.values();
+     return !u?null:v?[(u.x+v.x)/2,(u.y+v.y)/2,Math.hypot(u.x-v.x,u.y-v.y)]:[u.x,u.y,0];
+   }
+   for(const surface of [pv,cropPreview]) {
+   surface.onpointerdown=e=>{
+     dragged=false;
+     if(!e.target.closest('.scene')||e.target.closest('[data-card]')||draft.plain||draft.pageEnergy)return;
+     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});last=geometry();
+   };
+   surface.onpointermove=e=>{
+     if(!pointers.has(e.pointerId))return;
+     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const now=geometry();
+     const dx=now[0]-last[0],dy=now[1]-last[1];
+     if(!dragged&&Math.abs(dx)+Math.abs(dy)<2&&!now[2])return;
+     dragged=true;if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
+     const img=q('.scene-art',surface);
+     if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],1,4);
+     const scale=Math.max(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight)*(draft.zoom??1);
+     const maxX=img.naturalWidth*scale-img.clientWidth,maxY=img.naturalHeight*scale-img.clientHeight;
+     if(maxX>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
+     if(maxY>1)draft.y=clamp((draft.y??50)-100*dy/maxY,0,100);
+     last=now;updateCrop();
+   };
+   surface.onpointerup=surface.onpointercancel=e=>{pointers.delete(e.pointerId);last=geometry()};
+   }
+   pv.addEventListener('click',e=>{
+     e.preventDefault();e.stopPropagation();
+     if(dragged){dragged=false;return}
+     const node=e.target.closest('[data-element],[data-card]');
+     if(!node)return;
+     d.classList.remove('expanded-preview');expand.textContent='Full-page preview';expand.setAttribute('aria-expanded','false');
+     if(node.matches('.scene-art')) {art.open=true;cropPreview.scrollIntoView({block:'center'});return}
+     target=node.dataset.element||node.dataset.card;cfg.open=true;fields();refresh();cfg.scrollIntoView({block:'nearest'});
+   },true);
+   const presets=group('Saved presets'),name=el('input');name.placeholder='Preset name';
+   field('Name',name,presets);
+   presets.append(btn('Save preset',()=>{
+     if(!name.value.trim()){name.focus();return}
+     if(busy)return;
+     if(persist(name.value.trim()))rebuild();else status.textContent='Device storage is full. Choose a smaller image and try again.';
+   }));
+   for(const preset of S.nexusPresets||[])presets.append(btn(preset.name,()=>{draft=copy(preset.theme);rebuild()}));
+   a.append(btn('Sound effects & volume',()=>{
+     const current=draft;d.remove();draft=null;effectSettings();
+     q('#rb-dialog button').onclick=()=>{q('#rb-dialog').remove();draft=current;document.body.append(d);rebuild()};
+   }));
+   const actions=el('div','studio-actions');
+   const apply=btn('Apply theme',()=>{
+     if(!busy&&persist())cancel();else status.textContent='Unable to save. Try a smaller image or free device storage.';
+   },'nx-gold');
+   actions.append(btn('Restore default',()=>{draft={};rebuild()}),apply);a.append(status,actions);
+   refresh();fields();
+ }
+ rebuild();
 }
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';tools=false;document.body.classList.remove('rb-tools');studio()}},true);
 render=function(){if(rendering)return;rendering=true;try{prior();draw()}finally{rendering=false}};go(location.hash.slice(1) || 'home', false);
