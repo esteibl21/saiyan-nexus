@@ -8,7 +8,8 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
 
-from foods import ScanError, barcode, recognize, search
+from foods import ScanError, barcode, catalog, recognize, search
+from package_foods import products
 
 PHOTO_LIMIT = 2 * 1024 * 1024
 photo_slots = BoundedSemaphore(3)
@@ -58,7 +59,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                 query = parse_qs(url.query).get("q", [""])[0].strip()
                 if not 2 <= len(query) <= 100:
                     raise ScanError(400, "Enter a food name between 2 and 100 characters.")
-                return self.reply(200, {"foods": search(query)})
+                return self.reply(200, {"foods": search(query), "total":len(catalog())+len(products().rows)})
             if path == "api/recognize" and self.command == "POST":
                 if self.headers.get_content_type() not in {"image/jpeg", "image/png", "image/webp"}:
                     raise ScanError(415, "Choose a JPEG, PNG or WebP photo.")
@@ -70,7 +71,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                 try:
                     self.connection.settimeout(15)
                     content = self.rfile.read(int(length))
-                    return self.reply(200, {"suggestions": recognize(content)})
+                    return self.reply(200, recognize(content))
                 finally:
                     photo_slots.release()
             raise ScanError(404, "Unknown scanner endpoint.")

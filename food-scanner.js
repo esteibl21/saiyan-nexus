@@ -1,9 +1,9 @@
 /* Scanner dialog shared by the dashboard, nutrition page and legacy menu. */
-window.openFoodScanner14 = function (modal, uid) {
+window.openFoodScanner14 = function (modal, uid, options={}) {
   const nutrients = {c:'Calories', p:'Protein g', f:'Fiber g', carb:'Carbs g', fat:'Fat g'};
   const dialog = modal('Food scanner', `
     <div class="scan-modes" aria-label="Scan method">
-      <button type="button" data-mode="photo">Meal photo</button>
+      <button type="button" data-mode="photo">Food photo</button>
       <button type="button" data-mode="barcode">Barcode</button>
       <button type="button" data-mode="search">Food search</button>
     </div>
@@ -11,13 +11,15 @@ window.openFoodScanner14 = function (modal, uid) {
       <div class="scan-files"><label>Take food photo<input data-camera type="file" accept="image/*" capture="environment"></label>
       <label>Upload food photo<input data-upload type="file" accept="image/*"></label></div>
       <img data-photo hidden alt="Selected meal">
-      <button type="button" data-identify disabled>Identify food</button>
-      <small>Identify Food sends the photo to the scanner for dish suggestions. Choose the food and serving below.</small>
+      <small>Take or choose a photo to identify the food and fill in its nutrition.</small>
     </div>
     <div data-pane="barcode" hidden>
+      <div class="barcode-view" hidden><video data-barcode-video playsinline muted aria-label="Live barcode camera"></video><span aria-hidden="true"></span></div>
+      <small data-camera-status role="status"></small>
+      <button type="button" data-camera19>Start camera</button>
       <label>Packaged food barcode<input data-code19 inputmode="numeric" maxlength="14"></label>
       <button type="button" data-bar19>Look up barcode</button>
-      <button type="button" data-camera19>Scan barcode image</button><input type="file" hidden accept="image/*" data-bfile19>
+
     </div>
     <div data-pane="search" hidden>
       <label>Food name<input data-query type="search" maxlength="100" placeholder="e.g. chicken breast"></label>
@@ -25,11 +27,14 @@ window.openFoodScanner14 = function (modal, uid) {
     </div>
     <p role="status" data-status></p><div class="scan-results" data-results></div>
     <form>
-      <label>Food / portion<input name="name" required></label>
+      <div class="scan-match" hidden aria-live="polite">
+        <strong data-food-title></strong><div data-macro-strip></div>
+      </div>
       <label>Serving grams<input type="number" min="0.1" max="10000" step="any" value="100" data-grams19></label>
       <small data-source>Enter nutrition for the portion you ate.</small>
-      <div class="grid">${Object.entries(nutrients).map(([key,name]) =>
-        `<label>${name}<input name="${key}" type="number" min="0" step="any"></label>`).join('')}</div>
+      <details class="scan-edit" open><summary>Edit food and nutrients</summary>
+      <label>Food / portion<input name="name" required></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
+        `<label>${name}<input name="${key}" type="number" min="0" step="any"></label>`).join('')}</div></details>
       <details><summary>When and where to log</summary>
         <label>Program week<input name="week" type="number" min="1" value="${S.week}" required></label>
         <label>Day<select name="day">${days.map((d,i)=>`<option value="${i}" ${i===S.day?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
@@ -43,22 +48,51 @@ window.openFoodScanner14 = function (modal, uid) {
   const find = selector => dialog.querySelector(selector);
   const form = find('form'), fields = form.elements, grams = find('[data-grams19]');
   const status = find('[data-status]'), results = find('[data-results]');
-  let selected, photo, previewURL, request;
+  let selected, photo, previewURL, request, mode;
+  const camera = barcodeCamera14(find('[data-barcode-video]'),find('[data-camera19]'),find('[data-camera-status]'),value=>{
+    code.value=value;
+    readBarcode();
+  });
+  function summary() {
+    const box=find('.scan-match');box.hidden=!selected;dialog.dataset.matched=String(!!selected);
+    if(!selected){find('.scan-edit').open=true;return;}
+    find('[data-food-title]').textContent=fields.name.value;
+    const strip=find('[data-macro-strip]');strip.replaceChildren();
+    for(const [key,label] of [['c','Calories'],['p','Protein'],['carb','Carbs'],['fat','Fat'],['f','Fiber']]){
+      const cell=document.createElement('span'),value=document.createElement('b'),unit=document.createElement('small');
+      unit.textContent=label;value.textContent=fields[key].value===''?'—':fields[key].value+(key==='c'?'':' g');
+      cell.append(unit,value);strip.append(cell);
+    }
+  }
+  function clearMatch() {
+    if(!selected)return;
+    selected=null; fields.name.value='';
+    for(const key of Object.keys(nutrients))fields[key].value='';
+    find('[data-source]').textContent='';summary();
+  }
+  function releasePhoto(){
+    if(previewURL)URL.revokeObjectURL(previewURL);
+    previewURL=null; photo=null;
+    const img=find('[data-photo]');img.removeAttribute('src');img.hidden=true;
+  }
 
   function cancel() { request?.abort(); request = null; }
-  function method(mode) {
-    cancel(); results.replaceChildren(); status.textContent = '';
+  function method(next) {
+    camera.stop();
+    if(next==='barcode'){releasePhoto();clearMatch();}
+    mode=next;cancel(); results.replaceChildren(); status.textContent = '';
     for (const pane of dialog.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== mode;
     for (const tab of dialog.querySelectorAll('[data-mode]')) tab.setAttribute('aria-pressed', tab.dataset.mode === mode);
+    if(mode==='barcode')camera.start();
   }
   for (const tab of dialog.querySelectorAll('[data-mode]')) tab.onclick = () => method(tab.dataset.mode);
-  method('photo');
+
 
   async function run(message, task) {
     cancel();
     const current = new AbortController();
     request = current;
-    const timeout = setTimeout(() => current.abort('timeout'), 20000);
+    const timeout = setTimeout(() => current.abort('timeout'), 30000);
     status.textContent = message; results.replaceChildren();
     try {
       const show = await task(current.signal);
@@ -80,35 +114,36 @@ window.openFoodScanner14 = function (modal, uid) {
     if (!response.ok) throw Error(result.error || 'Scanner unavailable. Please try again.');
     return result;
   }
-  function button(label, action) {
+  function button(label, action, parent=results) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = action;
-    results.append(b);
+    parent.append(b);
   }
   function portion() {
     if (!selected) return;
     const amount = grams.valueAsNumber;
-    for (const key of Object.keys(nutrients)) {
-      const per100 = selected.per100g[key];
-      fields[key].value = per100 == null || !grams.validity.valid || !(amount>0) ? '' : Math.round(per100*amount/10)/10;
-    }
+    const values=scannerValues14(selected,amount);
+    for (const key of Object.keys(nutrients)) fields[key].value = grams.validity.valid ? values[key]??'' : '';
+    summary();
   }
   function choose(food) {
-    selected = food; fields.name.value = food.name; portion();
-    results.replaceChildren(); status.textContent = 'Review the serving and nutrition before logging.';
-    find('[data-source]').textContent = food.source + ' · values scaled from 100 g';
+    selected = food; fields.name.value = food.name; grams.value=food.servingGrams||100; portion();
+    results.replaceChildren();
+    status.textContent='';find('.scan-edit').open=false;
+    const basis=food.servingGrams ? 'Label serving · '+food.servingGrams+' g' : 'Estimate per 100 g · adjust for your portion';
+    find('[data-source]').textContent=food.source+' · '+basis;
   }
   grams.oninput = portion;
   fields.name.oninput = () => {
     selected = null;
-    find('[data-source]').textContent = 'Enter nutrition for the portion you ate.';
+    find('[data-source]').textContent = 'Enter nutrition for the portion you ate.';summary();
   };
   function searchFood(query) {
     query = query.trim();
     if (query.length<2) {cancel(); status.textContent = 'Enter at least two letters.'; return;}
-    run('Searching USDA foods…', async signal => {
+    run('Searching the food catalog…', async signal => {
       const data = await api('foods?q='+encodeURIComponent(query), signal);
       return () => {
-        status.textContent = data.foods.length ? 'Choose the closest USDA food.' : 'No matching food. Try another name or enter the label values.';
+        status.textContent = data.foods.length ? 'Choose a food from the catalog.' : 'No matching food. Try another name or enter the label values.';
         for (const food of data.foods) button(food.name, () => choose(food));
       };
     });
@@ -130,39 +165,59 @@ window.openFoodScanner14 = function (modal, uid) {
       return {name:data.product.product_name||value, id:value, source:'Open Food Facts', per100g};
     });
   }
-  function readBarcode(file) {
-    run(file?'Reading barcode…':'Looking up product…', async signal => {
-      const value = file ? await decodeBarcode201(file) : code.value.trim();
-      if(signal.aborted) throw Error();
-      code.value=value;
-      const product=await lookup(value,signal);
+  function readBarcode() {
+    camera.stop();
+    clearMatch();
+    run('Looking up product…', async signal => {
+      const product=await lookup(code.value.trim(),signal);
       return () => choose(product);
     });
   }
-  find('[data-bar19]').onclick = () => readBarcode();
+  find('[data-bar19]').onclick = readBarcode;
   code.onkeydown = event => {if(event.key==='Enter')readBarcode();};
-  find('[data-camera19]').onclick = () => find('[data-bfile19]').click();
-  find('[data-bfile19]').onchange = event => {const file=event.target.files[0];event.target.value='';if(file)readBarcode(file);};
+  code.oninput=()=>{camera.stop();changed();clearMatch();};
 
+  function analyze(file){
+    run('Reading the food and its nutrition…', async signal => {
+      let barcode;
+      try{barcode=await decodeBarcode201(file);}catch{/* A food or package front has no readable barcode. */}
+      if(signal.aborted)return ()=>{};
+      if(barcode){
+        try{const product=await lookup(barcode,signal);return ()=>choose(product);}
+        catch{if(signal.aborted)return ()=>{};}
+      }
+      const jpeg=await compactPhoto201(file,1200);
+      const blob=await (await fetch(jpeg)).blob();
+      const data=await api('recognize',signal,{method:'POST',body:blob});
+      return () => {
+        if(data.match)choose(data.match);
+        else status.textContent=data.kind==='package'?'Package unclear. Scan the barcode or choose the exact product.':'Choose the closest food or search by name.';
+        const other=(data.alternatives||[]).filter(food=>food.id!==data.match?.id);
+        const alternatives=document.createElement('details'),title=document.createElement('summary');
+        title.textContent='Other matches';alternatives.append(title);
+        const parent=data.match?alternatives:results;
+        for(const food of other)button(food.name+(food.servingGrams?' · '+food.servingGrams+' g':''),()=>choose(food),parent);
+        for(const dish of data.suggestions||[])button('Search '+dish,()=>{method('search');query.value=dish;searchFood(dish);},parent);
+        if(data.match&&alternatives.childElementCount>1)results.append(alternatives);
+      };
+    });
+  }
   for (const input of dialog.querySelectorAll('[data-camera],[data-upload]')) input.onchange = () => {
     if (!input.files[0]) return;
-    changed(); photo=input.files[0]; input.value='';
-    if (previewURL) URL.revokeObjectURL(previewURL);
-    const image=find('[data-photo]'); image.src=previewURL=URL.createObjectURL(photo);
-    image.hidden=false; find('[data-identify]').disabled=false;
+    changed(); clearMatch(); releasePhoto(); photo=input.files[0];input.value='';
+    const image=find('[data-photo]');image.src=previewURL=URL.createObjectURL(photo);image.hidden=false;
+    analyze(photo);
   };
-  find('[data-identify]').onclick = () => run('Identifying the dish…', async signal => {
-    const jpeg = await compactPhoto201(photo,900);
-    const blob = await (await fetch(jpeg)).blob();
-    const data = await api('recognize',signal,{method:'POST',body:blob});
-    return () => {
-      status.textContent='Possible dishes. Choose one to find its nutrition.';
-      for (const dish of data.suggestions) button(dish,()=>{method('search');query.value=dish;searchFood(dish);});
-      button('Search another food',()=>{method('search');query.focus();});
-    };
-  });
+  // Once the user starts correcting a result, a late response must not overwrite it.
+  form.addEventListener('input',event=>{if(selected&&event.target.name in nutrients)summary();if(request){cancel();status.textContent='Review your entry before logging.';}});
+  method(options.food?'search':'photo');
+  if(options.food)choose(options.food);
   fields.time.onchange=()=>{find('[data-custom]').hidden=fields.time.value!=='custom';fields.custom.required=fields.time.value==='custom';};
-  const cleanup = () => {cancel();if(previewURL)URL.revokeObjectURL(previewURL);};
+  const onVisibility=()=>{if(document.hidden)camera.stop();};
+  const cleanup=()=>{cancel();camera.stop();releasePhoto();observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',cleanup);};
+  const observer=new MutationObserver(()=>{if(!dialog.isConnected)cleanup();});
+  observer.observe(document.body,{childList:true});
+  document.addEventListener('visibilitychange',onVisibility);window.addEventListener('pagehide',cleanup);
   find('[data-close17]').addEventListener('click',cleanup);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -199,4 +254,110 @@ window.openFoodScanner14 = function (modal, uid) {
     } catch(error){saveStatus.textContent=error.message;}
     finally{delete form.dataset.busy;form.querySelector('[type=submit]').disabled=false;find('[data-close17]').disabled=false;}
   };
+};
+
+function scannerValues14(food, grams) {
+  const values={};
+  for(const [key,value] of Object.entries(food.per100g)){
+    const precision=key==='c'&&food.servingGrams?1:10;
+    values[key]=value==null||!(grams>0)?null:Math.round(value*grams/100*precision)/precision;
+  }
+  return values;
+}
+
+function barcodeCamera14(video, button, status, onCode) {
+  const canvas=document.createElement('canvas');
+  let stream, timer, generation=0, detector;
+  function stop() {
+    generation++;clearTimeout(timer);
+    stream?.getTracks().forEach(track=>track.stop());stream=null;
+    video.srcObject=null;video.parentElement.hidden=true;
+    button.disabled=false;button.textContent='Start camera';status.textContent='';
+  }
+  async function start() {
+    stop();const id=generation;
+    status.textContent='Opening the rear camera…';button.disabled=true;
+    try {
+      if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable. Use HTTPS or enter the barcode digits.');
+      const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+      if(id!==generation){media.getTracks().forEach(t=>t.stop());return;}
+      stream=media;video.srcObject=media;video.parentElement.hidden=false;await video.play();
+      if(id!==generation)return;
+      try{detector=window.BarcodeDetector?new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}):null;}catch{detector=null;}
+      status.textContent='Center the barcode in the camera. It will scan automatically.';
+      button.disabled=false;button.textContent='Stop camera';
+      async function scan(){
+        if(id!==generation)return;
+        let code;
+        if(video.readyState>=2){
+          if(detector)try{code=(await detector.detect(video)).find(x=>validBarcode201(x.rawValue))?.rawValue;}catch{detector=null;}
+          if(id!==generation)return;
+          if(!code)try{code=scanBarcodeFrame201(video,canvas);}catch{/* Wait for the next complete video frame. */}
+        }
+        if(id!==generation)return;
+        if(code){stop();onCode(code);}else timer=setTimeout(scan,250);
+      }
+      scan();
+    } catch(error) {
+      if(id!==generation)return;
+      stop();
+      status.textContent=error.name==='NotAllowedError'?'Camera access was declined. Allow camera access or enter the barcode digits.':
+        'Camera unavailable. Retry the camera or enter the barcode digits.';
+    }
+  }
+  button.onclick=()=>stream?stop():start();
+  return {start,stop};
+}
+
+// The meal library keeps its saved meals, categories, favorites and offline controls.
+window.attachFoodCatalog14 = function(dialog,onSave) {
+  const local=document.createElement('h3');local.textContent='Meals and saved foods';
+  const search=dialog.querySelector('[data-search]'),panel=document.createElement('section');
+  panel.className='expanded-food-library';
+  const heading=document.createElement('h3'),status=document.createElement('small'),results=document.createElement('div');
+  heading.textContent='Food catalog';status.setAttribute('role','status');
+  panel.append(heading,status,results);dialog.querySelector('[data-results]').before(panel,local);
+  let timer,request;
+  async function update() {
+    clearTimeout(timer);request?.abort();request=null;results.replaceChildren();
+    const active=dialog.querySelector('[data-filter]').value||dialog.querySelector('[data-cat]').value||dialog.querySelector('[data-exclude]')?.value;
+    panel.hidden=!!active;
+    if(active)return;
+    const query=search.value.trim();
+    if(query.length<2){status.textContent='Search meals, ingredients or packaged foods by name or brand.';return;}
+    status.textContent='Searching the food catalog…';
+    const current=new AbortController();request=current;
+    timer=setTimeout(async()=>{
+      try{
+        const response=await fetch('api/foods?q='+encodeURIComponent(query),{signal:current.signal});
+        if(!response.ok)throw Error();
+        const data=await response.json();
+        if(!dialog.isConnected||request!==current)return;
+        if(data.total)heading.textContent='Food catalog · '+data.total.toLocaleString();
+        status.textContent=data.foods.length?'Choose a serving or save a food to your library.':'No matching catalog foods.';
+        for(const food of data.foods){
+          const row=document.createElement('div'),name=document.createElement('b'),portion=document.createElement('small');
+          const review=document.createElement('button'),saveFood=document.createElement('button');
+          const grams=food.servingGrams||100,values=scannerValues14(food,grams);
+          name.textContent=food.name;portion.textContent=grams+' g · '+(values.c??'—')+' kcal';
+          review.textContent='Review & log';review.onclick=()=>{dialog.remove();scan19({food});};
+          const alreadySaved=()=>S.library11?.some(f=>f.scannerSource?.id===food.id&&f.scannerSource.name===food.source);
+          function savedState(){saveFood.disabled=!!alreadySaved();saveFood.textContent=saveFood.disabled?'Saved':'Save to my foods';}
+          saveFood.onclick=()=>{
+            if(alreadySaved())return;
+            const before=S.library11;
+            const entry={id:'catalog_'+food.id,name:food.name,slot:'any',portion:grams+' g',...values,
+              scannerSource:{name:food.source,id:food.id,grams}};
+            S.library11=[...(before||[]),entry];
+            if(!save()){S.library11=before;status.textContent='Unable to save this food.';return;}
+            onSave(entry);savedState();
+          };
+          savedState();row.append(name,portion,review,saveFood);results.append(row);
+        }
+      }catch{if(request===current&&dialog.isConnected)status.textContent='Food catalog unavailable. Saved foods are available below.';}
+    },220);
+  }
+  for(const input of dialog.querySelectorAll('.lib16controls input,.lib16controls select'))input.addEventListener('input',update);
+  const observer=new MutationObserver(()=>{if(!dialog.isConnected){clearTimeout(timer);request?.abort();observer.disconnect();}});
+  observer.observe(document.body,{childList:true});update();
 };

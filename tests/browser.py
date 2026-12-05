@@ -203,6 +203,8 @@ class MobileTests(unittest.TestCase):
         scanner.locator('[name=name]').fill("Recovery drink")
         for key,amount in {"c":"150","p":"15","f":"0","carb":"20","fat":"1"}.items():
             scanner.locator(f'[name={key}]').fill(amount)
+        # Manual entry and photo attachment remain usable when the backend is offline.
+        self.context.set_offline(True)
         p.locator(".asc11-dialog [data-upload]").set_input_files(ROOT/"r4-food2.jpg")
         scanner.locator('button[type=submit],button:not([type])').last.click()
         p.wait_for_function("log().customFoods.some(x=>x.name==='Recovery drink'&&x.foodPhoto201)")

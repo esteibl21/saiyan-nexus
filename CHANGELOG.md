@@ -2,7 +2,8 @@
 
 ## Food scanner and artwork controls
 
-- Meal photos now return dish suggestions from a local Food-101 classifier. Choose a USDA preparation, set the portion in grams and confirm to log the five nutrients. Typed and photographed barcodes use the Open Food Facts backend. Food search and manual entries use the same review form.
+- Taking a food photo now automatically fills the food, serving and macros when the scanner recognizes a package or prepared meal. Package text matching distinguishes flavors and uses the selected label’s serving. Barcode mode reads the rear camera continuously and stops on a valid code.
+- Food search and the meal library include 57,322 USDA branded products and 5,431 prepared foods. The expanded library can save a food without logging it, or open the serving for review.
 - Progress fits the Lookout to the phone width, showing the tower and surrounding grounds. Theme Studio can select original page scenes, character portraits and uploads as a separate background. Its size and position are independent of the foreground crop. Foreground zoom can now go below 100%.
 
 ## Dashboard and navigation

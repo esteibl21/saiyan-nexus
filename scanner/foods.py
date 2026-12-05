@@ -10,6 +10,8 @@ import math
 import re
 import unicodedata
 
+from package_foods import products
+
 ROOT = Path(__file__).resolve().parent
 KEYS = ("c", "p", "f", "carb", "fat")
 
@@ -24,7 +26,7 @@ def catalog():
     return [(row, tokens(row[1])) for row in json.loads((ROOT / "foods.json").read_text())]
 
 
-def search(query):
+def dishes(query):
     terms = set(tokens(query))
     if not terms:
         return []
@@ -33,9 +35,18 @@ def search(query):
         if terms.issubset(words):
             # Prefer the dish itself over a sauce, filling or side mentioning it.
             base = set(tokens(row[1].split(",")[0]))
-            matches.append(((base != terms, words[0] not in terms, "nfs" not in words, len(words), row[1]), row))
+            matches.append(((base != terms, words[0] not in terms, not ({"nfs","ns"} & set(words)), len(words), row[1]), row))
     return [{"id": row[0], "name": row[1], "source": "USDA FoodData Central",
              "per100g": dict(zip(KEYS, row[2:]))} for _, row in sorted(matches)[:12]]
+
+
+def search(query):
+    packaged = products().search(query)
+    prepared = dishes(query)
+    if not packaged or not prepared:
+        return prepared or packaged
+    # Leave room for both a generic preparation and named products.
+    return prepared[:8] + packaged[:max(4,12-len(prepared))]
 
 
 class ScanError(Exception):
@@ -48,12 +59,16 @@ def barcode(code):
     if not re.fullmatch(r"(?:[0-9]{8}|[0-9]{12,14})", code) or sum(
             int(digit) * (3 if i % 2 else 1) for i, digit in enumerate(reversed(code))) % 10:
         raise ScanError(400, "Check the barcode digits and try again.")
+    index = products()
+    local = index.by_code.get(code.lstrip("0"))
+    if local is not None:
+        return index.product(local)
     return lookup_product(code)
 
 
 @lru_cache(maxsize=512)
 def lookup_product(code):
-    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments"
+    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size"
     try:
         req = Request(url, headers={"User-Agent": "SaiyanNexus/1.4 (https://github.com/esteibl21/saiyan-nexus)"})
         with urlopen(req, timeout=9) as response:
@@ -77,7 +92,9 @@ def lookup_product(code):
     nutrients = dict(zip(KEYS, map(number, ["energy-kcal", "proteins", "fiber", "carbohydrates", "fat"])))
     if nutrients["c"] is None and number("energy-kj") is not None:
         nutrients["c"] = round(number("energy-kj") / 4.184, 2)
-    return {"id": code, "name": product.get("product_name") or code,
+    serving = re.search(r"(\d+(?:[.,]\d+)?)\s*g(?:rams?)?\b", str(product.get("serving_size") or ""), re.I)
+    grams = float(serving[1].replace(",", ".")) if serving else None
+    return {"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
             "source": "Open Food Facts", "per100g": nutrients}
 
 
@@ -95,14 +112,29 @@ def model():
     return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
 
+@lru_cache(maxsize=1)
+def text_reader():
+    from rapidocr_onnxruntime import RapidOCR
+    return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+
+
 def recognize(content):
     import numpy as np
     from PIL import Image, ImageOps
     try:
         with Image.open(BytesIO(content)) as image:
-            if image.format not in ("JPEG", "PNG", "WEBP") or image.width * image.height > 12_000_000:
+            if image.format not in ("JPEG", "PNG", "WEBP") or min(image.size) < 32 or image.width * image.height > 12_000_000:
                 raise ValueError()
             image = ImageOps.exif_transpose(image).convert("RGB")
+            image.thumbnail((1200,1200), Image.Resampling.LANCZOS)
+            with _model_lock:
+                # RapidOCR's ndarray input expects OpenCV BGR channel order.
+                text, _ = text_reader()(np.asarray(image)[:,:,::-1].copy())
+            lines = [line[1] for line in text or [] if line[2]>=.55]
+            match, options, branded = products().match_text(lines) if lines else (None, [], False)
+            substantial_text = len(lines)>=3 and sum(len(line) for line in lines)>=24
+            if branded or substantial_text or any(re.search(r"nutrition facts|serving size|ingredients|net w[et]|flavo[u]?red",line,re.I) for line in lines):
+                return {"kind":"package", "match":match, "alternatives":options, "suggestions":[]}
             image = image.resize((224, 224), Image.Resampling.BICUBIC)
             pixels = np.asarray(image, dtype=np.float32) / 255
     except (OSError, ValueError, Image.DecompressionBombError) as error:
@@ -112,4 +144,10 @@ def recognize(content):
         session = model()
         scores = session.run(None, {session.get_inputs()[0].name: pixels.transpose(2,0,1)[None]})[0][0]
     labels = json.loads((ROOT / "labels.json").read_text())
-    return [labels[index].replace("_", " ") for index in np.argsort(scores)[-3:][::-1]]
+    order = np.argsort(scores)[-3:][::-1]
+    suggestions = [labels[index].replace("_"," ") for index in order]
+    prob = np.exp(scores-scores.max())
+    prob /= prob.sum()
+    options = dishes(suggestions[0])
+    match = options[0] if options and prob[order[0]] >= .65 and prob[order[0]]-prob[order[1]] >= .2 else None
+    return {"kind":"dish", "match":match, "alternatives":options[:5], "suggestions":suggestions}

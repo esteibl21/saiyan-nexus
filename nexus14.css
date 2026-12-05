@@ -612,3 +612,20 @@ body.rb-mode .food-scanner .scan-modes button[aria-pressed=true] {
 :is(#rb-screen,.mini-page,.crop-preview)[data-page] > .environment[data-width-fit=true] { background-size: 100% auto; background-repeat: no-repeat; }
 .console .environment[data-width-fit=true] { mask-image: linear-gradient(#000 0%,#000 calc(var(--world-ratio) * 130%),transparent calc(var(--world-ratio) * 150%)); }
 .crop-preview[data-world-crop=true][data-width-fit=true] .scene-art { object-fit: contain; }
+.food-scanner [data-barcode-video] { display:block; width:100%; max-height:230px; object-fit:contain; background:#070e1c; border-radius:6px; }
+.food-scanner [data-camera-status] { display:block; margin:5px 0; }
+.food-scanner .scan-results details > button { display:block; width:100%; margin:4px 0; }
+.expanded-food-library > div { max-height:290px; overflow:auto; }
+.expanded-food-library > div > div { padding:8px 0; border-bottom:1px solid #516276; }
+.expanded-food-library > div :is(b,small) { display:block; }
+.expanded-food-library button { margin:4px 4px 0 0; }
+.food-scanner .scan-match { padding:10px; margin:8px 0; border:1px solid #ab8c4b; border-radius:7px; background:#142338; }
+.food-scanner .scan-match > strong { display:block; color:#ffda82; line-height:1.2; }
+.food-scanner [data-macro-strip] { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; margin-top:8px; }
+.food-scanner [data-macro-strip] :is(small,b) { display:block; }
+.food-scanner [data-macro-strip] small { color:#c3cdde; font-size:11px; }
+.food-scanner [data-macro-strip] b { font-size:16px; color:#fff; }
+.food-scanner[data-matched=true] [data-photo] { max-height:72px; }
+.food-scanner[data-matched=true] [data-pane=photo] > small,.food-scanner:not([data-matched=true]) .scan-edit > summary { display:none; }
+.barcode-view { position:relative; overflow:hidden; border:1px solid #5c7388; border-radius:7px; background:#070e1c; }
+.barcode-view span { position:absolute; inset:25% 9%; border:2px solid #ffcf60; border-radius:5px; box-shadow:0 0 0 120px #06102135; pointer-events:none; }

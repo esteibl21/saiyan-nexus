@@ -6,7 +6,9 @@ Theme Studio → **Background artwork** selects original page illustrations, cha
 
 ## Run locally
 
-For meal-photo recognition, USDA food search and server-backed barcode lookup, follow the [scanner setup](scanner/README.md).
+Scan Food → Food photo automatically reads a package front or estimates a prepared meal. Barcode opens the live rear camera. Nutrition → Tools → Food & meal library searches 62,753 catalog records and your existing meals.
+
+For automatic photo recognition, catalog search and barcode lookup, follow the [scanner setup](scanner/README.md).
 
 For the static app, run `python3 -m http.server 3000` and open `http://localhost:3000/`. There is no application build step. The service worker installs the shell, fonts, sounds, artwork and movement references for offline use. Barcode product lookup requires connectivity.
 

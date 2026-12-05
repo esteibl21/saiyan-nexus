@@ -17,7 +17,7 @@ when = datetime.fromtimestamp(int(stamp),timezone.utc).timetuple()[:6]
 worker = (root / "sw.js").read_text()
 files = json.loads(re.search(r"const FILES = (\[.*?\]);", worker, re.S)[1])
 files += ["sw.js", "fonts/OFL.txt", "demos/SOURCES.md", "scanner/README.md", "scanner/requirements.txt",
-          "scanner/prepare_model.py", "scanner/server.py", "scanner/foods.py", "scanner/foods.json", "scanner/labels.json"]
+          "scanner/prepare_model.py", "scanner/server.py", "scanner/foods.py", "scanner/package_foods.py", "scanner/branded.json.gz", "scanner/foods.json", "scanner/labels.json"]
 with ZipFile(args.archive, "w") as archive:
     for file in sorted(files):
         info = ZipInfo(file, when)
