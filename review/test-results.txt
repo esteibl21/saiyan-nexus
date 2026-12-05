@@ -41,12 +41,22 @@ test_clean_install_and_real_meal_recognition (__main__.PortableReviewTests.test_
 Ran 1 test in 53.974s
 OK
 
+test_data_free_update_uses_installed_personal_profile (__main__.AndroidPackages.test_data_free_update_uses_installed_personal_profile) ... ok
 test_recipient_bundled_ui_first_launch (__main__.AndroidPackages.test_recipient_bundled_ui_first_launch) ... ok
 test_signed_contents_and_profile_isolation (__main__.AndroidPackages.test_signed_contents_and_profile_isolation) ... ok
-Ran 2 tests in 24.677s
+
+----------------------------------------------------------------------
+Ran 3 tests in 26.316s
+
 OK
 
 The workout and character-gallery tests also passed after checking a paused session with its final exercise removed and restored.
 
 Android 15 emulator (API 35)
 Both signed release APKs installed successfully. The isolated Android instrumentation test passed: fresh installs start locked, the Android Keystore imports the test owner key, the approved device activates and stays activated, a second approval is refused, and a forwarded code fails after changing the device key. A separate Android runtime check rejected a code signed by the wrong issuer. All activation tests used disposable keys.
+
+Android 1.4.2 immersive display on API 35
+WindowManager reported hidden status and navigation bars on the personal dashboard, on return to the dashboard from the launcher, on recipient activation and after dismissing the approval-code keyboard. These observations used an emulator.
+
+Recipient walkthrough at 393 × 852
+The private download page returned the signed recipient package. All five setup pictures loaded, fit the viewport and linked to their full-size versions. Previous, Next and the step selector reached the expected screens.

@@ -6,7 +6,7 @@ The Home Themes button opens a gallery of 37 characters. Each portrait opens its
 
 Both release installers passed Android signature and package checks and installed on an Android 15 emulator. The device-approval instrumentation test used a disposable authority to verify first activation, persistence, denial on a second phone, and rejection of a forwarded code. See [test results](test-results.txt).
 
-The clean Android edition starts with profile, training and meal preferences, followed by a plan review. These screenshots use synthetic inputs. The personal edition offers the same flow under **Menu → Preview new-user setup**. [New-user setup](new-user-setup.jpg)
+The clean Android edition first asks the owner to approve this phone. The recipient then chooses their profile, training and meal preferences and reviews the plan. [Walk through activation and setup](recipient-setup.html). These screenshots use synthetic inputs. The personal edition offers the same flow under **Menu → Preview new-user setup**. [New-user setup](new-user-setup.jpg)
 
 Today’s exercise list exposes Add, Remove and Restore. Regression checks cover set history, paused workout entries, empty days and persistence after reopening the app. [Today’s exercise list](mobile/27-edit-today.png)
 

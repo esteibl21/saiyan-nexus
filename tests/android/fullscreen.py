@@ -43,7 +43,15 @@ def check_bars(edition, stage, check_keyboard=False):
                 print(f"{stage}: status and navigation bars hidden", flush=True)
                 return
             # Android can display a one-time immersive-mode tutorial over a correctly hidden bar.
-            for node in nodes():
+            if not re.search(r"mCurrentFocus=Window\{[^\n]*? (?:android/|com.android.systemui/)", display):
+                time.sleep(2)
+                continue
+            try:
+                visible_nodes = nodes()
+            except (subprocess.SubprocessError, ET.ParseError):
+                time.sleep(2)
+                continue
+            for node in visible_nodes:
                 if node.get("package") == "android" and node.get("text") == "Got it":
                     tap(node)
                     break
@@ -70,11 +78,13 @@ if __name__ == "__main__":
         raise SystemExit("Select the test emulator.")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
+    # Check an ordinary resume separately from Android restoring an in-progress text edit.
+    shell("am", "force-stop", "com.trainingchamber.shared")
+    open_app("personal")
+    check_bars("personal", "Personal launch")
+    shell("input", "keyevent", "KEYCODE_HOME")
+    open_app("personal")
+    check_bars("personal", "Return from launcher")
     open_app("shared")
     check_bars("shared", "Recipient launch")
     keyboard_round_trip()
-    shell("input", "keyevent", "KEYCODE_HOME")
-    open_app("shared")
-    check_bars("shared", "Return from launcher")
-    open_app("personal")
-    check_bars("personal", "Personal launch")
