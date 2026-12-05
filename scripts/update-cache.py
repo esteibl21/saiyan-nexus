@@ -8,7 +8,7 @@ import re
 root = Path(__file__).resolve().parents[1]
 files = ["index.html", "chamber-profile.js", "barcode/reader.js", "barcode/zxing_reader.wasm", "movement-thumbnails.js", "manifest.json", "nexus14.js", "nexus14.css", "movement14.js", "food-scanner.js"]
 files += sorted(p.name for p in root.iterdir() if p.suffix in {".png", ".jpg", ".webp", ".svg", ".wav"})
-for folder, pattern in [("fonts", "*.ttf"), ("demos", "*.webp")]:
+for folder, pattern in [("fonts", "*.ttf"), ("demos", "*.webp"), ("portraits", "*.webp")]:
     files += sorted(p.relative_to(root).as_posix() for p in (root / folder).glob(pattern))
 digest = hashlib.sha256()
 for name in files:

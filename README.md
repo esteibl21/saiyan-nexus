@@ -1,8 +1,18 @@
 # Saiyan Training Chamber V1.4
 
-Saiyan Training Chamber is a device-local fitness app for training, meals, grocery planning and progress tracking. Home, Training, Nutrition, Groceries and Progress each have a full-height illustrated environment, a compact power badge and a shared dock. On Home, open the star → Character artwork → View all 21 to choose a character. Apply Theme saves the selection. The full-width Scan Food bar opens the scanner on Home and Nutrition. Choose Tools on a destination to open its detailed editors. Home → My plan & tools contains setup, settings, plan transfer and backups. Tap the week on the Home workout card to change the active week and day.
+Saiyan Training Chamber is a device-local fitness app for training, meals, grocery planning and progress tracking. Home, Training, Nutrition, Groceries and Progress each have a full-height illustrated environment, a compact power badge and a shared dock. On Home, tap **Themes**, choose a character portrait, then choose a version and tap **Apply theme**. Search by character or form, or page through six photos at a time. All 21 original portraits and their saved crops still work. The full-width Scan Food bar opens the scanner on Home and Nutrition. Choose Tools on a destination to open its detailed editors. Home → My plan & tools contains setup, settings, plan transfer and backups. Tap the week on the Home workout card to change the active week and day.
 
 Theme Studio → **Background artwork** selects original page illustrations, characters or an upload. Adjust background size and horizontal or vertical position independently of the foreground portrait. **Artwork & crop** adjusts the foreground and includes the original illustrations under **Choose a scene**.
+
+## Standalone Android editions
+
+Install the supplied APK on an Android 10 or newer phone by opening the file and tapping **Install**. If Android asks, allow the app you used to open the file to install it. Both editions appear in the launcher and store their fitness records separately. The personal edition imports the supplied backup on first launch. The recipient edition starts with a new profile and opens its setup after activation.
+
+Send the **Recipient APK** to the person you approve. They open it and tap **Share device request**. In the personal app, open **Menu → Approve a recipient**, select the private owner key when prompted, and paste the request. Return the approval code to that person. The code is bound to their app installation. Keep the owner key and personal APK private. An uninstall removes that installation’s device key. Use in-place updates to retain access and records.
+
+Open **Menu → Preview new-user setup** for a walkthrough using sample inputs. Previewing the plan leaves your profile alone. On **Training → Today**, **Add exercise** adds a catalog movement or a custom entry for that day. Tap **×** beside an exercise to remove it. **Restore** brings back its sets and logged weights.
+
+For a local APK build, install the Android 35 platform and Build Tools 35.0.0, a JDK, and the pinned model in the scanner directory. Run `python3 scripts/build-android.py --help` for the edition, credentials and cache arguments. The app bundles the workout and nutrition UI, portraits, barcode catalog, OCR and meal model. Open Food Facts provides an online fallback for barcodes outside the local catalog.
 
 ## Run locally
 
@@ -18,7 +28,7 @@ Use the same browser profile, site origin and repository path when upgrading an 
 
 Menu → Export backup downloads fitness records, plans and saved themes. Progress → Photos → View all has a separate photo backup. Food photos, imported sounds and personal exercise videos use device-local media stores. A separate development origin has its own storage.
 
-## Editions and installation
+## Web editions and installation
 
 A recipient opens the approved review link in their phone browser and taps **Install app**. Safari uses **Share → Add to Home Screen**. The review installation requires a connection when opening so its host can check viewer access. A separate phone or browser profile keeps its own progress.
 

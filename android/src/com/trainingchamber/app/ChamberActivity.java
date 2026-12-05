@@ -1,0 +1,223 @@
+package com.trainingchamber.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+
+public final class ChamberActivity extends Activity {
+    private static final String HOST="appassets.androidplatform.net", ORIGIN="https://"+HOST;
+    private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24;
+    private WebView web;
+    private DeviceApproval approval;
+    private boolean personal,requestCapture;
+    private PermissionRequest videoRequest;
+    private ValueCallback<Uri[]> chooser;
+    private File exportFile;
+    private String exportName,exportType;
+    private FileOutputStream output;
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        personal=getPackageName().endsWith(".personal");
+        approval=new DeviceApproval(this);
+        if(personal||approval.allowed())openApp();else showActivation();
+    }
+    private void inset(View content){
+        content.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i.consumeSystemWindowInsets();
+        });
+        content.requestApplyInsets();
+    }
+    private void message(String text){ Toast.makeText(this,text,Toast.LENGTH_LONG).show(); }
+    private void share(String text){
+        Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
+        startActivity(Intent.createChooser(i,"Share with"));
+    }
+    private void copy(String text){((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Training Chamber",text));message("Copied");}
+    private Button button(String text,View.OnClickListener onClick){
+        Button b=new Button(this);b.setAllCaps(false);b.setText(text);b.setOnClickListener(onClick);return b;
+    }
+    private TextView label(String text,int size){TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(Color.rgb(241,241,235));v.setPadding(0,14,0,12);return v;}
+    private void showActivation(){
+        ScrollView screen=new ScrollView(this);screen.setBackgroundColor(Color.rgb(9,18,32));
+        LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setPadding(38,44,38,24);
+        screen.addView(column);setContentView(screen);inset(screen);
+        ImageView icon=new ImageView(this);icon.setImageResource(getApplicationInfo().icon);column.addView(icon,120,120);
+        column.addView(label("Saiyan Training Chamber",29));
+        column.addView(label("Activate this phone",21));
+        column.addView(label("Share this phone’s request with the owner. Paste the approval code they send back to start your own plan.",16));
+        try {
+            String id=approval.device();TextView request=label(id,17);request.setTextIsSelectable(true);column.addView(request);
+            column.addView(button("Share device request",v->share(id)));column.addView(button("Copy device request",v->copy(id)));
+            EditText code=new EditText(this);code.setHint("Approval code");code.setSingleLine(true);column.addView(code);
+            column.addView(button("Activate",v->{
+                try{if(approval.activate(code.getText().toString().trim()))openApp();else code.setError("This code does not match this phone.");}
+                catch(Exception e){code.setError("Enter the full approval code for this phone.");}
+            }));
+        }catch(Exception e){column.addView(label("Device key unavailable. Restart the app and try again.",16));}
+    }
+    private void owner(){
+        if(!personal)return;
+        try {
+            if(!approval.canApprove()){
+                new AlertDialog.Builder(this).setTitle("Approve a recipient").setMessage("Choose your private Chamber owner key to enable approval on this phone.")
+                    .setPositiveButton("Choose key",(d,w)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),OWNER_KEY))
+                    .setNegativeButton("Cancel",null).show();return;
+            }
+        }catch(Exception e){message("The approval key is unavailable.");return;}
+        EditText input=new EditText(this);input.setSingleLine(true);input.setHint("Recipient’s device request");
+        new AlertDialog.Builder(this).setTitle("Approve one phone").setMessage("Verify this request with the person you want to invite. The code unlocks only their installation.")
+            .setView(input).setPositiveButton("Approve phone",(d,w)->{
+                String id=input.getText().toString().trim().toUpperCase(Locale.ROOT);
+                if(!id.matches("[A-F0-9]{32}")){message("Paste the complete 32-character device request.");return;}
+                String previous=approval.previousDevice();
+                if(!previous.isEmpty()&&!previous.equals(id)){message("This edition already has an approved phone.");return;}
+                try {
+                    String token=approval.issue(id);
+                    new AlertDialog.Builder(this).setTitle("Phone approved").setMessage(token)
+                        .setPositiveButton("Share code",(a,b)->share(token)).setNeutralButton("Copy",(a,b)->copy(token)).setNegativeButton("Done",null).show();
+                }catch(Exception e){message("Could not issue the approval code.");}
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private boolean local(Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1;}
+    private static String mime(String p){
+        if(p.endsWith(".mjs")||p.endsWith(".js"))return "text/javascript";
+        if(p.endsWith(".wasm"))return "application/wasm";
+        if(p.endsWith(".webp"))return "image/webp";
+        String type=MimeTypeMap.getSingleton().getMimeTypeFromExtension(p.substring(p.lastIndexOf('.')+1));
+        return type==null?"application/octet-stream":type;
+    }
+    private WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
+    private void openApp(){
+        web=new WebView(this);setContentView(web);inset(web);web.setBackgroundColor(Color.rgb(9,18,32));
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new NativeActions(),"ChamberNative");
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
+                Uri u=req.getUrl();if(local(u))return false;
+                if(req.isForMainFrame()&&req.hasGesture()&&"https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
+                return true;
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
+                Uri u=req.getUrl();if(!req.isForMainFrame()&&("blob".equals(u.getScheme())||"data".equals(u.getScheme())))return null;
+                if(!local(u))return "https".equals(u.getScheme())&&"world.openfoodfacts.org".equals(u.getHost())?null:missing();
+                String p=u.getPath();if("/".equals(p))p="/index.html";
+                if(p==null||!p.matches("/[a-zA-Z0-9_./()%-]+")||p.contains(".."))return missing();
+                p=p.substring(1);
+                try {
+                    Map<String,String> headers=new HashMap<>();
+                    headers.put("Content-Security-Policy","default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://world.openfoodfacts.org; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                    return new WebResourceResponse(mime(p),null,200,"OK",headers,getAssets().open("www/"+p));
+                }catch(IOException e){return missing();}
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams params){
+                finishChooser(null);chooser=cb;
+                try{
+                    if(params.isCaptureEnabled()&&Arrays.stream(params.getAcceptTypes()).anyMatch(x->x.startsWith("image"))){
+                        requestCapture=true;cameraPermission();
+                    }else{
+                        Intent i=params.createIntent();i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK);
+                    }
+                }catch(Exception e){finishChooser(null);message("No compatible file picker or camera is available.");}
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest req){
+                if(!local(req.getOrigin()) || !Arrays.asList(req.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)){req.deny();return;}
+                if(videoRequest!=null)videoRequest.deny();videoRequest=req;cameraPermission();
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest req){if(videoRequest==req)videoRequest=null;}
+        });
+        web.loadUrl(ORIGIN+"/index.html");
+    }
+    private void cameraPermission(){
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
+        else cameraResult(true);
+    }
+    private Uri photoUri(){return Uri.parse("content://"+getPackageName()+".capture/photo");}
+    private void cameraResult(boolean allowed){
+        if(videoRequest!=null){if(allowed)videoRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else videoRequest.deny();videoRequest=null;}
+        if(!requestCapture)return;requestCapture=false;
+        if(!allowed){finishChooser(null);return;}
+        try {
+            CaptureProvider.image(this).delete();Uri uri=photoUri();
+            Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            i.setClipData(ClipData.newRawUri("Food photo",uri));startActivityForResult(i,CAPTURE);
+        }catch(Exception e){finishChooser(null);message("Camera unavailable. You can choose a photo instead.");}
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==CAMERA)cameraResult(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);
+    }
+    private void finishChooser(Uri[] values){if(chooser!=null){chooser.onReceiveValue(values);chooser=null;}}
+    @Override public void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==PICK)finishChooser(WebChromeClient.FileChooserParams.parseResult(result,data));
+        if(code==CAPTURE){
+            revokeUriPermission(photoUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            finishChooser(result==RESULT_OK&&CaptureProvider.image(this).length()>0?new Uri[]{photoUri()}:null);
+        }
+        if(code==OWNER_KEY && result==RESULT_OK && data!=null && personal){
+            try(InputStream in=getContentResolver().openInputStream(data.getData())){approval.importOwner(in);owner();}
+            catch(Exception e){message("Choose the owner key supplied for this build.");}
+        }
+        if(code==EXPORT){
+            if(result==RESULT_OK && data!=null && exportFile!=null)try(InputStream in=new FileInputStream(exportFile);OutputStream out=getContentResolver().openOutputStream(data.getData())){
+                byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);message("File saved");
+            }catch(Exception e){message("File could not be saved.");}
+            discardExport();
+        }
+    }
+    private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
+    private class NativeActions {
+        @JavascriptInterface public void approveDevice(){if(personal)runOnUiThread(()->owner());}
+        @JavascriptInterface public boolean beginExport(String name,String mime){
+            synchronized(ChamberActivity.this){
+                if(exportFile!=null)return false;
+                try {exportFile=File.createTempFile("backup-",".tmp",getCacheDir());output=new FileOutputStream(exportFile);
+                    exportName=new File(name).getName();exportType=mime.isEmpty()?"application/octet-stream":mime;return true;
+                }catch(IOException e){discardExport();return false;}
+            }
+        }
+        @JavascriptInterface public boolean writeExport(String base64){
+            synchronized(ChamberActivity.this){try{if(output==null||base64.length()>96000)return false;
+                output.write(android.util.Base64.decode(base64,android.util.Base64.DEFAULT));return true;
+            }catch(Exception e){discardExport();return false;}}
+        }
+        @JavascriptInterface public void finishExport(boolean ok){
+            synchronized(ChamberActivity.this){
+                if(!ok||output==null){discardExport();return;}
+                try{output.close();output=null;}catch(IOException e){discardExport();return;}
+            }
+            runOnUiThread(()->{try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType(exportType).putExtra(Intent.EXTRA_TITLE,exportName),EXPORT);}
+                catch(Exception e){discardExport();message("No document provider is available.");}});
+        }
+    }
+    @Override public void onBackPressed(){
+        if(web==null){super.onBackPressed();return;}
+        web.evaluateJavascript("window.chamberBack ? chamberBack() : false",handled->{
+            if(!"true".equals(handled)){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+        });
+    }
+    @Override protected void onDestroy(){finishChooser(null);discardExport();if(web!=null){web.removeJavascriptInterface("ChamberNative");web.destroy();}super.onDestroy();}
+}

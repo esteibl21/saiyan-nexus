@@ -55,7 +55,7 @@ function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dial
  a.append(row);d.append(a);document.body.append(d);return {d,a}}
 const toolGroups={
  home:[
-   ['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],
+   ['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Preview new-user setup',()=>window.nexusSetupPreview()],...(window.ChamberNative&&chamberEdition==='personal'?[['Approve a recipient',()=>ChamberNative.approveDevice()]]:[]),
    ['Training week & day',programDay],['Profile & settings',()=>q('.hero .asc-settings').click()],['Screen effects & sound',()=>effectSettings()],
    ...(chamberInstalled()?[]:[['Install app',installChamber]]),['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()]
  ],
@@ -148,7 +148,73 @@ const characters=[
  ['Android 16','android-16.jpg'],['Android 17','android-17.jpg'],['Android 18','android-18.jpg'],
  ['Bulma','bulma.jpg',84],['Chi-Chi','chi-chi.jpg'],['Frieza','frieza.jpg'],['Goten','goten.jpg'],
  ['Korin','korin.jpg',83],['Krillin','krillin.jpg'],['Launch','launch.jpg'],['Majin Buu','majin-buu.jpg'],
- ['Perfect Cell','perfect-cell.jpg'],['Videl','videl.jpg']
+ ['Perfect Cell','perfect-cell.jpg'],['Videl','videl.jpg'],
+ ["Goku · Super Saiyan 2", "portraits/goku-super-saiyan-2.webp"],
+ ["Goku · Super Saiyan 3", "portraits/goku-super-saiyan-3.webp"],
+ ["Goku · Super Saiyan God", "portraits/goku-super-saiyan-god.webp"],
+ ["Goku · Super Saiyan Blue", "portraits/goku-super-saiyan-blue.webp"],
+ ["Goku · Mastered Ultra Instinct", "portraits/goku-mastered-ultra-instinct.webp"],
+ ["Future Trunks · Super Saiyan Rage", "portraits/future-trunks-super-saiyan-rage.webp"],
+ ["Vegeta · Super Saiyan", "portraits/vegeta-super-saiyan.webp"],
+ ["Majin Vegeta", "portraits/majin-vegeta.webp"],
+ ["Vegeta · Super Saiyan God", "portraits/vegeta-super-saiyan-god.webp"],
+ ["Vegeta · Blue Evolution", "portraits/vegeta-blue-evolution.webp"],
+ ["Vegeta · Ultra Ego", "portraits/vegeta-ultra-ego.webp"],
+ ["Future Trunks · Super Saiyan (Cell Saga)", "portraits/future-trunks-super-saiyan-cell-saga.webp"],
+ ["Vegito · Base", "portraits/vegito-base.webp"],
+ ["Super Vegito", "portraits/super-vegito.webp"],
+ ["Vegito Blue", "portraits/vegito-blue.webp"],
+ ["Gogeta · Base", "portraits/gogeta-base.webp"],
+ ["Super Gogeta", "portraits/super-gogeta.webp"],
+ ["Gogeta Blue", "portraits/gogeta-blue.webp"],
+ ["Goten · Super Saiyan", "portraits/goten-super-saiyan.webp"],
+ ["Teen Goten", "portraits/teen-goten.webp"],
+ ["Kid Trunks · Super Saiyan", "portraits/kid-trunks-super-saiyan.webp"],
+ ["Gotenks · Base", "portraits/gotenks-base.webp"],
+ ["Gotenks · Super Saiyan", "portraits/gotenks-super-saiyan.webp"],
+ ["Gotenks · Super Saiyan 3", "portraits/gotenks-super-saiyan-3.webp"],
+ ["Good Buu", "portraits/good-buu.webp"],
+ ["Super Buu", "portraits/super-buu.webp"],
+ ["Kid Buu", "portraits/kid-buu.webp"],
+ ["Buu · Gohan absorbed", "portraits/buu-gohan-absorbed.webp"],
+ ["Master Roshi", "portraits/master-roshi.webp"],
+ ["Master Roshi · Max Power", "portraits/master-roshi-max-power.webp"],
+ ["Future Gohan", "portraits/future-gohan.webp"],
+ ["Teen Gohan · Super Saiyan", "portraits/teen-gohan-super-saiyan.webp"],
+ ["Ultimate Gohan", "portraits/ultimate-gohan.webp"],
+ ["Beast Gohan", "portraits/beast-gohan.webp"],
+ ["Piccolo · Potential Unleashed", "portraits/piccolo-potential-unleashed.webp"],
+ ["Orange Piccolo", "portraits/orange-piccolo.webp"],
+ ["Kid Goku", "portraits/kid-goku.webp"],
+ ["Goku · Kaioken", "portraits/goku-kaioken.webp"],
+ ["Goku · Ultra Instinct Sign", "portraits/goku-ultra-instinct-sign.webp"],
+ ["Goku · Super Saiyan 4", "portraits/goku-super-saiyan-4.webp"],
+ ["Vegeta · Super Saiyan 4", "portraits/vegeta-super-saiyan-4.webp"],
+ ["Gogeta · Super Saiyan 4", "portraits/gogeta-super-saiyan-4.webp"],
+ ["Bardock", "portraits/bardock.webp"],
+ ["Raditz", "portraits/raditz.webp"],
+ ["Nappa", "portraits/nappa.webp"],
+ ["Broly · Wrathful", "portraits/broly-wrathful.webp"],
+ ["Broly · Full Power", "portraits/broly-full-power.webp"],
+ ["Broly · Legendary Super Saiyan (Z)", "portraits/broly-legendary-super-saiyan-z.webp"],
+ ["First Form Frieza", "portraits/first-form-frieza.webp"],
+ ["Golden Frieza", "portraits/golden-frieza.webp"],
+ ["Black Frieza", "portraits/black-frieza.webp"],
+ ["Cooler · Final Form", "portraits/cooler-final-form.webp"],
+ ["Imperfect Cell", "portraits/imperfect-cell.webp"],
+ ["Semi-Perfect Cell", "portraits/semi-perfect-cell.webp"],
+ ["Goku Black", "portraits/goku-black.webp"],
+ ["Goku Black · Super Saiyan Rosé", "portraits/goku-black-super-saiyan-rose.webp"],
+ ["Zamasu", "portraits/zamasu.webp"],
+ ["Fused Zamasu", "portraits/fused-zamasu.webp"],
+ ["Hit", "portraits/hit.webp"],
+ ["Jiren · Full Power", "portraits/jiren-full-power.webp"],
+ ["Caulifla · Super Saiyan 2", "portraits/caulifla-super-saiyan-2.webp"],
+ ["Kale · Berserk", "portraits/kale-berserk.webp"],
+ ["Kefla · Super Saiyan 2", "portraits/kefla-super-saiyan-2.webp"],
+ ["Cabba · Super Saiyan", "portraits/cabba-super-saiyan.webp"],
+ ["Evil Buu", "portraits/evil-buu.webp"],
+ ["Buu · Gotenks absorbed", "portraits/buu-gotenks-absorbed.webp"]
 ];
 const defaultArt=()=>scenes[page][3];
 const characterScenes={
@@ -240,13 +306,13 @@ function header(){
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]),el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
  if(t.background && !t.plain && !t.pageEnergy && t.art && !worldArt.has(src))h.classList.add('separate-portrait');
- if(frame||pagePortraits.some(([,file])=>file===src)){
+ if(frame||src.startsWith('portraits/')||pagePortraits.some(([,file])=>file===src)){
    h.classList.add('framed-portrait');
    const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
  }else h.append(im);
  h.append(logo,menuButton);
  const shortcuts = {
-   home: ['Theme Studio', '✦', studio],
+   home: ['Theme Studio', '✦ Themes', studio],
    training: ['Weekly training plan', '▦', () => {openSection('Week')}],
    nutrition: ['Planned meals', '▦', () => {openSection('Plan')}],
    groceries: ['Plan meals', '+', () => {openSection('Meal Plan')}],
@@ -427,6 +493,73 @@ function muscleDiagram(name, view){
  }wrap.append(svg);return wrap
 }
 function setsDialog(i,r){const {a,d}=dialog(r[0]+' · Sets');const last=String(log()['lift'+i]||r[2]).match(/\d+(?:\.\d+)?/),quick=el('div','rb-row');let current=last?Number(last[0]):0;const val=el('b','',fmt(current)+' lb');const shift=d=>{current=Math.max(0,current+d);if(sets[0])sets[0].w=current;val.textContent=fmt(current)+' lb';redraw()};quick.append(el('small','','Quick weight'),btn('−5',()=>shift(-5)),val,btn('+5',()=>shift(5)));a.append(quick);let sets=(log()['sets19_'+i]||[]).map(x=>({...x}));if(!sets.length){let n=parseInt(r[1])||3;sets=Array.from({length:n},()=>({w:null,r:null}))}let rows=el('div');function redraw(){rows.replaceChildren();sets.forEach((s,j)=>{let line=el('div','rb-row');line.append(el('small','','Set '+(j+1)));for(const [k,t] of [['w','Weight (lb)'],['r','Reps']]){let label=el('label','',t),inp=el('input');inp.type='number';inp.min=0;inp.step=k==='w'?'any':'1';inp.value=s[k]??'';inp.oninput=()=>s[k]=inp.value===''?null:Math.max(0,+inp.value);label.append(inp);line.append(label)}rows.append(line)})}redraw();a.append(rows,btn('Add set',()=>{sets.push({w:null,r:null});redraw()}),btn('Save sets',()=>{log()['sets19_'+i]=sets;let valid=sets.filter(x=>x.w!=null&&x.r!=null);log()['done'+i]=valid.filter(x=>x.r>0).length>=(parseInt(r[1])||3);if(!valid.length){if(sets.some(x=>x.w!=null))log()['lift'+i]=String(sets.find(x=>x.w!=null).w);else delete log()['lift'+i]}if(valid.length){let best=valid.reduce((x,y)=>x.w>=y.w?x:y);log()['lift'+i]=`${best.w} x ${best.r} x ${valid.length}`}save();d.remove();render()}),btn('Advanced set / unit tools',()=>{d.remove();legacy('daily')}))}
+function editToday(action,index,row) {
+ const id=key(),previous=log(),current=dayRoutine(S.day);
+ const record={...previous},list=current.map(r=>[...r]),removed=[...(record.removedExercises14||[])];
+ const oldSession=S.nxSessions?.[id],session=oldSession?structuredClone(oldSession):null;
+ let insert=action!=='remove',saved;
+ if(action==='restore'){
+   saved=removed.pop();if(!saved)return false;
+   index=Math.min(saved.index,list.length);row=saved.row;
+ }
+ // Log and session fields use row indices. Move every sibling together with its exercise.
+ const newIndex=i=>i<index?i:insert?i+1:i===index?-1:i-1;
+ const fields=Object.entries(previous).filter(([key])=>/^(done|lift|sets19_)\d+$/.test(key));
+ const stash={};
+ for(const [field] of fields)delete record[field];
+ for(const [field,value] of fields){
+   const [,prefix,number]=field.match(/^(done|lift|sets19_)(\d+)$/),to=newIndex(Number(number));
+   if(to<0)stash[prefix]=value;else record[prefix+to]=value;
+ }
+ if(insert){list.splice(index,0,row);for(const [prefix,value] of Object.entries(saved?.fields||{}))record[prefix+index]=value;}
+ else removed.push({index,row:list.splice(index,1)[0],fields:stash,draft:session?.drafts?.[index]});
+ if(session){
+   const drafts={};
+   for(const [i,value] of Object.entries(session.drafts||{})){const to=newIndex(+i);if(to>=0)drafts[to]=value;}
+   if(saved?.draft)drafts[index]=saved.draft;
+   session.drafts=drafts;session.names=list.map(r=>r[0]);
+   const focus=newIndex(session.index||0);
+   session.index=Math.max(0,Math.min((focus<0?index:focus),list.length-1));
+   if(insert&&session.status==='finished'){session.status='paused';session.restLeft=0;session.index=index;}
+   if(list.length)S.nxSessions[id]=session;else delete S.nxSessions[id];
+ }
+ record.workout14=list;
+ if(removed.length)record.removedExercises14=removed;else delete record.removedExercises14;
+ S.logs[id]=record;
+ if(save()){render();return true;}
+ S.logs[id]=previous;if(oldSession)S.nxSessions[id]=oldSession;
+ return false;
+}
+function addToday(){
+ const {d,a}=dialog('Add exercise'),form=el('form','today-editor'),catalog=window.nexusExerciseChoices();
+ const field=(label,control)=>{const item=el('label','',label);item.append(control);form.append(item);};
+ const name=el('input');name.type='text';name.placeholder='Search or enter an exercise';name.required=true;name.maxLength=100;field('Exercise name',name);
+ const choices=el('div','today-choices');choices.setAttribute('aria-label','Exercise suggestions');form.append(choices);
+ const suggest=()=>{
+   choices.replaceChildren();
+   const text=name.value.trim().toLowerCase();
+   const matches=catalog.filter(n=>n.toLowerCase().includes(text)).slice(0,5);
+   for(const n of matches)choices.append(btn(n,()=>{name.value=n;choices.replaceChildren();sets.focus()}));
+ };
+ const sets=el('input');Object.assign(sets,{type:'number',min:'1',max:'20',value:'3',required:true});field('Sets',sets);
+ const reps=el('input');Object.assign(reps,{value:'10',maxLength:40,required:true});field('Reps or duration',reps);
+ const status=el('p');status.setAttribute('role','status');
+ const submit=el('button','nx-gold','Add to this workout');submit.type='submit';
+ form.append(submit,status);a.append(el('p','','Week '+S.week+' · '+days[S.day]),form);name.oninput=suggest;suggest();
+ form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity())return;
+   if(!name.value.trim()||!reps.value.trim()){status.textContent='Enter an exercise and a rep target.';return;}
+   if(editToday('add',dayRoutine(S.day).length,[name.value.trim(),sets.value+' × '+reps.value.trim(),'']))d.remove();
+   else status.textContent='Unable to save. Free up device storage and try again.';
+ };
+}
+function removeToday(index,row){
+ const {d,a}=dialog('Remove exercise?');
+ a.append(el('p','',row[0]+' will be removed from '+days[S.day]+' in week '+S.week+'. You can restore it from this list.'));
+ const status=el('p');status.setAttribute('role','status');
+ a.append(btn('Remove from this workout',()=>{if(editToday('remove',index))d.remove();else status.textContent='Unable to save the change.'},'nx-gold'),btn('Keep exercise',()=>d.remove()),status);
+}
+
 function training(){
  const sections=['Today','Week','Exercises'];if(sub.training!=='Today')tabs(sections);
  if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Edit weekly routine',()=>legacy('weekly')));return}
@@ -440,10 +573,13 @@ function training(){
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
  if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout-seal'));
  else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan-seal'));
- const c=card('Exercise list',true);c.append(el('h2','plate-title','Today’s exercises'));
+ const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
- const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);line.append(visual,name,sets,cb);c.append(line)});
- if(!routine.length)c.append(el('p','','Recovery day'));shell.append(c);tabs(sections);shell.append(btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+ const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
+ if(!routine.length)c.append(el('p','','Recovery day'));
+ const archived=log().removedExercises14?.at(-1);
+ if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
+ shell.append(c);tabs(sections);shell.append(btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
 }
 function showMovement(r){
  const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');
@@ -647,26 +783,72 @@ function studio() {
      choice.append(pic,label); list.append(choice);
    }
    a.append(list);
-   const gallery=el('section','character-gallery'),galleryHead=el('div','gallery-heading');
-   const roster=el('div','character-roster');roster.id='studio-characters';
-   let expanded=characters.slice(4).some(([,file])=>file===artURL(draft.art));
-   const more=btn('',()=>{expanded=!expanded;showRoster()});
-   more.setAttribute('aria-controls',roster.id);
-   function showRoster(){
-     for(const [i,button] of [...roster.children].entries())button.hidden=i>=4&&!expanded;
-     more.textContent=expanded?'Show fewer':'View all '+characters.length;
-     more.setAttribute('aria-expanded',String(expanded));
+   function photoGallery(title,items,pick,current,alwaysOpen=false,keywords=name=>name){
+     const gallery=el('section','character-gallery'),head=el('div','gallery-heading');
+     const controls=el('div','gallery-controls'),grid=el('div','character-roster');
+     const search=el('input');search.type='search';search.placeholder=title==='Character artwork'?'Search characters or forms':'Search artwork';
+     search.setAttribute('aria-label',title+' search');
+     function normalize(text){return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/maji+in/g,'majin').replace(/ssjb/g,'super saiyan blue').replace(/ssjg/g,'super saiyan god').replace(/ssj(?:\s*(\d))?/g,(_,n)=>'super saiyan '+(n||''));}
+     let expanded=alwaysOpen,pageNo=0;
+     controls.append(search);
+     const navigation=el('div','gallery-pages'),counter=el('span');counter.setAttribute('aria-live','polite');
+     const previous=btn('‹',()=>{pageNo--;draw()}),next=btn('›',()=>{pageNo++;draw()});
+     previous.setAttribute('aria-label','Previous photos');next.setAttribute('aria-label','Next photos');
+     navigation.append(previous,counter,next);
+     const toggle=btn('',()=>{expanded=!expanded;pageNo=0;search.value='';draw()});
+     const empty=el('p','','No matching artwork.');search.oninput=()=>{pageNo=0;draw()};
+     head.append(el('h3','',title),toggle);gallery.append(head,controls,grid,empty,navigation);
+     function draw(){
+       const words=normalize(search.value).trim().split(/\s+/);
+       const matches=items.filter(([name])=>words.every(w=>normalize(keywords(name)).includes(w)));
+       const pages=Math.max(1,Math.ceil(matches.length/6));pageNo=clamp(pageNo,0,pages-1);
+       let visible=matches.slice(pageNo*6,pageNo*6+6);
+       if(!expanded){
+         visible=items.slice(0,4);
+         const chosen=items.find(([,file])=>file===current());
+         if(chosen&&!visible.includes(chosen))visible[3]=chosen;
+       }
+       controls.hidden=!expanded||(alwaysOpen&&items.length<=6);toggle.hidden=alwaysOpen;navigation.hidden=!expanded||matches.length<=6;grid.dataset.expanded=String(expanded);
+       empty.hidden=visible.length>0;navigation.hidden||=!matches.length;
+       previous.disabled=pageNo===0;next.disabled=pageNo===pages-1;
+       counter.textContent=(pageNo*6+1)+'–'+Math.min(matches.length,pageNo*6+6)+' of '+matches.length;
+       toggle.textContent=expanded?'Show fewer':'Browse '+items.length;toggle.setAttribute('aria-expanded',String(expanded));
+       grid.replaceChildren();
+       for(const [name,file,x] of visible){
+         const button=btn('',()=>pick(file,x), 'character-option');
+         button.dataset.file=file;button.setAttribute('aria-label',name);
+         button.setAttribute('aria-pressed',String(file===current()));
+         const img=el('img');img.alt='';img.src=file||defaultArt();img.loading='lazy';
+         img.style.objectPosition=(x??50)+'% '+(x===undefined?14:50)+'%';
+         button.append(img,el('span','',name));grid.append(button);
+       }
+     }
+     draw();return gallery;
    }
-   galleryHead.append(el('h3','','Character artwork'),more);
-   for(const [name,file,x] of characters){
-     const y=x===undefined?19:50;
-     const button=btn('',()=>useCharacter(file,x??50,y),'character-option');
-     const img=el('img');img.alt='';img.src=file;img.loading='lazy';
-     img.style.objectPosition=(x??50)+'% '+y+'%';button.dataset.file=file;button.setAttribute('aria-label',name);
-     button.append(img,el('span','',name));roster.append(button);
+   const foreground=()=>draft.plain||draft.pageEnergy?null:artURL(draft.art||'');
+   const gallery=el('div','character-browser');
+   const groups=new Map();
+   const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
+   for(const entry of characters){
+     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name;
+     if(!groups.has(group))groups.set(group,[]);
+     groups.get(group).push(entry);
    }
-   showRoster();gallery.append(galleryHead,roster);
-   a.append(gallery,el('small','kicker','Themed navigation preview'));
+   const front=['Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
+   const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
+   const familyEntries=families.map(name=>[name,...groups.get(name)[0].slice(1)]);
+   const familyFor=file=>families.find(name=>groups.get(name).some(row=>row[1]===file));
+   let familyPage;
+   function versions(name){
+     const back=btn('‹ All characters',()=>{gallery.replaceChildren(familyPage)},'back-families');
+     const options=photoGallery(name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??50,x===undefined?14:50),foreground,true);
+     gallery.replaceChildren(back,options);back.focus({preventScroll:true});
+   }
+   familyPage=photoGallery('Character artwork',familyEntries,file=>versions(familyFor(file)),
+     ()=>groups.get(familyFor(foreground()))?.[0][1],true,
+     name=>[name,...groups.get(name).map(row=>row[0])].join(' '));
+   gallery.append(familyPage);list.before(gallery);
+   a.append(el('small','kicker','Themed navigation preview'));
    const nav = el('div','studio-nav');
    Object.keys(scenes).forEach((p,i) => {
      const b=btn('',()=>switchPage(p)); const icon=el('img'); icon.src='nav'+i+'.jpg'; icon.alt='';
@@ -692,7 +874,6 @@ function studio() {
    field('Plain page background',plain,art);
    const base=el('input');base.type='color';base.value=draft.pageColor||'#101828';
    base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
-   const artOptions=el('div','rb-options');
    function useImage(file,x=50,y=50) {
      delete draft.panOrigin;
      Object.assign(draft,{art:file,widthFit:(file||defaultArt())==='lookout-terrace.webp',portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
@@ -701,12 +882,11 @@ function studio() {
      keepBackground(draft);
      useImage(file,x,y);
    }
-   for(const [label,file] of [['Page original',''],...pagePortraits,...originalScenes]){
-     const b=btn('',()=>{if(pagePortraits.some(([,portrait])=>portrait===file))useCharacter(file);else useImage(file,file?50:sceneX({}),sceneY({art:file}))},'art-option'),im=el('img');
-     im.src=file||artURL(defaultArt());im.alt='';im.loading='lazy';b.dataset.file=file;
-     b.append(im,el('small','',label));artOptions.append(b);
-   }
-   const library=el('details','art-library');library.append(el('summary','','Choose a scene'),artOptions);art.append(library);
+   const sceneGallery=photoGallery('Scenes',[['Page original',''],...pagePortraits,...originalScenes],file=>{
+     if(pagePortraits.some(([,portrait])=>portrait===file))useCharacter(file);
+     else useImage(file,file?50:sceneX({}),sceneY({art:file}));
+   },foreground);
+   const library=el('details','art-library');library.append(el('summary','','Choose a scene'),sceneGallery);art.append(library);
    const status=el('p','studio-status');status.setAttribute('role','status');
    function upload(label,parent,size,accept) {
      const input=el('input');input.type='file';input.accept='image/*';
@@ -724,12 +904,11 @@ function studio() {
    upload('Upload artwork',art,1100,useImage);
    const bgEditor=group('Background artwork');
    const bgFiles=[...originalScenes,...characters.map(([label,file])=>[label,file]),...pagePortraits];
-   const bgChoices=[['','Follow scene'],...bgFiles.map(([label,file])=>[file,label])];
-   const bgChoice=select(bgChoices,'',value=>{
-     if(value)draft.background={art:value};else delete draft.background;
+   const bgGallery=photoGallery('Background image',[['Follow scene',''],...bgFiles],file=>{
+     if(file)draft.background={art:file};else delete draft.background;
      draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh();
-   });
-   field('Background image',bgChoice,bgEditor);
+   },()=>draft.background?.art||'');
+   bgEditor.append(bgGallery);
    const bgFit=select([['width','Fit to width'],['cover','Fill screen']],'width',value=>{
      keepBackground(draft);draft.background.fit=value;refresh();
    });
@@ -818,13 +997,10 @@ function studio() {
        const selected=!draft.plain&&!draft.pageEnergy&&(file===src || !file&&page===id || id==='training'&&file===artURL(scenes.training[3]));
        choice.classList.toggle('chosen',selected);choice.setAttribute('aria-pressed',String(selected));
      }
-     for(const option of [...artOptions.children,...roster.children])option.setAttribute('aria-pressed',String(option.dataset.file===file&&!draft.plain&&!draft.pageEnergy));
-     const bgArt=draft.background?.art||'';
-     const custom=bgArt&&!bgFiles.some(([,file])=>file===bgArt);
-     const uploaded=bgChoice.querySelector('[data-uploaded]');
-     if(custom&&!uploaded){const opt=new Option('Uploaded background',bgArt);opt.dataset.uploaded='true';bgChoice.add(opt)}
-     else if(custom)uploaded.value=bgArt;else uploaded?.remove();
-     bgChoice.value=bgArt;
+     for(const option of [...qa('.character-option',gallery),...qa('.character-option',sceneGallery)])
+       option.setAttribute('aria-pressed',String(option.dataset.file===foreground()));
+     for(const option of qa('.character-option',bgGallery))
+       option.setAttribute('aria-pressed',String(option.dataset.file===(draft.background?.art||'')));
      bgFit.value=q('.environment',shell).dataset.widthFit==='true'?'width':'cover';
      for(const [key,value] of Object.entries({zoom:1,x:50,y:0}))bgControls[key].value=draft.background?.[key]??value;
      plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';

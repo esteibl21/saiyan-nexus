@@ -1,0 +1,89 @@
+"""Verify the signed Android releases and drive the exact bundled first-run UI."""
+import hashlib
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import unittest
+from zipfile import ZipFile
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+REQUIRED = ("CHAMBER_PERSONAL_APK", "CHAMBER_RECIPIENT_APK", "CHAMBER_BACKUP", "CHAMBER_ANDROID_SDK")
+
+
+@unittest.skipUnless(all(os.getenv(v) for v in REQUIRED), "Provide both releases, the source backup and Android SDK")
+class AndroidPackages(unittest.TestCase):
+    def test_signed_contents_and_profile_isolation(self):
+        sdk = Path(os.environ["CHAMBER_ANDROID_SDK"]) / "build-tools/35.0.0"
+        backup = json.loads(Path(os.environ["CHAMBER_BACKUP"]).read_text(encoding="utf-8-sig"))
+        certs, signers = set(), set()
+        for edition, variable in [("personal", "CHAMBER_PERSONAL_APK"), ("shared", "CHAMBER_RECIPIENT_APK")]:
+            apk = os.environ[variable]
+            subprocess.run([sdk/"zipalign", "-c", "4", apk], check=True)
+            report = subprocess.check_output(["java", "-jar", sdk/"lib/apksigner.jar", "verify", "--print-certs", apk], text=True)
+            signers.add(re.search(r"certificate SHA-256 digest: (\w+)", report)[1])
+            badge = subprocess.check_output([sdk/"aapt", "dump", "badging", apk], text=True)
+            self.assertIn("package: name='com.trainingchamber."+edition+"'", badge)
+            self.assertIn("launchable-activity: name='com.trainingchamber.app.ChamberActivity'", badge)
+            with ZipFile(apk) as z:
+                names = z.namelist()
+                self.assertIn("classes.dex", names)
+                self.assertFalse(any(n.lower().endswith((".p12",".jks",".pem",".key")) for n in names))
+                certs.add(z.read("assets/approval.cer"))
+                prefix = "assets/www/"
+                profile = z.read(prefix+"chamber-profile.js").decode()
+                self.assertIn('chamberEdition = "'+edition+'"', profile)
+                seed = json.loads(re.search(r"^const chamberSeed = (.*);$", profile, re.M)[1])
+                self.assertTrue(seed == (backup if edition=="personal" else None), "Seed differs from the requested edition")
+                self.assertEqual(len([n for n in names if n.startswith(prefix+"portraits/") and n.endswith(".webp")]), 66)
+                self.assertIn('data-android', z.read(prefix+"index.html").decode())
+                self.assertNotIn(prefix+"sw.js", names)
+                metadata = json.loads(z.read(prefix+"engine/model.json"))
+                self.assertTrue(metadata["bundled"])
+                self.assertEqual(hashlib.sha256(z.read(prefix+"engine/food101.onnx")).hexdigest(), metadata["sha256"])
+        self.assertEqual(len(certs), 1)
+        self.assertEqual(len(signers), 1)
+
+    def test_recipient_bundled_ui_first_launch(self):
+        with tempfile.TemporaryDirectory() as folder, ZipFile(os.environ["CHAMBER_RECIPIENT_APK"]) as apk:
+            apk.extractall(folder, members=[n for n in apk.namelist() if n.startswith("assets/www/")])
+            class Quiet(SimpleHTTPRequestHandler):
+                def log_message(self,*args): pass
+            server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=Path(folder)/"assets/www"))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            with sync_playwright() as driver:
+                browser = driver.chromium.launch(executable_path=shutil.which("chromium"))
+                page = browser.new_page(viewport={"width":393, "height":852})
+                page.goto(f"http://localhost:{server.server_port}/index.html")
+                expect(page.locator("#setup13")).to_contain_text("Step 1 of 3")
+                self.assertTrue(page.evaluate("chamberSeed===null && chamberEdition==='shared' && !S.setup13 && chamberInstalled()"))
+                self.assertFalse(page.evaluate("!!navigator.serviceWorker.controller"))
+                setup = page.locator("#setup13")
+                for name, value in [("age","30"), ("height","170"), ("weight","150")]:
+                    setup.locator(f"[name={name}]").fill(value)
+                setup.get_by_role("button", name="Continue").click()
+                setup.get_by_role("button", name="Continue").click()
+                setup.get_by_role("button", name="Generate my plan").click()
+                setup.get_by_role("button", name="Save personalized plan").click()
+                page.reload()
+                expect(setup).to_have_count(0)
+                page.get_by_role("button", name="Scan food", exact=True).click()
+                scanner = page.locator(".food-scanner")
+                for file, name in [(ROOT/"tests/fixtures/doritos-flamin-hot-limon.jpg", "Limon"), (ROOT/"tacos.webp", "Taco")]:
+                    scanner.locator("[data-upload]").set_input_files(file)
+                    expect(scanner.locator("[data-food-title]")).to_contain_text(name, timeout=150000)
+                browser.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

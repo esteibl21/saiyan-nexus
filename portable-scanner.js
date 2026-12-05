@@ -85,6 +85,7 @@ function packageMatches(text,data){
 }
 async function classifier(ort){
   const config=await (await fetchAsset('model.json')).json();
+  if(config.bundled && document.documentElement.hasAttribute('data-android'))return ort.InferenceSession.create(new URL('food101.onnx',engine).href,{executionProviders:['wasm']});
   const cache=await caches.open('training-chamber-models-v1');
   const parts=[];
   for(const name of config.parts){

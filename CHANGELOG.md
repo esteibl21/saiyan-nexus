@@ -1,5 +1,14 @@
 # Saiyan Training Chamber V1.4
 
+## Android review build
+
+- Added separate signed standalone Android editions, including a clean first-run plan builder and installation-specific recipient approval.
+- Home now has a labeled Themes button. Character artwork opens by character, then version, with searchable pages of up to six pictures. Added 66 portraits including Majin Vegeta, buff Master Roshi, Buu forms, fusions, and Super Saiyan transformations alongside all 21 original choices.
+- Added a three-step setup preview and a final plan review. The personal edition can preview setup without changing the imported profile.
+- Today’s workout supports adding, removing and restoring individual exercises. Sets, weights and active-session entries follow their exercises across edits.
+- Packaged barcode and package recognition and the meal classifier for offline use in the Android editions.
+
+
 ## Training Chamber editions
 
 - Renamed the app and rebuilt the gold Power Level emblem at home-screen sizes, including a maskable icon. The original installation keeps its saved records during an upgrade.
@@ -40,7 +49,7 @@
 
 ## Theme Studio
 
-- Character artwork appears directly below the three presets. The gallery includes all 18 supplied characters, including the standalone Vegeta portrait, and new illustrated scenes for Broly, Beerus and Whis. All 21 work offline and keep their crop settings.
+- Character artwork appears above the scene presets. The gallery includes all 18 supplied characters, including the standalone Vegeta portrait, and new illustrated scenes for Broly, Beerus and Whis. All 21 work offline and keep their crop settings.
 
 - Preview three illustrated themes on any of the five screens, select a component directly in a full-page preview, and edit a single page or the entire app.
 - Position supplied or uploaded artwork by dragging, pinching or using the horizontal, vertical and zoom controls. The crop canvas and full-page preview update together.

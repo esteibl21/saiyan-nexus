@@ -1,6 +1,8 @@
-Saiyan Training Chamber V1.4
+Saiyan Training Chamber V1.4 · Android review
+
 
 Chromium 156.0.8078.79
+test_add_remove_restore_today (__main__.MobileTests.test_add_remove_restore_today) ... ok
 test_background_artwork (__main__.MobileTests.test_background_artwork) ... ok
 test_character_framing (__main__.MobileTests.test_character_framing) ... ok
 test_character_roster_and_scan_actions (__main__.MobileTests.test_character_roster_and_scan_actions) ... ok
@@ -10,16 +12,14 @@ test_guided_training (__main__.MobileTests.test_guided_training) ... ok
 test_library_custom_video_and_backups (__main__.MobileTests.test_library_custom_video_and_backups) ... ok
 test_meals_shopping_and_pantry (__main__.MobileTests.test_meals_shopping_and_pantry) ... ok
 test_mobile_screens (__main__.MobileTests.test_mobile_screens) ... ok
+test_new_user_setup_and_preview (__main__.MobileTests.test_new_user_setup_and_preview) ... ok
 test_offline_asset_inventory (__main__.MobileTests.test_offline_asset_inventory) ... ok
 test_studio (__main__.MobileTests.test_studio) ... ok
 test_studio_gestures_presets_and_storage_failure (__main__.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
 test_v131_upgrade_offline (__main__.MobileTests.test_v131_upgrade_offline) ... ok
 test_v14_update_with_open_workout (__main__.MobileTests.test_v14_update_with_open_workout) ... ok
 test_worlds_and_feature_navigation (__main__.MobileTests.test_worlds_and_feature_navigation) ... ok
-
-----------------------------------------------------------------------
-Ran 15 tests in 105.675s
-
+Ran 17 tests in 157.187s
 OK
 
 test_api_validation_and_manual_search (__main__.ScannerTests.test_api_validation_and_manual_search) ... ok
@@ -30,26 +30,18 @@ test_live_barcode_camera_reads_and_stops (__main__.ScannerTests.test_live_barcod
 test_meal_photo_to_logged_portion (__main__.ScannerTests.test_meal_photo_to_logged_portion) ... ok
 test_package_photo_automatically_fills_label_macros (__main__.ScannerTests.test_package_photo_automatically_fills_label_macros) ... ok
 test_switch_tab_while_camera_permission_is_pending (__main__.ScannerTests.test_switch_tab_while_camera_permission_is_pending) ... ok
-
-----------------------------------------------------------------------
-Ran 8 tests in 60.506s
-
+Ran 8 tests in 60.637s
 OK
 
 test_first_install_backup_and_clean_profile (__main__.EditionTests.test_first_install_backup_and_clean_profile) ... ok
-
-----------------------------------------------------------------------
-Ran 1 test in 10.653s
-
+Ran 1 test in 37.538s
 OK
 
 test_clean_install_and_real_meal_recognition (__main__.PortableReviewTests.test_clean_install_and_real_meal_recognition) ... doritos-flamin-hot-limon.jpg Doritos · Flamin' Hot Limon Flavored Tortilla Chips  ['Doritos · Flamin Hot Limon Tortilla Chips · 28 g', "Doritos · Flamin' Hot Tortilla Chips · 28 g", "Doritos · Flamin' Hot Nacho Flavored Tortilla Chips · 28 g"]
-tacos.webp Taco, NFS  ['Taco, fish', 'Taco, cheese only', 'Taco, meat, no cheese']
-ok
-
-----------------------------------------------------------------------
-Ran 1 test in 21.375s
-
+Ran 1 test in 53.974s
 OK
 
-Signed-out requests to the restricted review root, service worker, profile configuration and catalog returned HTTP 403. No recipient accounts were added during these checks.
+test_recipient_bundled_ui_first_launch (__main__.AndroidPackages.test_recipient_bundled_ui_first_launch) ... ok
+test_signed_contents_and_profile_isolation (__main__.AndroidPackages.test_signed_contents_and_profile_isolation) ... ok
+Ran 2 tests in 24.677s
+OK
