@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-80a3ad694b5f';
+const release = prefix + '1.4-51a62bc69d04';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -18,16 +18,20 @@ const FILES = [
   "android-18.jpg",
   "battlefield.webp",
   "beam202.wav",
+  "beerus.webp",
+  "broly.webp",
   "bulma.jpg",
   "capsule-horizon.webp",
   "chamber-vegeta.webp",
   "chamber.jpg",
   "charge202.wav",
   "chi-chi.jpg",
+  "energy-plate.webp",
   "frieza.jpg",
   "gohan-ssj2.jpg",
   "goku.jpg",
   "goten.jpg",
+  "gravity-room.webp",
   "hero-home.jpg",
   "hero-training.jpg",
   "hero-v3.jpg",
@@ -78,6 +82,7 @@ const FILES = [
   "vegeta.jpg",
   "videl.jpg",
   "warp202.wav",
+  "whis.webp",
   "world.jpg",
   "x3-frame.svg",
   "fonts/BarlowCondensed-BoldItalic.ttf",
@@ -153,14 +158,8 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(release);
     await cache.addAll(FILES.map(file => new Request(new URL(file, scope), {cache: 'reload'})));
-    // V1.3.1 serves the network HTML immediately but cannot serve its new JS offline.
-    // Existing V1.3.1 tabs have their own embedded scripts and styles.
-    for (const name of await caches.keys()) {
-      if (/^saiyan-nexus-v[\d.]+$/.test(name) && await (await caches.open(name)).match(shell)) {
-        await self.skipWaiting();
-        break;
-      }
-    }
+    // All assets are ready. Open sessions keep their live DOM until their next navigation.
+    await self.skipWaiting();
   })());
 });
 
@@ -189,6 +188,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
   const url = new URL(request.url);
   url.search = '';
+  url.hash = '';
   if (url.href === scope || url.href === shell) url.href = shell;
   else if (!FILES.includes(url.href.slice(scope.length))) return;
   event.respondWith((async () => {

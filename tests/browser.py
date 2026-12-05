@@ -245,6 +245,51 @@ class MobileTests(unittest.TestCase):
         self.assertNotIn("art",p.evaluate("S.rbThemes.home"))
         self.assertIn("art",p.evaluate("S.rbThemes.training"))
 
+    def test_character_roster_and_scan_actions(self):
+        self.open()
+        p = self.page
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio = p.locator(".studio")
+        roster = studio.locator(".character-roster")
+        expect(roster.locator("button:visible")).to_have_count(4)
+        studio.get_by_role("button", name="View all 21").click()
+        expect(roster.locator("button:visible")).to_have_count(21)
+        self.assertTrue(roster.locator("img").evaluate_all(
+            "async images => {await Promise.all(images.map(i=>i.decode()));return images.every(i=>i.naturalWidth>0)}"))
+        for name, file in [("Broly","broly.webp"),("Beerus","beerus.webp"),("Whis","whis.webp"),
+                           ("Android 18","android-18.jpg"),("Vegeta","vegeta.jpg")]:
+            choice = roster.get_by_role("button", name=name, exact=True)
+            choice.click()
+            expect(choice).to_have_attribute("aria-pressed", "true")
+            expect(studio.locator(".live-preview .scene-art")).to_have_attribute("src", file)
+        studio.locator(".gallery-heading").evaluate("n=>n.scrollIntoView({block:'start'})")
+        self.capture("15-character-roster")
+        studio.get_by_role("button", name="Show fewer").click()
+        roster.get_by_role("button", name="Broly").click()
+        studio.get_by_role("button", name="Apply theme", exact=True).click()
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src", "broly.webp")
+        self.assertEqual(p.evaluate("S.rbThemes.home.x"), 72)
+        self.capture("16-broly-theme")
+        for destination in ["Home", "Nutrition"]:
+            self.main_tab(destination)
+            panel = p.locator('#rb-screen [data-card="Food scanner"]')
+            expect(panel.get_by_role("button")).to_have_count(1)
+            scan = panel.get_by_role("button", name="Scan food", exact=True)
+            for width in [320,393,430]:
+                p.set_viewport_size({"width":width, "height":852})
+                box = scan.bounding_box()
+                self.assertGreaterEqual(box["width"], width-30)
+                self.assertGreaterEqual(box["height"], 44)
+            scan.click()
+            expect(p.locator(".asc11-dialog form")).to_be_visible()
+            p.locator(".asc11-dialog [data-close17]").click()
+        self.main_tab("Home")
+        p.locator(".dashboard-links").get_by_role("button", name="Plan week").click()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Meal Plan")
+
     def test_mobile_screens(self):
         self.open()
         p=self.page
@@ -268,6 +313,13 @@ class MobileTests(unittest.TestCase):
             for i,name in enumerate(["Home","Training","Nutrition","Groceries","Progress"]):
                 self.main_tab(name)
                 self.fit()
+                if name=="Training":
+                    page=p.locator("#rb-screen")
+                    hero=page.locator(".scene")
+                    art=hero.locator(".scene-art")
+                    self.assertAlmostEqual(art.bounding_box()["width"],hero.bounding_box()["width"],delta=1)
+                    expect(page.locator(".chamber-readouts")).to_contain_text("1 / 6")
+                    expect(page.locator(".training-console .tiles button")).to_have_count(4)
                 if width==393:self.capture(f"0{i+1}-{name.lower()}")
         p.set_viewport_size(MOBILE)
         for name,tabs in [("Training",["Week","Exercises"]),("Nutrition",["Plan","Consumed"]),
@@ -420,6 +472,34 @@ class MobileTests(unittest.TestCase):
         self.assertIn("nexus14.css",cache)
         self.assertEqual(len(cache),len(set(cache)))
         self.assertTrue(p.evaluate("document.fonts.check('italic 700 20px \"Barlow Condensed\"')"))
+
+    def test_v14_update_with_open_workout(self):
+        old=self.folder/"previous-v14";old.mkdir()
+        archive=subprocess.check_output(["git","archive","33a3429"],cwd=ROOT)
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(old,filter="data")
+        site=self.folder/"saiyan-nexus"
+        site.unlink();site.symlink_to(old,target_is_directory=True)
+        self.addCleanup(lambda:(site.unlink(),site.symlink_to(ROOT,target_is_directory=True)))
+        self.open("training")
+        p=self.page
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        p.get_by_label("Training day").select_option("0")
+        p.locator("#rb-screen .rb-cta").click()
+        p.locator(".nx-set-inputs input").first.fill("47")
+        site.unlink();site.symlink_to(ROOT,target_is_directory=True)
+        p.evaluate("""async () => {
+          const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+          const registration=await navigator.serviceWorker.ready;
+          await registration.update();await changed;
+        }""")
+        expect(p.locator(".nx-set-inputs input").first).to_have_value("47")
+        p.get_by_role("button",name="Pause / save").click()
+        self.context.set_offline(True)
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","gravity-room.webp")
+        p.get_by_role("button",name="Resume workout").click()
+        expect(p.locator(".nx-set-inputs input").first).to_have_value("47")
 
     def test_v131_upgrade_offline(self):
         old=self.folder/"original";old.mkdir(exist_ok=True)
