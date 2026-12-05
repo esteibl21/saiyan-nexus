@@ -65,3 +65,7 @@ Android 1.4.3 header update
 Reproduced the original overlap with a 393-pixel viewport and a 36-pixel simulated camera cutout. The original shortcut extended 21 CSS pixels into the title block. The updated layout leaves a 7-pixel gap.
 Header layout passed on Home, Training, Nutrition, Groceries and Progress at 320, 360, 393 and 430 CSS pixels, with simulated insets of 0, 36 and 48 pixels. The Themes shortcut opened Theme Studio. Existing character-framing and mobile-screen regression tests passed.
 All three Android package tests passed, including signing, recipient isolation, onboarding, package photo recognition and the data-free personal update. Android 15 installed the personal update and recipient APK directly over 1.4.2 and retained both original installation timestamps. The signed downloads matched the tested files byte for byte.
+
+Android 1.4.4 second recipient
+The signed second APK has its own Android package ID and a clean profile. Package checks passed for the two recipients and the personal APK. A browser using the second APK's actual web assets completed onboarding and recognized both food fixtures. The personal update carries forward the same approval authority and web assets as 1.4.3.
+Android 15 installed the personal update over 1.4.3 and installed the second recipient alongside the first. Android Keystore instrumentation with a disposable owner key verified independent approvals, retained the first recipient's legacy record, rejected additional phones for each edition, and rejected codes copied between editions or installations.

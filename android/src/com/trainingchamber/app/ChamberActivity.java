@@ -164,14 +164,13 @@ public final class ChamberActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Approve one phone").setMessage("Verify this request with the person you want to invite. The code unlocks only their installation.")
             .setView(input).setPositiveButton("Approve phone",(d,w)->{
                 String id=input.getText().toString().trim().toUpperCase(Locale.ROOT);
-                if(!id.matches("[A-F0-9]{32}")){message("Paste the complete 32-character device request.");return;}
-                String previous=approval.previousDevice();
-                if(!previous.isEmpty()&&!previous.equals(id)){message("This edition already has an approved phone.");return;}
+                if(!DeviceApproval.validRequest(id)){message("Paste the complete device request, including its prefix if shown.");return;}
                 try {
                     String token=approval.issue(id);
                     new AlertDialog.Builder(this).setTitle("Phone approved").setMessage(token)
                         .setPositiveButton("Share code",(a,b)->share(token)).setNeutralButton("Copy",(a,b)->copy(token)).setNegativeButton("Done",null).show();
-                }catch(Exception e){message("Could not issue the approval code.");}
+                }catch(IllegalStateException e){message("This recipient edition already has an approved phone.");}
+                catch(Exception e){message("Could not issue the approval code.");}
             }).setNegativeButton("Cancel",null).show();
     }
     private boolean local(Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1;}

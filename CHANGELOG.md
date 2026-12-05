@@ -2,6 +2,8 @@
 
 ## Android review build
 
+- Android 1.4.4 adds a second clean recipient package and lets the personal app approve one installation per recipient edition with the existing owner key. First-recipient requests, codes and saved approval continue to work.
+
 - Android 1.4.3 reserves space for the camera cutout across each page header. The Home title sits below Menu and Themes and clears the power badge on narrow phones. Applies to personal and recipient editions.
 - Android 1.4.2 uses immersive full screen on launch and when returning to the app. A swipe can briefly reveal system controls. The keyboard and physical camera cutout have separate insets.
 

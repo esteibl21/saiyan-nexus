@@ -12,7 +12,7 @@ from zipfile import ZipFile
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output",type=Path)
-parser.add_argument("--edition",choices=["personal","shared"],required=True)
+parser.add_argument("--edition",choices=["personal","shared","shared2"],required=True)
 parser.add_argument("--backup",type=Path)
 parser.add_argument("--update-only",action="store_true",help="Build a data-free update for an installed personal edition.")
 parser.add_argument("--sdk",type=Path,required=True)
@@ -23,7 +23,7 @@ parser.add_argument("--approval-cert",type=Path,required=True,help="DER certific
 args=parser.parse_args()
 if args.edition=="personal" and bool(args.backup)==bool(args.update_only):
     parser.error("Choose a backup for a fresh personal install or --update-only for a data-free update.")
-if args.edition=="shared" and (args.backup or args.update_only):
+if args.edition!="personal" and (args.backup or args.update_only):
     parser.error("The recipient edition always starts clean.")
 if args.edition=="personal" and args.output.resolve().is_relative_to(root):
     parser.error("Choose a private output outside the checkout.")

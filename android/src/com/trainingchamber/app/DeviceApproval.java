@@ -21,6 +21,7 @@ import java.util.Locale;
 
 final class DeviceApproval {
     private static final String DEVICE="chamber-device", OWNER="chamber-invitation-owner";
+    private static final String SECOND_REQUEST_PREFIX="R2-";
     private final Context app;
     private final SharedPreferences prefs;
     DeviceApproval(Context app) { this.app=app; prefs=app.getSharedPreferences("invitation",Context.MODE_PRIVATE); }
@@ -44,11 +45,17 @@ final class DeviceApproval {
                 .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1")).setDigests(KeyProperties.DIGEST_SHA256).build());
             gen.generateKeyPair();
         }
-        return fingerprint(keys.getCertificate(DEVICE).getPublicKey().getEncoded());
+        String id=fingerprint(keys.getCertificate(DEVICE).getPublicKey().getEncoded());
+        return "com.trainingchamber.shared2".equals(app.getPackageName()) ? SECOND_REQUEST_PREFIX+id : id;
     }
+    static boolean validRequest(String request) {
+        return request.matches("(?:"+SECOND_REQUEST_PREFIX+")?[0-9A-F]{32}");
+    }
+    // Keep the original recipient's signed bytes and preference key compatible with 1.4.3.
+    // The second edition includes its prefix in the signed payload, even for the same device key.
     private static byte[] payload(String id) { return ("TrainingChamber/guest/1/"+id).getBytes(StandardCharsets.US_ASCII); }
     private static boolean verify(String id,String token,PublicKey key) throws Exception {
-        if(!id.matches("[0-9A-F]{32}")||!token.matches("TC1-[a-zA-Z0-9_-]{82,112}"))return false;
+        if(!validRequest(id)||!token.matches("TC1-[a-zA-Z0-9_-]{82,112}"))return false;
         Signature sig=Signature.getInstance("SHA256withECDSA");sig.initVerify(key);sig.update(payload(id));
         return sig.verify(Base64.decode(token.substring(4),Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING));
     }
@@ -68,15 +75,19 @@ final class DeviceApproval {
         store().setEntry(OWNER,entry,new KeyProtection.Builder(KeyProperties.PURPOSE_SIGN)
             .setDigests(KeyProperties.DIGEST_SHA256).build());
     }
-    String previousDevice(){ return prefs.getString("approvedDevice",""); }
+    private static String approvalPreference(String request) {
+        return request.startsWith(SECOND_REQUEST_PREFIX) ? "approvedDevice2" : "approvedDevice";
+    }
     synchronized String issue(String id) throws Exception {
-        String existing=previousDevice();
+        if(!validRequest(id))throw new IllegalArgumentException("Incomplete device request.");
+        String preference=approvalPreference(id);
+        String existing=prefs.getString(preference,"");
         if(!existing.isEmpty()&&!existing.equals(id))throw new IllegalStateException("A different phone is already approved.");
-        if(!id.matches("[0-9A-F]{32}"))throw new IllegalArgumentException();
         Signature signer=Signature.getInstance("SHA256withECDSA");
         signer.initSign((PrivateKey)store().getKey(OWNER,null));signer.update(payload(id));
         String code="TC1-"+Base64.encodeToString(signer.sign(),Base64.URL_SAFE|Base64.NO_PADDING|Base64.NO_WRAP);
-        if(!verify(id,code,authority()) || !prefs.edit().putString("approvedDevice",id).commit())throw new IllegalStateException();
+        if(!verify(id,code,authority()) || !prefs.edit().putString(preference,id).commit())
+            throw new java.io.IOException("Could not save the approval.");
         return code;
     }
 }

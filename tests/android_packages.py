@@ -25,7 +25,10 @@ class AndroidPackages(unittest.TestCase):
         sdk = Path(os.environ["CHAMBER_ANDROID_SDK"]) / "build-tools/35.0.0"
         backup = json.loads(Path(os.environ["CHAMBER_BACKUP"]).read_text(encoding="utf-8-sig"))
         certs, signers = set(), set()
-        for edition, variable in [("personal", "CHAMBER_PERSONAL_APK"), ("shared", "CHAMBER_RECIPIENT_APK")]:
+        editions = [("personal", "CHAMBER_PERSONAL_APK"), ("shared", "CHAMBER_RECIPIENT_APK")]
+        if os.getenv("CHAMBER_SECOND_APK"):
+            editions.append(("shared2", "CHAMBER_SECOND_APK"))
+        for edition, variable in editions:
             apk = os.environ[variable]
             subprocess.run([sdk/"zipalign", "-c", "4", apk], check=True)
             report = subprocess.check_output(["java", "-jar", sdk/"lib/apksigner.jar", "verify", "--print-certs", apk], text=True)
@@ -40,7 +43,8 @@ class AndroidPackages(unittest.TestCase):
                 certs.add(z.read("assets/approval.cer"))
                 prefix = "assets/www/"
                 profile = z.read(prefix+"chamber-profile.js").decode()
-                self.assertIn('chamberEdition = "'+edition+'"', profile)
+                web_edition = "personal" if edition == "personal" else "shared"
+                self.assertIn('chamberEdition = "'+web_edition+'"', profile)
                 seed = json.loads(re.search(r"^const chamberSeed = (.*);$", profile, re.M)[1])
                 self.assertTrue(seed == (backup if edition=="personal" else None), "Seed differs from the requested edition")
                 self.assertEqual(len([n for n in names if n.startswith(prefix+"portraits/") and n.endswith(".webp")]), 66)
@@ -71,7 +75,8 @@ class AndroidPackages(unittest.TestCase):
         self.assertEqual(signer(update), signer(os.environ["CHAMBER_PERSONAL_APK"]))
 
     def test_recipient_bundled_ui_first_launch(self):
-        with tempfile.TemporaryDirectory() as folder, ZipFile(os.environ["CHAMBER_RECIPIENT_APK"]) as apk:
+        recipient = os.getenv("CHAMBER_SECOND_APK") or os.environ["CHAMBER_RECIPIENT_APK"]
+        with tempfile.TemporaryDirectory() as folder, ZipFile(recipient) as apk:
             apk.extractall(folder, members=[n for n in apk.namelist() if n.startswith("assets/www/")])
             class Quiet(SimpleHTTPRequestHandler):
                 def log_message(self,*args): pass
