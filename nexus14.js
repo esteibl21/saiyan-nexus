@@ -459,6 +459,9 @@ function draw(){
  backdrop();header();
  if(tools){
    const entry=toolGroups[page].find(([,route])=>route===view);
+   // The engine adds shared reference panels before its destination-specific guide.
+   const guide=main.querySelector(':scope > section.guide');
+   if(guide)main.prepend(guide);
    back.replaceChildren(btn('‹ '+page[0].toUpperCase()+page.slice(1),()=>go(page)),el('h2','plate-title',entry?.[0]||'Exercise library'));
    shell.append(back,main);
  }else if(sub[page]==='Tools')featurePage();

@@ -329,6 +329,8 @@ class MobileTests(unittest.TestCase):
             p.reload()
             expect(screen.locator("#main")).to_be_visible()
             self.fit()
+            if view in ("guide","dinners","meals"):
+                expect(screen.locator("#main > :first-child")).to_have_class("guide")
             if page=="Groceries":self.capture("18-meal-rotation")
             p.go_back()
             expect(screen.locator(".feature-directory")).to_be_visible()
