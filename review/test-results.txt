@@ -1,6 +1,6 @@
-Application revision e052f74
-Tested the extracted ZIP (6211693 bytes, 172 files)
-SHA-256 f39e31567b1c45458baf05c4a92fe29e9a5c9a416f9fcd184680e077e14a17b0
+Application revision 6cf9ac4
+Tested the extracted ZIP (8354195 bytes, 174 files)
+SHA-256 b85a4c4bd74e3ed666665808e93f8d3df2f6825ab9cd1edd3500cc2dd023f4f3
 
 Chromium 156.0.8078.79
 test_background_artwork (browser.MobileTests.test_background_artwork) ... ok
@@ -20,23 +20,30 @@ test_v14_update_with_open_workout (browser.MobileTests.test_v14_update_with_open
 test_worlds_and_feature_navigation (browser.MobileTests.test_worlds_and_feature_navigation) ... ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 102.818s
+Ran 15 tests in 128.070s
 
 OK
 
 Scanner integration suite
 test_api_validation_and_manual_search (__main__.ScannerTests.test_api_validation_and_manual_search) ... ok
-test_barcode_image_serving_and_network_error (__main__.ScannerTests.test_barcode_image_serving_and_network_error) ... ok
+test_camera_denied_and_upstream_failure (__main__.ScannerTests.test_camera_denied_and_upstream_failure) ... ok
+test_expanded_meal_library (__main__.ScannerTests.test_expanded_meal_library) ... ok
+test_live_barcode_camera_reads_and_stops (__main__.ScannerTests.test_live_barcode_camera_reads_and_stops) ... ok
 test_meal_photo_to_logged_portion (__main__.ScannerTests.test_meal_photo_to_logged_portion) ... ok
+test_package_photo_automatically_fills_label_macros (__main__.ScannerTests.test_package_photo_automatically_fills_label_macros) ... ok
+test_switch_tab_while_camera_permission_is_pending (__main__.ScannerTests.test_switch_tab_while_camera_permission_is_pending) ... ok
 
 ----------------------------------------------------------------------
-Ran 3 tests in 21.983s
+Ran 7 tests in 74.571s
 
 OK
 
 Private preview verification
-Live lookup: Nutella 134.8 kcal for 25 g
-Verified source, portion, stored food and total on reload. Both preview scopes serve the packaged shell and all 162 cached assets.
+Both review paths serve the current packaged shell and 162 cached assets.
+nx-pack-028400306997.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
+nx-pack-028400516662.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
+nx-pack-028400517812.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
+Catalog verified: 62753 records.
+Automatic photo result, five macros, confirmation and persisted serving verified at the pinned preview.
 
-The Food-101 weights were downloaded and verified by the packaged setup script.
-Offline inventory verified (162 cached assets). The 31 inline scripts, three active JavaScript files and service worker parsed successfully. All 22 gallery captures are 393 × 852.
+Offline inventory verified (162 cached assets). The 31 inline scripts, three active JavaScript files and service worker parsed successfully. All 26 gallery captures are 393 × 852. Camera tests used a Chromium virtual video device.

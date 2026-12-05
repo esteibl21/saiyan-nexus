@@ -1,12 +1,20 @@
 # V1.4 review
 
-## Lookout and food scanner
+## Automatic food recognition
+
+![Photo match, live barcode camera and expanded food library](food-scanner.jpg)
+
+The preview matched three different front-of-pack photographs to Doritos Flamin’ Hot Limón. Each returned the USDA 28 g serving with 150 kcal, 2 g protein, 18 g carbohydrate, 8 g fat and 1 g fiber. A browser test changed the portion and reopened the confirmed entry. [Automatic photo result](mobile/23-package-photo.png) · [Photo credit](../tests/fixtures/README.md) · [USDA record](https://fdc.nal.usda.gov/food-details/2672118/nutrients)
+
+The camera test used a Chromium virtual video device. It presented a package front followed by its barcode. The app decoded the frames, loaded the product and stopped the camera. Other checks covered denied permission, a late permission response after switching tabs, and a product lookup outage. The expanded catalog contains 62,753 USDA records and supports saving a food independently of logging it. [Live camera](mobile/26-barcode-camera.png) · [Barcode result](mobile/24-live-barcode-result.png) · [Food library](mobile/25-expanded-food-library.png)
+
+## Lookout
 
 ![Previous and updated Progress at 393 × 852](lookout-comparison.jpg)
 
 The Lookout now fits the phone width, revealing more of the approach to the tower. Theme Studio includes the original scenes and character artwork, independent foreground and background sizing, and horizontal and vertical positioning. [Background controls](mobile/22-theme-background.png)
 
-The browser submitted the bundled taco image to the local classifier, selected a USDA taco preparation, changed the serving to 150 g, confirmed it and reopened the saved entry. A separate live preview check looked up GTIN 3017620422003 in Open Food Facts and logged a 25 g serving. [Photo suggestions](mobile/20-food-photo-suggestions.png) · [Serving review](mobile/21-scanner-serving.png) · [Service setup](../scanner/README.md)
+The bundled taco photo automatically filled a USDA estimate. The test selected a different preparation, changed the serving to 150 g and reopened the saved log. [Prepared-meal estimate](mobile/20-food-photo-suggestions.png) · [Serving review](mobile/21-scanner-serving.png) · [Service setup](../scanner/README.md)
 
 ## Character framing
 
@@ -52,9 +60,9 @@ These are Chromium viewport captures from the running app. The primary screens u
 
 ## Browser checks
 
-**18 of 18 tests passed** against the extracted ZIP from application commit `e052f74`. Chromium 156.0.8078.79 ran the 15 app tests in 102.818 seconds and the three scanner integration tests in 21.983 seconds. The offline cache revision check passed. Node parsed the 31 inline scripts, all three active JavaScript files and the service worker. [Test output](test-results.txt)
+**22 of 22 tests passed** against the extracted ZIP from application commit `6cf9ac4`. Chromium 156.0.8078.79 ran the 15 app tests in 128.070 seconds and the seven scanner integration tests in 74.571 seconds. The offline cache revision check passed. Node parsed the 31 inline scripts, all three active JavaScript files and the service worker. [Test output](test-results.txt)
 
-The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All 22 saved captures use 393 × 852.
+The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All 26 saved captures use 393 × 852.
 
 | Area | Checks |
 | --- | --- |
@@ -76,12 +84,13 @@ Use Python 3.12 with the `playwright` package and a compatible Chromium browser.
 python3 scripts/update-cache.py --check
 node --check nexus14.js
 node --check movement14.js
+node --check food-scanner.js
 node --check sw.js
 NEXUS_SCREENSHOTS=review/mobile python3 tests/browser.py
 # After scanner setup, run with Playwright and the scanner dependencies in the same environment.
 NEXUS_SCREENSHOTS=review/mobile python3 tests/food_service.py
 ```
 
-Physical iOS and Android installation, hardware camera capture and audible playback remain unverified. Camera image processing was exercised with uploaded meal and barcode images. The gesture test used Chromium touch input.
+Physical iOS and Android installation, hardware camera capture and audible playback remain unverified. Photo tests used prepared-meal and product-front images. Live barcode tests used camera permission and a virtual video stream. The gesture test used Chromium touch input.
 
 [Regression suite](../tests/browser.py)
