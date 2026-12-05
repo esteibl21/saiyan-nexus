@@ -2,6 +2,7 @@
 
 ## Android review build
 
+- Android 1.4.3 reserves space for the camera cutout across each page header. The Home title sits below Menu and Themes and clears the power badge on narrow phones. Applies to personal and recipient editions.
 - Android 1.4.2 uses immersive full screen on launch and when returning to the app. A swipe can briefly reveal system controls. The keyboard and physical camera cutout have separate insets.
 
 - Added separate signed standalone Android editions, including a clean first-run plan builder and installation-specific recipient approval.

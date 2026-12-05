@@ -1,5 +1,9 @@
 # V1.4 review
 
+## Android header on phones with a camera cutout
+
+At 393 CSS pixels wide with a 36-pixel top inset, the previous Home shortcut covered the Saiyan label and the start of Training. Android 1.4.3 reserves the inset for the entire header. [Compare the Home header before and after](android-header-comparison.jpg)
+
 ## Android editions and character artwork
 
 The Home Themes button opens a gallery of 37 characters. Each portrait opens its versions. The 87 original and new pictures are available offline. At 393 × 852, the gallery shows six thumbnails at a time. Majin Vegeta has clearance above his hair and appears with the compact power panel. [Character picker, versions and applied theme](character-gallery.jpg)

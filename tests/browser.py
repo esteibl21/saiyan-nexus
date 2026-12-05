@@ -370,6 +370,38 @@ class MobileTests(unittest.TestCase):
         expect(screen.locator(".feature-directory")).to_be_visible()
         self.capture("19-plan-and-settings")
 
+    def test_android_header_clearance(self):
+        self.open()
+        page = self.page
+        page.evaluate("document.documentElement.dataset.android = ''")
+        header = page.locator("#rb-screen > .scene")
+        for width in (320, 360, 393, 430):
+            page.set_viewport_size({"width": width, "height": 852})
+            for name in ("Home", "Training", "Nutrition", "Groceries", "Progress"):
+                self.main_tab(name)
+                for inset in (0, 36, 48):
+                    with self.subTest(width=width, screen=name, inset=inset):
+                        page.evaluate("(n) => document.documentElement.style.setProperty('--chamber-cutout-top', n + 'px')", inset)
+                        boxes = header.evaluate("""async scene => {
+                            await document.fonts.ready;
+                            const boxes = {};
+                            for (const cls of ['gear', 'scene-shortcut', 'wordmark', 'power', 'chamber-readouts']) {
+                                const item = scene.querySelector('.' + cls);
+                                if (item) boxes[cls] = item.getBoundingClientRect().toJSON();
+                            }
+                            return boxes;
+                        }""")
+                        for control in ("gear", "scene-shortcut"):
+                            self.assertGreaterEqual(boxes[control]["top"], inset)
+                            self.assertGreaterEqual(boxes["wordmark"]["top"] - boxes[control]["bottom"], 4)
+                        if name == "Training":
+                            self.assertGreaterEqual(boxes["chamber-readouts"]["top"] - boxes["power"]["bottom"], 4)
+                        else:
+                            self.assertGreaterEqual(boxes["power"]["top"] - boxes["wordmark"]["bottom"], 4)
+        self.main_tab("Home")
+        header.get_by_role("button", name="Theme Studio").click()
+        expect(page.locator(".studio")).to_be_visible()
+
     def test_character_framing(self):
         self.open()
         page = self.page

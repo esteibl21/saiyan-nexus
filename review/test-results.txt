@@ -60,3 +60,8 @@ WindowManager reported hidden status and navigation bars on the personal dashboa
 
 Recipient walkthrough at 393 × 852
 The private download page returned the signed recipient package. All five setup pictures loaded, fit the viewport and linked to their full-size versions. Previous, Next and the step selector reached the expected screens.
+
+Android 1.4.3 header update
+Reproduced the original overlap with a 393-pixel viewport and a 36-pixel simulated camera cutout. The original shortcut extended 21 CSS pixels into the title block. The updated layout leaves a 7-pixel gap.
+Header layout passed on Home, Training, Nutrition, Groceries and Progress at 320, 360, 393 and 430 CSS pixels, with simulated insets of 0, 36 and 48 pixels. The Themes shortcut opened Theme Studio. Existing character-framing and mobile-screen regression tests passed.
+All three Android package tests passed, including signing, recipient isolation, onboarding, package photo recognition and the data-free personal update. Android 15 installed the personal update and recipient APK directly over 1.4.2 and retained both original installation timestamps. The signed downloads matched the tested files byte for byte.
