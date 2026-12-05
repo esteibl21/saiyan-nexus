@@ -1,6 +1,6 @@
 # Saiyan Nexus V1.4
 
-Saiyan Nexus is a device-local fitness app for training, meals, grocery planning and progress tracking. The five primary screens share an illustrated dock. On Home, open the star → Character artwork → View all 21 to choose a character. Apply Theme saves the selection. The full-width Scan Food bar opens the scanner on Home and Nutrition. The menu includes the routine editor, food library, settings and backups.
+Saiyan Nexus is a device-local fitness app for training, meals, grocery planning and progress tracking. Home, Training, Nutrition, Groceries and Progress each have a full-height illustrated environment, a compact power badge and a shared dock. On Home, open the star → Character artwork → View all 21 to choose a character. Apply Theme saves the selection. The full-width Scan Food bar opens the scanner on Home and Nutrition. Choose Tools on a destination to open its detailed editors. Home → My plan & tools contains setup, settings, plan transfer and backups. Tap the week on the Home workout card to change the active week and day.
 
 ## Run locally
 

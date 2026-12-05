@@ -2,6 +2,10 @@
 
 ## Dashboard and navigation
 
+- A compact power badge sits in the scene on every destination. Home, Nutrition, Groceries and Progress have new full-height illustrations based on the supplied artwork. The Gravity Room uses the same continuous background treatment.
+- Home groups calories, protein, fiber and water into four primary trackers with live percentages. Carbs and fat are editable in a compact second row. The workout card opens a week and day selector, and dinner includes fiber when available.
+- Training, Nutrition, Groceries and Progress each have a Tools tab. The existing detailed editors now open inside the corresponding screen with its scenery, navigation and a return control. Home → My plan & tools brings together personal plan setup, settings, backups and transfer.
+
 - Scan Food has a single full-width, illustrated action bar on Home and Nutrition. Home keeps separate links for meal planning and Theme Studio.
 - Nutrition places the scanner above the meals list and uses illustrated meal slots, compact rows and a framed macro summary.
 
@@ -31,7 +35,7 @@
 ## Offline installation and compatibility
 
 - The active screen code and styles are served from versioned files. Legacy artwork paths resolve to the supplied files on first load and offline.
-- The service worker precaches 149 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
+- The service worker precaches 153 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
 - The V1.3.1 fitness key, workout and nutrition records, settings, backups and existing IndexedDB store names carry forward.
 
 [Mobile verification and design comparison](review/README.md) · [Movement artwork sources](demos/SOURCES.md)

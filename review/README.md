@@ -1,5 +1,11 @@
 # V1.4 review
 
+## Dashboard comparison
+
+![Previous and updated Home at the same mobile viewport](dashboard-comparison.jpg)
+
+The latest Home render places the power badge inside the illustration and keeps four primary nutrition trackers together. The updated build uses the saved XP, rank, intake values and program day in that layout. All five pages share the badge and illustrated dock. Each page has its own setting, including Korin’s tower, the Capsule Corp lab and the Lookout terrace.
+
 ## Gravity Room comparison
 
 ![Supplied render, earlier V1.4 and updated V1.4](gravity-room-comparison.jpg)
@@ -14,10 +20,10 @@ These are Chromium viewport captures from the running app. The primary screens u
 
 | Screen | Full-size capture | Related views |
 | --- | --- | --- |
-| Dashboard | [Home](mobile/01-home.png) | [Food scanner](mobile/11-food-scanner.png) |
+| Dashboard | [Home](mobile/01-home.png) | [Food scanner](mobile/11-food-scanner.png) · [My plan & settings](mobile/19-plan-and-settings.png) |
 | Gravity Room | [Training](mobile/02-training.png) | [Week](mobile/12-training-week.png) · [Guided workout](mobile/07-guided-workout.png) · [Movement and anatomy](mobile/08-movement.png) |
-| Senzu Bean Station | [Nutrition](mobile/03-nutrition.png) | [Meal plan](mobile/13-meal-plan.png) |
-| Capsule Corp | [Groceries](mobile/04-groceries.png) | [Pantry](mobile/10-pantry.png) |
+| Senzu Bean Station | [Nutrition](mobile/03-nutrition.png) | [Meal plan](mobile/13-meal-plan.png) · [Nutrition tools](mobile/17-nutrition-tools.png) |
+| Capsule Corp | [Groceries](mobile/04-groceries.png) | [Pantry](mobile/10-pantry.png) · [Integrated meal rotation](mobile/18-meal-rotation.png) |
 | Training Progress | [Overview](mobile/05-progress.png) | [Trends](mobile/14-trends.png) |
 | Theme Studio | [Theme selection and live preview](mobile/06-theme-studio.png) | [Character roster](mobile/15-character-roster.png) · [Applied Broly scene](mobile/16-broly-theme.png) · [Artwork positioning and crop](mobile/09-studio-crop.png) |
 
@@ -25,20 +31,21 @@ These are Chromium viewport captures from the running app. The primary screens u
 
 | Supplied reference | Comparison with the browser captures |
 | --- | --- |
-| [01 · Dashboard and destinations](../design-references/01-dashboard-reference.webp) | Character artwork leads each screen. The dashboard pairs a workout action with six editable intake tiles and the supplied sunset panorama. The three secondary destinations retain tabs and dense, editable records. |
+| [01 · Dashboard and destinations](../design-references/01-dashboard-reference.webp) | Character artwork leads each screen. The dashboard pairs a workout action with six editable intake tiles and the continuous highlands illustration. The three secondary destinations retain tabs and dense, editable records. |
 | [02 · Gravity Room](../design-references/02-gravity-room-reference.webp) | The red chamber and Vegeta sit above a live power badge, weekly progress, four intake tiles, a gold workout action and anatomy-led exercise rows. The day selector and weekly view work with saved routines. |
-| [03 · Full app](../design-references/03-full-app-reference.webp) | The same illustrated dock and metal frame geometry carry across the five screens. Nutrition pairs the calorie ring, macro bars and framed meal rows with one full-width scan action, Groceries groups ingredient quantities, and Progress plots recorded measurements. The supplied Bulma illustration represents Capsule Corp. |
+| [03 · Full app](../design-references/03-full-app-reference.webp) | The same illustrated dock and metal frame geometry carry across the five screens. Nutrition pairs the calorie ring, macro bars and framed meal rows with one full-width scan action, Groceries groups ingredient quantities, and Progress plots recorded measurements. The Capsule Corp lab illustration features Bulma. |
 | [04 · Theme Studio](../design-references/04-theme-studio-reference.webp) | Three illustrated theme choices, a selected-state indicator, a themed dock preview and an Apply control follow the reference. The character picker shows four portraits immediately and expands to all 21. The editor includes a working page preview, crop canvas and per-component editing. |
 
 ## Browser checks
 
-**12 of 12 tests passed** in 83.225 seconds on Chromium 156.0.8078.79 (Linux), serving the extracted ZIP from application commit `1a7ebfd`. The offline cache revision check passed. Node parsed the 31 inline scripts, both active JavaScript files and the service worker. [Test output](test-results.txt)
+**13 of 13 tests passed** in 65.875 seconds on Chromium 156.0.8078.79 (Linux), serving the extracted ZIP from application commit `9ee3f00`. The offline cache revision check passed. Node parsed the 31 inline scripts, both active JavaScript files and the service worker. [Test output](test-results.txt)
 
-The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All sixteen saved captures use 393 × 852.
+The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All nineteen saved captures use 393 × 852.
 
 | Area | Checks |
 | --- | --- |
 | Dashboard and navigation | Open each full-width Scan Food action at mobile widths, edit all five macro entries, add and undo water, reload and follow browser Back through weekly training and legacy tools. |
+| Integrated tools | Open the weekly plan, dinner portions, meal rotation and full progress editor offline. Check reload and Back, change the selected day in week 14, reopen the app, and return from Theme Studio to the tools directory. |
 | Guided training | Check both loop positions, reduced-motion startup, manual stepping, front/back diagrams, cancelled quick weights, kg set logging, pause, resume, set editing and finish. |
 | Library and backups | Open a library movement, save a favorite, upload and reopen a custom looping video, then export and restore a fitness JSON backup. |
 | Meals and shopping | Plan two servings, purchase an ingredient into pantry, log the meal once, change a meal time, and save a scanned food with a local photo. |
