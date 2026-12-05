@@ -45,3 +45,5 @@ test_recipient_bundled_ui_first_launch (__main__.AndroidPackages.test_recipient_
 test_signed_contents_and_profile_isolation (__main__.AndroidPackages.test_signed_contents_and_profile_isolation) ... ok
 Ran 2 tests in 24.677s
 OK
+
+The workout and character-gallery tests also passed after checking a paused session with its final exercise removed and restored.

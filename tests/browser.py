@@ -505,9 +505,13 @@ class MobileTests(unittest.TestCase):
         p.reload()
         self.assertEqual(p.evaluate("dayRoutine(6).at(-1).slice(0,2)"),["Supported cable curl","4 × 8–12"])
         self.capture("27-edit-today")
+        p.evaluate("S.nxSessions[key()]={status:'paused',index:0,elapsed:115,drafts:{0:[{w:22,r:6}]}};save()")
         p.get_by_role("button",name="Remove Supported cable curl").click()
         p.get_by_role("button",name="Remove from this workout").click()
         self.assertEqual(p.evaluate("dayRoutine(6).length"),before)
+        p.reload()
+        p.get_by_role("button",name="Restore Supported cable curl").click()
+        self.assertEqual(p.evaluate("[S.nxSessions[key()].elapsed,S.nxSessions[key()].drafts[0][0].w]"),[115,22])
 
     def test_new_user_setup_and_preview(self):
         self.open()

@@ -520,8 +520,8 @@ function editToday(action,index,row) {
    session.drafts=drafts;session.names=list.map(r=>r[0]);
    const focus=newIndex(session.index||0);
    session.index=Math.max(0,Math.min((focus<0?index:focus),list.length-1));
-   if(insert&&session.status==='finished'){session.status='paused';session.restLeft=0;session.index=index;}
-   if(list.length)S.nxSessions[id]=session;else delete S.nxSessions[id];
+   if(action==='add'&&session.status==='finished'){session.status='paused';session.restLeft=0;session.index=index;}
+   S.nxSessions[id]=session;
  }
  record.workout14=list;
  if(removed.length)record.removedExercises14=removed;else delete record.removedExercises14;
@@ -999,6 +999,9 @@ function studio() {
      }
      for(const option of [...qa('.character-option',gallery),...qa('.character-option',sceneGallery)])
        option.setAttribute('aria-pressed',String(option.dataset.file===foreground()));
+     const selectedFamily=familyFor(foreground());
+     for(const option of qa('.character-option',familyPage))
+       option.setAttribute('aria-pressed',String(option.getAttribute('aria-label')===selectedFamily));
      for(const option of qa('.character-option',bgGallery))
        option.setAttribute('aria-pressed',String(option.dataset.file===(draft.background?.art||'')));
      bgFit.value=q('.environment',shell).dataset.widthFit==='true'?'width':'cover';
