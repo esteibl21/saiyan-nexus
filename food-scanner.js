@@ -92,7 +92,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     cancel();
     const current = new AbortController();
     request = current;
-    const timeout = setTimeout(() => current.abort('timeout'), 30000);
+    const timeout = setTimeout(() => current.abort('timeout'), document.documentElement.dataset.scanner==='browser'?150000:30000);
     status.textContent = message; results.replaceChildren();
     try {
       const show = await task(current.signal);
@@ -103,6 +103,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     } finally { clearTimeout(timeout); if (request === current) request = null; }
   }
   async function api(path, signal, options={}) {
+    if (document.documentElement.dataset.scanner === 'browser') {
+      return (await import('./portable-scanner.js')).scannerRequest(path, signal, options.body);
+    }
     let response;
     try { response = await fetch('api/' + path, {...options, signal}); }
     catch { throw Error('Scanner unavailable. Reconnect or enter the label values below.'); }
@@ -111,7 +114,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       error.staticHost = [200,404,405,501].includes(response.status); throw error;
     }
     const result = await response.json();
-    if (!response.ok) throw Error(result.error || 'Scanner unavailable. Please try again.');
+    if (!response.ok) throw Object.assign(Error(result.error || 'Scanner unavailable. Please try again.'), {status:response.status});
     return result;
   }
   function button(label, action, parent=results) {
@@ -169,8 +172,16 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     camera.stop();
     clearMatch();
     run('Looking up product…', async signal => {
-      const product=await lookup(code.value.trim(),signal);
-      return () => choose(product);
+      const digits=code.value.trim();
+      try {const product=await lookup(digits,signal); return () => choose(product);}
+      catch(error) {
+        if(!validBarcode201(digits))throw error;
+        return () => {
+          status.textContent='Barcode '+digits+' · '+error.message;
+          button('Search by product name',()=>{method('search');query.focus();});
+          button('Photograph package front',()=>{method('photo');find('[data-camera]').click();});
+        };
+      }
     });
   }
   find('[data-bar19]').onclick = readBarcode;
@@ -290,9 +301,9 @@ function barcodeCamera14(video, button, status, onCode) {
         if(id!==generation)return;
         let code;
         if(video.readyState>=2){
-          if(detector)try{code=(await detector.detect(video)).find(x=>validBarcode201(x.rawValue))?.rawValue;}catch{detector=null;}
+          if(detector)try{code=(await detector.detect(video)).map(x=>retailCode14(x.rawValue,x.format)).find(Boolean);}catch{detector=null;}
           if(id!==generation)return;
-          if(!code)try{code=scanBarcodeFrame201(video,canvas);}catch{/* Wait for the next complete video frame. */}
+          if(!code)try{code=scanBarcodeFrame201(video,canvas) || await decodeRetailFrame14(canvas);}catch{/* Wait for the next complete video frame. */}
         }
         if(id!==generation)return;
         if(code){stop();onCode(code);}else timer=setTimeout(scan,250);
@@ -333,9 +344,15 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
     const current=new AbortController();request=current;
     timer=setTimeout(async()=>{
       try{
-        const response=await fetch('api/foods?q='+encodeURIComponent(query),{signal:current.signal});
-        if(!response.ok)throw Error();
-        const data=await response.json();
+        const path='foods?q='+encodeURIComponent(query);
+        let data;
+        if(document.documentElement.dataset.scanner==='browser'){
+          data=await (await import('./portable-scanner.js')).scannerRequest(path,current.signal);
+        }else{
+          const response=await fetch('api/'+path,{signal:current.signal});
+          if(!response.ok)throw Error();
+          data=await response.json();
+        }
         if(!dialog.isConnected||request!==current)return;
         if(data.total)heading.textContent='Food catalog · '+data.total.toLocaleString();
         status.textContent=data.foods.length?'Choose a serving or save a food to your library.':'No matching catalog foods.';
@@ -343,7 +360,7 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
           const row=document.createElement('div'),name=document.createElement('b'),portion=document.createElement('small');
           const review=document.createElement('button'),saveFood=document.createElement('button');
           const grams=food.servingGrams||100,values=scannerValues14(food,grams);
-          name.textContent=food.name;portion.textContent=grams+' g · '+(values.c??'—')+' kcal';
+          name.textContent=food.name;portion.textContent=grams+' g · '+(values.c??'—')+' calories';
           review.textContent='Review & log';review.onclick=()=>{dialog.remove();scan19({food});};
           const alreadySaved=()=>S.library11?.some(f=>f.scannerSource?.id===food.id&&f.scannerSource.name===food.source);
           function savedState(){saveFood.disabled=!!alreadySaved();saveFood.textContent=saveFood.disabled?'Saved':'Save to my foods';}
@@ -365,3 +382,26 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
   const observer=new MutationObserver(()=>{if(!dialog.isConnected){clearTimeout(timer);request?.abort();observer.disconnect();}});
   observer.observe(document.body,{childList:true});update();
 };
+
+// UPC-E compresses zeros from a UPC-A. Its eight printed digits use the expanded checksum.
+function retailCode14(value, format) {
+  if ((format==='upc_e'||format==='UPCE') && /^[01]\d{7}$/.test(value)) {
+    const [system,a,b,c,d,e,f,check]=value;
+    const payload=f<='2'? a+b+f+'0000'+c+d+e :
+      f==='3'? a+b+c+'00000'+d+e : f==='4'? a+b+c+d+'00000'+e : a+b+c+d+e+'0000'+f;
+    value=system+payload+check;
+  }
+  return validBarcode201(value)?value:'';
+}
+let retailReaderReady=false;
+async function decodeRetailFrame14(canvas) {
+  if(!retailReaderReady){
+    ZXingWASM.prepareZXingModule({overrides:{locateFile:()=>new URL('barcode/zxing_reader.wasm',document.baseURI).href}});
+    retailReaderReady=true;
+  }
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const hits=await ZXingWASM.readBarcodes(ctx.getImageData(0,0,canvas.width,canvas.height),{
+    formats:['EAN13','EAN8','UPCA','UPCE'],tryHarder:true,tryRotate:true,tryInvert:true,maxNumberOfSymbols:2
+  });
+  return hits.map(x=>retailCode14(x.text,x.format)).find(Boolean)||'';
+}

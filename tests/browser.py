@@ -64,7 +64,7 @@ class MobileTests(unittest.TestCase):
 
     def open(self, route="home"):
         self.page.goto(self.url + "#" + route)
-        expect(self.page).to_have_title("Saiyan Nexus · V1.4")
+        expect(self.page).to_have_title("Saiyan Training Chamber · V1.4")
 
     def main_tab(self, name):
         self.page.locator("#rb-dock").get_by_role("button", name=name, exact=True).click()
@@ -651,7 +651,7 @@ class MobileTests(unittest.TestCase):
         site=self.folder/"saiyan-nexus"
         site.unlink();site.symlink_to(old,target_is_directory=True)
         self.addCleanup(lambda:(site.unlink(),site.symlink_to(ROOT,target_is_directory=True)))
-        self.open("training")
+        self.page.goto(self.url+"#training")
         p=self.page
         p.wait_for_function("!!navigator.serviceWorker.controller")
         p.get_by_label("Training day").select_option("0")
@@ -701,7 +701,7 @@ class MobileTests(unittest.TestCase):
         }""")
         self.context.set_offline(True)
         p.reload()
-        expect(p).to_have_title("Saiyan Nexus · V1.4")
+        expect(p).to_have_title("Saiyan Training Chamber · V1.4")
         expect(p.locator("#rb-dock button")).to_have_count(5)
         self.assertEqual(p.evaluate("(keys)=>Object.fromEntries(keys.map(k=>[k,S[k]]))",fields),before)
         self.assertEqual(p.evaluate("localStorage.getItem('saiyan-nexus-audio')"),'{"sv":23}')

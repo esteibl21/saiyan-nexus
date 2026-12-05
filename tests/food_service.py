@@ -128,6 +128,27 @@ class ScannerTests(TestCase):
         expect(d.get_by_label("Serving grams")).to_have_value("28")
         self.capture("24-live-barcode-result")
 
+    def test_lays_tilted_barcode_and_label(self):
+        # Render a retail UPC tilted within a landscape frame, as it can appear on a bag.
+        digits = "0028400160148"
+        left = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"]
+        right = [x.translate(str.maketrans("01","10")) for x in left]
+        stripe = "101"+"".join(left[int(n)] for n in digits[1:7])+"01010"+"".join(right[int(n)] for n in digits[7:])+"101"
+        decoded = self.page.evaluate("""async stripe => {
+          const c=document.createElement('canvas');c.width=660;c.height=540;
+          const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#eee';ctx.fillRect(0,0,660,540);
+          ctx.translate(330,270);ctx.rotate(.32);ctx.fillStyle='#323232';
+          [...stripe].forEach((bit,i)=>{if(bit==='1')ctx.fillRect(i*4-190,-65,4,130)});
+          return decodeRetailFrame14(c);
+        }""",stripe)
+        self.assertEqual(decoded.lstrip("0"),digits.lstrip("0"))
+        for code in ("028400160148",digits,"00028400160148"):
+            response=self.page.request.get(self.url+"api/barcode/"+code)
+            self.assertEqual(response.status,200)
+            product=response.json();self.assertIn("Classic",product["name"]);self.assertEqual(product["servingGrams"],28)
+        self.assertTrue(self.page.request.get(self.url+"api/foods?q=lays%20classic").json()["foods"])
+        self.assertEqual(self.page.evaluate("retailCode14('04252614','upc_e')"),"042100005264")
+
     def test_switch_tab_while_camera_permission_is_pending(self):
         d=self.dialog
         self.page.evaluate("""() => {

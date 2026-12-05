@@ -91,5 +91,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     handler = partial(AppHandler, directory=str(args.directory.resolve()))
     with ThreadingHTTPServer((args.bind, args.port), handler) as server:
-        print(f"Serving Saiyan Nexus on port {server.server_port}", flush=True)
+        print(f"Serving Saiyan Training Chamber on port {server.server_port}", flush=True)
         server.serve_forever()

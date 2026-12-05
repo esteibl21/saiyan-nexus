@@ -94,3 +94,13 @@ NEXUS_SCREENSHOTS=review/mobile python3 tests/food_service.py
 Physical iOS and Android installation, hardware camera capture and audible playback remain unverified. Photo tests used prepared-meal and product-front images. Live barcode tests used camera permission and a virtual video stream. The gesture test used Chromium touch input.
 
 [Regression suite](../tests/browser.py)
+
+## Training Chamber editions
+
+The five updated phone captures retain the compact Power Level plaque, upper-body character crops and continuous environments from the four references. The neutral backgrounds in the exercise library keep the illustrated movement and active muscles legible at thumbnail size.
+
+[Five main screens](main-screens.jpg) · [Inline exercise previews](mobile/27-exercise-library.png) · [Clean installation](mobile/28-clean-install.png)
+
+The edition tests compare complete synthetic source fields on first launch, preserve edits across reloads, and check storage isolation when both editions run on the same origin. Chromium checks the clean manifest and service worker in a persistent browser profile. The scanner tests decode a tilted Lay’s Classic barcode and verify three UPC/GTIN representations against one label. Mobile screenshots use test fixtures.
+
+The invite-only review site checks authorization on a new launch. Signed-out requests to its HTML and profile script were denied. A restricted installation requires the host’s approved viewer sign-in.

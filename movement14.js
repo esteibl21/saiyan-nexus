@@ -780,7 +780,7 @@ class ExerciseDemo extends HTMLElement {
     };
     async function store(mode,operation){
       const db=await new Promise((resolve,reject)=>{
-        const req=indexedDB.open('saiyanNexusExerciseClips14',1);
+        const req=chamberDatabase('saiyanNexusExerciseClips14',1);
         req.onupgradeneeded=()=>req.result.createObjectStore('clips');
         req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
       });

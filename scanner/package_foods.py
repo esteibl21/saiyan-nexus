@@ -15,7 +15,7 @@ KEYS = ("c","p","f","carb","fat")
 
 
 def words(text):
-    plain = unicodedata.normalize("NFKD", text.casefold()).encode("ascii", "ignore").decode()
+    plain = unicodedata.normalize("NFKD", re.sub(r"['’]s\b", "s", text.casefold())).encode("ascii", "ignore").decode()
     return {w for w in re.findall(r"[a-z0-9]+", plain) if len(w)>1 and w not in COMMON}
 
 

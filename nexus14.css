@@ -629,3 +629,20 @@ body.rb-mode .food-scanner .scan-modes button[aria-pressed=true] {
 .food-scanner[data-matched=true] [data-pane=photo] > small,.food-scanner:not([data-matched=true]) .scan-edit > summary { display:none; }
 .barcode-view { position:relative; overflow:hidden; border:1px solid #5c7388; border-radius:7px; background:#070e1c; }
 .barcode-view span { position:absolute; inset:25% 9%; border:2px solid #ffcf60; border-radius:5px; box-shadow:0 0 0 120px #06102135; pointer-events:none; }
+.chamber-install{position:absolute;z-index:4;top:9px;right:54px;min-height:32px;padding:5px 12px;background:#111d30ed;color:#ffe0a0;border:1px solid #af8951;border-radius:6px;font-weight:700}
+.chamber-install-sheet{color:#f3f5f9;background:#111d30;border:1px solid #b59656;border-radius:12px;max-width:min(86vw,380px);padding:20px}
+.chamber-install-sheet::backdrop{background:#050916be}
+.chamber-install-sheet h2{margin:0 0 10px}
+movement-thumbnail{display:block;float:right;overflow:hidden;margin:0 0 7px 9px;width:clamp(82px,27vw,126px);aspect-ratio:1.43;background:#f7f7f5;border:1px solid #747e87;border-radius:6px}
+movement-thumbnail svg,movement-thumbnail .thumb-strip{display:block;width:100%;height:100%}
+movement-thumbnail .thumb-strip{background-size:200% 100%;background-position:left center}
+movement-thumbnail .photographic{filter:grayscale(1)}
+.lib16row:has(movement-thumbnail){display:flow-root}
+movement-thumbnail .position-1{opacity:0}
+@keyframes thumb-strip{0%,100%{background-position-x:0%}50%{background-position-x:100%}}
+@keyframes thumb-alt{0%,100%{opacity:1}50%{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ body:not([data-hud-motion="off"]) movement-thumbnail[playing] .thumb-strip{animation:thumb-strip 2.4s steps(1,end) infinite}
+ body:not([data-hud-motion="off"]) movement-thumbnail[playing] .position-0{animation:thumb-alt 2.4s steps(1,end) infinite}
+ body:not([data-hud-motion="off"]) movement-thumbnail[playing] .position-1{animation:thumb-alt 2.4s steps(1,end) -1.2s infinite}
+}

@@ -34,7 +34,9 @@ with ZipFile(args.usda_zip) as archive:
         if not code or not code.isdigit() or row[15] != "United States":
             continue
         brand = row[2].strip() or row[1].strip()
-        if brand.lower() not in brands and crc32(code.encode()) % 8:
+        owner = row[1].casefold().replace("-", " ")
+        frito_lay = "frito lay" in owner or code.startswith("28400")
+        if not frito_lay and brand.lower() not in brands and crc32(code.encode()) % 8:
             continue
         fdc = int(row[0])
         if code not in latest or latest[code][0] < fdc:

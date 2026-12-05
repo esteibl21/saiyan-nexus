@@ -1,9 +1,13 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-e66d2b51e7b0';
+const release = prefix + '1.4-eb0a6231ae33';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
+  "chamber-profile.js",
+  "barcode/reader.js",
+  "barcode/zxing_reader.wasm",
+  "movement-thumbnails.js",
   "manifest.json",
   "nexus14.js",
   "nexus14.css",
@@ -46,6 +50,7 @@ const FILES = [
   "home-scene.jpg",
   "icon-192.png",
   "icon-512.png",
+  "icon-maskable.png",
   "korin-header.webp",
   "korin-sanctuary.webp",
   "korin.jpg",
@@ -158,6 +163,9 @@ const FILES = [
   "demos/Standing_Military_Press.webp",
   "demos/Triceps_Pushdown.webp",
   "demos/Wide-Grip_Lat_Pulldown.webp",
+  "demos/anatomy-flat-band.webp",
+  "demos/anatomy-flat-dumbbell.webp",
+  "demos/anatomy-incline-dumbbell.webp",
   "demos/barbell-rear-lunge.webp",
   "demos/bird-dog.webp",
   "demos/dumbbell-hinge.webp",

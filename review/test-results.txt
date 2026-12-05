@@ -1,49 +1,55 @@
-Application revision 6cf9ac4
-Tested the extracted ZIP (8354195 bytes, 174 files)
-SHA-256 b85a4c4bd74e3ed666665808e93f8d3df2f6825ab9cd1edd3500cc2dd023f4f3
+Saiyan Training Chamber V1.4
 
 Chromium 156.0.8078.79
-test_background_artwork (browser.MobileTests.test_background_artwork) ... ok
-test_character_framing (browser.MobileTests.test_character_framing) ... ok
-test_character_roster_and_scan_actions (browser.MobileTests.test_character_roster_and_scan_actions) ... ok
-test_dashboard_and_navigation (browser.MobileTests.test_dashboard_and_navigation) ... ok
-test_gallery_measurements_and_settings (browser.MobileTests.test_gallery_measurements_and_settings) ... ok
-test_guided_training (browser.MobileTests.test_guided_training) ... ok
-test_library_custom_video_and_backups (browser.MobileTests.test_library_custom_video_and_backups) ... ok
-test_meals_shopping_and_pantry (browser.MobileTests.test_meals_shopping_and_pantry) ... ok
-test_mobile_screens (browser.MobileTests.test_mobile_screens) ... ok
-test_offline_asset_inventory (browser.MobileTests.test_offline_asset_inventory) ... ok
-test_studio (browser.MobileTests.test_studio) ... ok
-test_studio_gestures_presets_and_storage_failure (browser.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
-test_v131_upgrade_offline (browser.MobileTests.test_v131_upgrade_offline) ... ok
-test_v14_update_with_open_workout (browser.MobileTests.test_v14_update_with_open_workout) ... ok
-test_worlds_and_feature_navigation (browser.MobileTests.test_worlds_and_feature_navigation) ... ok
+test_background_artwork (__main__.MobileTests.test_background_artwork) ... ok
+test_character_framing (__main__.MobileTests.test_character_framing) ... ok
+test_character_roster_and_scan_actions (__main__.MobileTests.test_character_roster_and_scan_actions) ... ok
+test_dashboard_and_navigation (__main__.MobileTests.test_dashboard_and_navigation) ... ok
+test_gallery_measurements_and_settings (__main__.MobileTests.test_gallery_measurements_and_settings) ... ok
+test_guided_training (__main__.MobileTests.test_guided_training) ... ok
+test_library_custom_video_and_backups (__main__.MobileTests.test_library_custom_video_and_backups) ... ok
+test_meals_shopping_and_pantry (__main__.MobileTests.test_meals_shopping_and_pantry) ... ok
+test_mobile_screens (__main__.MobileTests.test_mobile_screens) ... ok
+test_offline_asset_inventory (__main__.MobileTests.test_offline_asset_inventory) ... ok
+test_studio (__main__.MobileTests.test_studio) ... ok
+test_studio_gestures_presets_and_storage_failure (__main__.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
+test_v131_upgrade_offline (__main__.MobileTests.test_v131_upgrade_offline) ... ok
+test_v14_update_with_open_workout (__main__.MobileTests.test_v14_update_with_open_workout) ... ok
+test_worlds_and_feature_navigation (__main__.MobileTests.test_worlds_and_feature_navigation) ... ok
 
 ----------------------------------------------------------------------
-Ran 15 tests in 128.070s
+Ran 15 tests in 105.675s
 
 OK
 
-Scanner integration suite
 test_api_validation_and_manual_search (__main__.ScannerTests.test_api_validation_and_manual_search) ... ok
 test_camera_denied_and_upstream_failure (__main__.ScannerTests.test_camera_denied_and_upstream_failure) ... ok
 test_expanded_meal_library (__main__.ScannerTests.test_expanded_meal_library) ... ok
+test_lays_tilted_barcode_and_label (__main__.ScannerTests.test_lays_tilted_barcode_and_label) ... ok
 test_live_barcode_camera_reads_and_stops (__main__.ScannerTests.test_live_barcode_camera_reads_and_stops) ... ok
 test_meal_photo_to_logged_portion (__main__.ScannerTests.test_meal_photo_to_logged_portion) ... ok
 test_package_photo_automatically_fills_label_macros (__main__.ScannerTests.test_package_photo_automatically_fills_label_macros) ... ok
 test_switch_tab_while_camera_permission_is_pending (__main__.ScannerTests.test_switch_tab_while_camera_permission_is_pending) ... ok
 
 ----------------------------------------------------------------------
-Ran 7 tests in 74.571s
+Ran 8 tests in 60.506s
 
 OK
 
-Private preview verification
-Both review paths serve the current packaged shell and 162 cached assets.
-nx-pack-028400306997.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
-nx-pack-028400516662.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
-nx-pack-028400517812.jpg Doritos · Flamin Hot Limon Tortilla Chips 28.0 g
-Catalog verified: 62753 records.
-Automatic photo result, five macros, confirmation and persisted serving verified at the pinned preview.
+test_first_install_backup_and_clean_profile (__main__.EditionTests.test_first_install_backup_and_clean_profile) ... ok
 
-Offline inventory verified (162 cached assets). The 31 inline scripts, three active JavaScript files and service worker parsed successfully. All 26 gallery captures are 393 × 852. Camera tests used a Chromium virtual video device.
+----------------------------------------------------------------------
+Ran 1 test in 10.653s
+
+OK
+
+test_clean_install_and_real_meal_recognition (__main__.PortableReviewTests.test_clean_install_and_real_meal_recognition) ... doritos-flamin-hot-limon.jpg Doritos · Flamin' Hot Limon Flavored Tortilla Chips  ['Doritos · Flamin Hot Limon Tortilla Chips · 28 g', "Doritos · Flamin' Hot Tortilla Chips · 28 g", "Doritos · Flamin' Hot Nacho Flavored Tortilla Chips · 28 g"]
+tacos.webp Taco, NFS  ['Taco, fish', 'Taco, cheese only', 'Taco, meat, no cheese']
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 21.375s
+
+OK
+
+Signed-out requests to the restricted review root, service worker, profile configuration and catalog returned HTTP 403. No recipient accounts were added during these checks.

@@ -1,9 +1,17 @@
-# Saiyan Nexus V1.4
+# Saiyan Training Chamber V1.4
+
+## Training Chamber editions
+
+- Renamed the app and rebuilt the gold Power Level emblem at home-screen sizes, including a maskable icon. The original installation keeps its saved records during an upgrade.
+- The personal build initializes from an Ascension JSON export on first launch. The clean build uses separate storage for workouts, meals, themes and media. Its home screen includes an Install app button with platform-specific instructions.
+- Exercise library entries display inline movement loops. Bench press illustrations show the start and finish with active chest muscles highlighted. Visible previews respect reduced motion. Calorie totals use plain-language labels.
+- Barcode mode adds local ZXing decoding for tilted retail codes, expands UPC-E to UPC-A and accepts equivalent UPC and GTIN lengths. Missing products offer package photos and name search. The updated USDA catalog adds 783 packaged foods, including products listed under Frito-Lay.
+- The hosted review build can recognize packaged foods and prepared meals on the device. The invite-only host authorizes each new launch.
 
 ## Food scanner and artwork controls
 
 - Taking a food photo now automatically fills the food, serving and macros when the scanner recognizes a package or prepared meal. Package text matching distinguishes flavors and uses the selected label’s serving. Barcode mode reads the rear camera continuously and stops on a valid code.
-- Food search and the meal library include 57,322 USDA branded products and 5,431 prepared foods. The expanded library can save a food without logging it, or open the serving for review.
+- Food search and the meal library include 58,105 USDA branded products and 5,431 prepared foods. The expanded library can save a food without logging it, or open the serving for review.
 - Progress fits the Lookout to the phone width, showing the tower and surrounding grounds. Theme Studio can select original page scenes, character portraits and uploads as a separate background. Its size and position are independent of the foreground crop. Foreground zoom can now go below 100%.
 
 ## Dashboard and navigation
