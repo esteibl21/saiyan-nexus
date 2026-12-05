@@ -47,3 +47,6 @@ Ran 2 tests in 24.677s
 OK
 
 The workout and character-gallery tests also passed after checking a paused session with its final exercise removed and restored.
+
+Android 15 emulator (API 35)
+Both signed release APKs installed successfully. The isolated Android instrumentation test passed: fresh installs start locked, the Android Keystore imports the test owner key, the approved device activates and stays activated, a second approval is refused, and a forwarded code fails after changing the device key. A separate Android runtime check rejected a code signed by the wrong issuer. All activation tests used disposable keys.

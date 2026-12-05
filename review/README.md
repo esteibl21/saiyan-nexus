@@ -4,6 +4,8 @@
 
 The Home Themes button opens a gallery of 37 characters. Each portrait opens its versions. The 87 original and new pictures are available offline. At 393 × 852, the gallery shows six thumbnails at a time. Majin Vegeta has clearance above his hair and appears with the compact power panel. [Character picker, versions and applied theme](character-gallery.jpg)
 
+Both release installers passed Android signature and package checks and installed on an Android 15 emulator. The device-approval instrumentation test used a disposable authority to verify first activation, persistence, denial on a second phone, and rejection of a forwarded code. See [test results](test-results.txt).
+
 The clean Android edition starts with profile, training and meal preferences, followed by a plan review. These screenshots use synthetic inputs. The personal edition offers the same flow under **Menu → Preview new-user setup**. [New-user setup](new-user-setup.jpg)
 
 Today’s exercise list exposes Add, Remove and Restore. Regression checks cover set history, paused workout entries, empty days and persistence after reopening the app. [Today’s exercise list](mobile/27-edit-today.png)
