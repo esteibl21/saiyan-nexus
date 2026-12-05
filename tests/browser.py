@@ -114,6 +114,11 @@ class MobileTests(unittest.TestCase):
     def test_guided_training(self):
         self.open("training")
         p = self.page
+        rest_day=p.evaluate("days.findIndex((_,i)=>!dayRoutine(i).length)")
+        p.get_by_label("Training day").select_option(str(rest_day))
+        p.get_by_role("button",name="View weekly plan",exact=True).click()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Week")
+        p.locator(".rb-tabs").get_by_text("Today",exact=True).click()
         p.get_by_label("Training day").select_option("0")
         p.locator(".muscle-btn").first.click()
         frame = p.locator("#rb-dialog .demo-frame")

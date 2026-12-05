@@ -287,6 +287,7 @@ function training(){
  const weight=el('img','mission-emblem');weight.src='nav1.jpg';weight.alt='';mission.append(weight,row,day,weekB);
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
  if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout-seal'));
+ else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan-seal'));
  const c=card('Exercise list',true);c.append(el('h2','plate-title','Today’s exercises'));
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
  const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);line.append(visual,name,sets,cb);c.append(line)});
