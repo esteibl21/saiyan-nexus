@@ -394,7 +394,7 @@ class MobileTests(unittest.TestCase):
         studio.get_by_text("Apply theme",exact=True).click()
         expect(studio.get_by_role("status")).to_contain_text("Unable to save")
         self.assertNotIn("home",p.evaluate("S.rbThemes"))
-        p.evaluate("Storage.prototype.setItem=window.originalWrite")
+        p.evaluate("() => { Storage.prototype.setItem=window.originalWrite }")
         studio.get_by_text("Apply theme",exact=True).click()
         p.reload()
         self.assertGreater(p.evaluate("S.rbThemes.home.zoom"),1.5)

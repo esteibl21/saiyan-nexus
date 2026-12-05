@@ -196,7 +196,7 @@ function home(){
  const remain=trackerSlots().filter(s=>smartIndex(s,log())<0&&s[3].length),idx=remain.findIndex(s=>s[1]==='dinner');
  const chosen=idx>=0?searchMeals(snapshot().total,remain).p[idx]:smartIndex(slot,log()),r=slot[3][Math.max(0,chosen)];
  const mc=card('Recommended meal',true);mc.classList.add('feature-meal');const im=mealPicture(slot,r);if(im)mc.append(im);else mc.append(el('span','meal-placeholder','🍽'));
- const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' kcal · '+r[3]+' g protein'));mc.append(details,btn('Log meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
+ const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' kcal · '+r[3]+' g protein'));mc.append(details,btn(idx>=0?'Log meal':'Edit meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
  }
  const sc=card('Food scanner');sc.classList.add('scan-row');sc.append(btn('Scan food',()=>scan19()),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')}),btn('Theme Studio',studio));shell.append(sc);
  const land=el('img','horizon');land.src=artURL('art/capsule-horizon.webp');land.alt='Capsule Corp at sunset';shell.append(land)
