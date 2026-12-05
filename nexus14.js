@@ -2,12 +2,12 @@
 (()=>{
 const artURL=path=> typeof path==='string' && path.startsWith('nx-art:') ? S.nexusArtwork14?.[path] || '' : nexusAsset(path);
 const nexus=document.documentElement.dataset.edition==='nexus',brand=nexus?'Saiyan Nexus':'Ascension X',q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],el=(tag,cl,txt)=>{const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;return n},btn=(txt,fn,cl='')=>{let b=el('button',cl,txt);b.type='button';b.onclick=fn;return b},num=n=>Number.isFinite(+n)?Math.round(+n*10)/10:0,fmt=n=>num(n).toLocaleString(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),pageMap={home:'home',training:'daily',nutrition:'nutritionlog',groceries:'shop',progress:'progress'},titles={home:'SAIYAN TRAINING',training:'GRAVITY CHAMBER',nutrition:'SENZU BEAN STATION',groceries:'CAPSULE CORP',progress:'TRAINING PROGRESS'};
-const shell=el('div');shell.id='rb-screen';shell.classList.add('console');if(nexus)shell.classList.add('rb-nexus');document.body.append(shell);const dock=el('div','rb-footer');dock.id='rb-dock';document.body.append(dock);const back=el('div');back.id='rb-back';back.append(btn('‹ Back to dashboard',()=>go(page)));document.body.prepend(back);document.body.classList.add('rb-mode');
-let page='home',sub={training:'Today',nutrition:'Today',groceries:'Shopping List',progress:'Overview'},tools=false,draft=null,rendering=false;
+const shell=el('div');shell.id='rb-screen';shell.classList.add('console');if(nexus)shell.classList.add('rb-nexus');document.body.append(shell);const dock=el('div','rb-footer');dock.id='rb-dock';document.body.append(dock);const back=el('div');back.id='rb-back';const engineAnchor=document.createComment('Fitness editor');main.before(engineAnchor);document.body.classList.add('rb-mode');
+let page='home',sub={home:'Overview',training:'Today',nutrition:'Today',groceries:'Shopping List',progress:'Overview'},tools=false,draft=null,rendering=false;
 const prior=render;
 const sections = {
- training:['Today','Week','Exercises'], nutrition:['Today','Plan','Consumed'],
- groceries:['Shopping List','Pantry','Meal Plan'], progress:['Overview','Photos','Trends']
+ home:['Overview','Tools'], training:['Today','Week','Exercises','Tools'], nutrition:['Today','Plan','Consumed','Tools'],
+ groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Tools']
 };
 const toolPages={
  daily:'training',weekly:'training',training:'training',guide:'training',exercises:'training',exercise:'training',
@@ -27,11 +27,14 @@ function go(p,push=true){
  page=p;tools=false;document.body.classList.remove('rb-tools');
  view=pageMap[p];render();window.scrollTo(0,0);
 }
-function openSection(section) {sub[page]=section;writeRoute(pageRoute(page));draw();window.scrollTo(0,0)}
+function openSection(section) {
+ sub[page]=section;
+ if(tools){go(page);return}
+ writeRoute(pageRoute(page));draw();window.scrollTo(0,0);
+}
 function legacy(v,selector,push=true){
  tools=true;page=toolPages[v]||page;
  if(push)writeRoute(page+'/tools/'+v);
- document.body.style.setProperty('--secondary-art','url('+artURL(scenes[page][4])+')');
  document.body.classList.add('rb-tools');view=v;render();window.scrollTo(0,0);
  if(selector){
    if(selector==='[data-stock]')q('[data-xkey=pantry]',main)?.click();
@@ -50,7 +53,54 @@ function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dial
    if(e.key==='Escape') (q('.studio-head .gear',d)||q('button',d))?.click();
  });
  a.append(row);d.append(a);document.body.append(d);return {d,a}}
-function menu(){const {d,a}=dialog(brand+' · V1.4');const grid=el('div','rb-menu-grid');for(const [name,fn] of [['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Screen effects & sound',()=>effectSettings()],['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()],['Full workout tools',()=>legacy('daily')],['Weekly routines',()=>legacy('weekly')],['Exercise library',()=>showLibrary17('exercise')],['Full nutrition tools',()=>legacy('nutritionlog')],['Meal recommendations',()=>legacy('daymeals')],['Food & meal library',()=>showLibrary17('food')],['Shakes',()=>legacy('shakes')],['Snack guide',()=>legacy('snacks')],['Dinner portions',()=>legacy('dinners')],['Nutrition timing',()=>legacy('routine')],['Full grocery tools',()=>legacy('shop')],['Meal rotation',()=>legacy('meals')],['Body measurements',()=>measurements19()],['Progress gallery',()=>gallery19()],['Full progress tools',()=>legacy('progress')],['Profile & settings',()=>{legacy(pageMap[page]);q('.asc-settings')?.click()}]])grid.append(btn(name,()=>{d.remove();fn()}));a.append(grid);const lab=el('label','','Restore JSON backup');const input=el('input');input.type='file';input.accept='application/json,.json';input.onchange=e=>{d.remove();restore(e)};lab.append(input);a.append(lab)}
+const toolGroups={
+ home:[
+   ['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],
+   ['Training week & day',programDay],['Profile & settings',()=>q('.hero .asc-settings').click()],['Screen effects & sound',()=>effectSettings()],
+   ['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()]
+ ],
+ training:[
+   ['Full workout tools','daily'],['Weekly routines','weekly'],['Exercise library',()=>showLibrary17('exercise')],
+   ['Exercise guide','training'],['Full training plan','guide']
+ ],
+ nutrition:[
+   ['Full nutrition tools','nutritionlog'],['Meal recommendations','daymeals'],['Food & meal library',()=>showLibrary17('food')],
+   ['Shakes','shakes'],['Snack guide','snacks'],['Dinner portions','dinners'],['Nutrition timing','routine']
+ ],
+ groceries:[['Plan meals',planWeek],['Pantry inventory',()=>openSection('Pantry')],['Meal rotation','meals'],['Full grocery tools','shop']],
+ progress:[['Body measurements',()=>measurements19()],['Progress gallery',()=>gallery19()],['Full progress tools','progress']]
+};
+function featureButton(name,action) {
+ const b=btn(name,typeof action==='string'?()=>legacy(action):action);b.setAttribute('aria-label',name);return b;
+}
+function restoreField(onChoose) {
+ const label=el('label','restore-field','Restore JSON backup'),input=el('input');
+ input.type='file';input.accept='application/json,.json';
+ input.onchange=e=>{if(input.files.length){onChoose?.();restore(e)}};label.append(input);return label;
+}
+function menu(){
+ const {d,a}=dialog(brand+' · V1.4'),grid=el('div','rb-menu-grid');
+ for(const [group,items] of Object.entries(toolGroups)){
+   for(const [name,action] of items){
+     const b=btn(name,()=>{
+       d.remove();
+       if(typeof action==='string')legacy(action);
+       else {if(group==='groceries'&&page!=='groceries')go('groceries');action()}
+     });
+     grid.append(b);
+   }
+ }
+ a.append(grid,restoreField(()=>d.remove()));
+}
+function featurePage(){
+ tabs(sections[page]);
+ const panel=card('Tools',true);panel.classList.add('feature-directory');
+ const heading={home:'My plan & settings',training:'Training tools',nutrition:'Nutrition tools',groceries:'Grocery planning',progress:'Progress tools'};
+ panel.append(el('h2','plate-title',heading[page]));
+ for(const [name,action] of toolGroups[page])panel.append(featureButton(name,action));
+ if(page==='home')panel.append(restoreField());
+ shell.append(panel);
+}
 function themes(){return S.rbThemes??={}}
 function pageTheme(p){
  if(themes()[p])return themes()[p];
@@ -86,11 +136,11 @@ function applyStyle(c,st){
 }
 function bar(value,max,cls=''){const e=el('div','rb-bar '+cls),i=el('i');i.style.width=(max>0?clamp(value/max*100,0,100):0)+'%';e.append(i);return e}
 const scenes={
- home:['Saiyan','Nexus','Battlefield','art/battlefield.webp','art/capsule-horizon.webp','#ffc453'],
+ home:['Saiyan','Nexus','Battlefield','saiyan-highlands.webp','saiyan-highlands.webp','#ffc453'],
  training:['Gravity','Room','Saiyan Training','gravity-room.webp','gravity-room.webp','#ff7947'],
- nutrition:['Senzu Bean','Station','Korin’s Tower','korin.jpg','korin.jpg','#a0e36b'],
- groceries:['Capsule','Corp','Supply division','bulma.jpg','art/capsule-horizon.webp','#66c9ff'],
- progress:['Training','Progress','The Lookout','chamber.jpg','chamber.jpg','#97e1ff']
+ nutrition:['Senzu Bean','Station','Korin’s Tower','korin-sanctuary.webp','korin-sanctuary.webp','#a0e36b'],
+ groceries:['Capsule','Corp','Supply division','capsule-lab.webp','capsule-lab.webp','#66c9ff'],
+ progress:['Training','Progress','The Lookout','lookout-terrace.webp','lookout-terrace.webp','#97e1ff']
 };
 const characters=[
  ['Broly','broly.webp',72],['Beerus','beerus.webp',72],['Whis','whis.webp',74],['Vegeta','vegeta.jpg'],
@@ -104,16 +154,21 @@ const defaultArt=()=>scenes[page][3];
 function backdrop(){
  const t=draft||pageTheme(page),scene=scenes[page];
  shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
- const layer=el('div','environment');layer.style.backgroundImage='url('+JSON.stringify(artURL(t.art||scene[4]))+')';
- if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}layer.style.backgroundPosition=(t.x??50)+'% '+(t.y??50)+'%';layer.style.transform='scale('+(t.zoom??1)+')';layer.style.transformOrigin=layer.style.backgroundPosition;layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??67)/100;shell.append(layer)
+ const src=artURL(t.art||scene[4]),picture='url('+JSON.stringify(src)+')';
+ shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
+ shell.dataset.world=String(worldArt.has(src)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
+ document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
+ const layer=el('div','environment');layer.style.backgroundImage=picture;
+ if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}layer.style.backgroundPosition=(t.x??50)+'% '+(t.y??sceneY(t))+'%';layer.style.transform='scale('+(t.zoom??1)+')';layer.style.transformOrigin=layer.style.backgroundPosition;layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??(worldArt.has(src)?100:67))/100;shell.append(layer)
 }
 function scoreInfo(){
  const rows=allStats(),xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
  const ranks=['Base Saiyan','Kaioken','Super Saiyan','Super Saiyan 2','Super Saiyan 3','Super Saiyan Blue','Ultra Instinct Sign','Ultra Instinct','Mastered Ultra Instinct'];
  return {xp,rank:ranks[Math.min(8,Math.floor(xp/500))]}
 }
-function sceneX(theme){return !theme.art && ['nutrition','groceries'].includes(page)?83:50}
-function sceneY(theme){return artURL(theme.art||defaultArt())==='gravity-room.webp'?0:50}
+const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
+function sceneX(theme){return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
+function sceneY(theme){return worldArt.has(artURL(theme.art||defaultArt()))?0:50}
 function header(){
  const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
  im.src=artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
@@ -132,12 +187,12 @@ function header(){
  const [label, icon, action] = shortcuts[page];
  const shortcut = btn(icon, action, 'scene-shortcut');
  shortcut.setAttribute('aria-label', label);
- h.append(shortcut);
+ h.append(shortcut,power());
  if(page==='training'){
-   h.append(power());
    const routine=dayRoutine(S.day),logged=routine.filter((_,i)=>log()['done'+i]).length;
    const stats=el('div','chamber-readouts');
-   for(const [label,value] of [['Exercises',routine.length],['Complete',logged+' / '+routine.length]]){
+   const readouts=routine.length?[['Exercises',routine.length],['Complete',logged+' / '+routine.length]]:[['Day type','Recovery'],['Week',S.week]];
+   for(const [label,value] of readouts){
      const stat=el('div');stat.append(el('small','',label),el('b','',value));stats.append(stat);
    }
    h.append(stats);
@@ -145,9 +200,15 @@ function header(){
  shell.append(h)
 }
 function power(){const {xp,rank}=scoreInfo(),c=card('Power level',true),im=el('img'),info=el('div');im.src=artURL('power-emblem.jpg');im.alt='';c.classList.add('power');info.append(el('small','kicker','Power level'),el('b','',fmt(xp)),el('small','rank',rank+' · Lv '+(Math.floor(xp/500)+1)),bar(xp%500,500),el('small','xp','XP '+xp%500+' / 500'));c.append(im,info);
- if(page!=='progress'){
-   const hit = btn('',()=>go('progress'),'power-link');
-   hit.setAttribute('aria-label','View power level and training progress');
+ {
+   const hit=btn('',()=>{
+     if(page!=='progress'){sub.progress='Overview';go('progress');return}
+     const {a}=dialog('Power level');
+     a.append(el('h3','',fmt(xp)+' XP · '+rank),
+       el('p','',fmt(500-xp%500)+' XP to level '+(Math.floor(xp/500)+2)+'.'),
+       el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
+   },'power-link');
+   hit.setAttribute('aria-label',page==='progress'?'View XP and rank details':'View power level and training progress');
    c.append(hit);
  }
  return c}
@@ -190,7 +251,7 @@ function daily(){
  const {totals,missing}=total201(),g=lows(),c=card('Daily intake');
  c.classList.add('tiles');
  const goals=[...g.slice(0,3),S.carbGoal,S.fatGoal,waterGoal()];
- const indices=page==='training'?[0,1,2,5]:[0,1,3,4,2,5];
+ const indices=page==='training'?[0,1,2,5]:[0,1,2,5,3,4];
  for(const i of indices){
    const [label,unit,icon,color]=trackerInfo[i], goal=goals[i];
    const value=i===5?Number(log().water||0):totals[i];
@@ -202,7 +263,12 @@ function daily(){
    heading.append(glyph,document.createTextNode(label));
    const quantity=i===5?unitWater16(value):fmt(value)+(missing[i]?'+':'')+' '+unit;
    const target=i===5?unitWater16(goal):fmt(goal)+' '+unit;
-   b.append(heading,el('strong','',quantity),el('span','metric-goal',goal?'Goal '+target:'Logged today'),bar(value,goal));c.append(b);
+   b.append(heading,el('strong','',quantity),el('span','metric-goal',goal?'Goal '+target:'Logged today'),bar(value,goal));
+   if(page==='home'){
+     if(i===3||i===4)b.classList.add('secondary-metric');
+     else if(goal>0)b.append(el('span','metric-percent',Math.round(100*value/goal)+'%'));
+   }
+   c.append(b);
  }return c
 }
 function planWeek(){sub.groceries='Meal Plan';go('groceries')}
@@ -215,24 +281,42 @@ function foodScanner() {
  const panel=card('Food scanner');panel.classList.add('scanner-panel');
  panel.append(actionPlate('Scan food',()=>scan19(),'scan-seal'));return panel;
 }
+function programDay(){
+ const {a,d}=dialog('Training week & day'),form=el('form','tracker-form');
+ const week=el('input');Object.assign(week,{type:'number',min:1,step:1,required:true,value:S.week});
+ const day=el('select');day.setAttribute('aria-label','Day');days.forEach((label,i)=>day.add(new Option(label,i)));day.value=String(S.day);
+ const weekLabel=el('label','','Program week'),dayLabel=el('label','','Day');
+ weekLabel.append(week);dayLabel.append(day);
+ const preview=el('p','tracker-summary');
+ function update(){preview.textContent=week.validity.valid&&Number.isSafeInteger(+week.value)?dayName(+day.value,+week.value):''}
+ week.oninput=day.onchange=update;update();
+ const apply=el('button','nx-gold','Use this day');apply.type='submit';
+ form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity()||!Number.isSafeInteger(+week.value))return;
+   const previous=[S.week,S.day];S.week=+week.value;S.day=+day.value;
+   if(!save()){[S.week,S.day]=previous;preview.textContent='Unable to save the selected day.';return}
+   d.remove();render();
+ };
+ form.append(weekLabel,dayLabel,preview,apply);a.append(form);
+}
 function home(){
- shell.append(power());
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
- summary.append(el('small','kicker','Week '+S.week+' · '+days[S.day]),el('h2','',dayName(S.day)),bar(routine.filter((_,i)=>log()['done'+i]).length,routine.length));
+ const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
+ summary.append(date,el('h2','',days[S.day]+' · '+dayName(S.day)),bar(routine.filter((_,i)=>log()['done'+i]).length,routine.length));
  const meter=q('.rb-bar',summary);meter.tabIndex=0;meter.setAttribute('role','button');meter.setAttribute('aria-label','View workout progress');meter.onclick=()=>{sub.training='Today';go('training')};meter.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();meter.click()}};const b=btn(routine.length?(S.nxSessions?.[key()]?.status==='paused'?'Resume workout ▸':'Start workout ▸'):'View week ▸',()=>{if(routine.length)guidedWorkout();else{sub.training='Week';go('training')}},'mini-cta');
- c.append(summary,b);shell.append(c,daily());
+ const emblem=el('img','workout-emblem');emblem.src='nav1.jpg';emblem.alt='';
+ c.append(emblem,summary,b);shell.append(c,daily());
  const slot=trackerSlots().find(s=>s[1]==='dinner');
  if(slot?.[3].length){
  const remain=trackerSlots().filter(s=>smartIndex(s,log())<0&&s[3].length),idx=remain.findIndex(s=>s[1]==='dinner');
  const chosen=idx>=0?searchMeals(snapshot().total,remain).p[idx]:smartIndex(slot,log()),r=slot[3][Math.max(0,chosen)];
  const mc=card('Recommended meal',true);mc.classList.add('feature-meal');const im=mealPicture(slot,r);if(im)mc.append(im);else mc.append(el('span','meal-placeholder','🍽'));
- const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' kcal · '+r[3]+' g protein'));mc.append(details,btn(idx>=0?'Log meal':'Edit meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
+ const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' kcal · '+r[3]+' g protein'+(r[4]!=null?' · '+r[4]+' g fiber':'')));mc.append(details,btn(idx>=0?'Log meal':'Edit meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
  }
  shell.append(foodScanner());
- const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio));shell.append(links);
- const land=el('img','horizon');land.src=artURL('art/capsule-horizon.webp');land.alt='Capsule Corp at sunset';shell.append(land)
+ const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
 }
-function tabs(items){const e=el('div','rb-tabs');for(const t of items){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
+function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
 function weekControl(){let row=el('div','rb-row rb-between');row.append(el('small','','Program week'),btn('‹',()=>{S.week=Math.max(1,S.week-1);save();render()}));const w=el('input');w.type='number';w.min=1;w.step=1;w.value=S.week;w.setAttribute('aria-label','Program week');w.onchange=()=>{if(Number.isSafeInteger(+w.value)&&+w.value>0){S.week=+w.value;save();render()}};row.append(w,btn('›',()=>{S.week++;save();render()}));shell.append(row)}
 function dayControl(){const row=el('div','rb-week');days.forEach((d,i)=>{const b=btn('',()=>{S.day=i;save();render()},i===S.day?'rb-selected':'');b.append(el('strong','',d.slice(0,3).toUpperCase()),el('div','',dayRoutine(i).length?dayName(i).split(' ').at(-1):'Rest'));row.append(b)});shell.append(row)}
 const anatomyNames = {
@@ -344,7 +428,7 @@ function measurementValue(key,value) {
 }
 function trend(k='weight'){const title=k==='weight'?'Body weight':'Body fat';let c=card(title+' trend',true);c.append(el('h2','',title+' trend'));let data=recent(k).slice(0,12).reverse().map(x=>({...x,value:measurementValue(k,x.value)}));if(data.length<2){c.append(el('p','rb-note','Record two measurements to see your trend.'));return c}const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('class','rb-trend');svg.setAttribute('viewBox','0 0 320 115');let lo=Math.min(...data.map(x=>x.value))-1,hi=Math.max(...data.map(x=>x.value))+1;function add(tag,a,t){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);if(t)e.textContent=t;svg.append(e)}for(let i=0;i<3;i++){let y=12+i*40;add('line',{x1:28,x2:309,y1:y,y2:y,stroke:'#345674'});add('text',{x:0,y:y+3,fill:'#d2e0ee','font-size':10},(hi-i*(hi-lo)/2).toFixed(0))}let pts=data.map((x,i)=>[30+i*275/(data.length-1),12+(hi-x.value)*80/(hi-lo)]);add('polygon',{points:'30,92 '+pts.map(p=>p.join(',')).join(' ')+' 305,92',fill:'#8066e3','fill-opacity':'.25'});add('polyline',{points:pts.map(p=>p.join(',')).join(' '),stroke:'#b79bff','stroke-width':2.5,fill:'none'});const readout=el('small','');pts.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:6,fill:'#54d5ef',stroke:'#eee0ff'});const dot=svg.lastChild;dot.setAttribute('tabindex','0');const label=data[i].key+' · '+fmt(data[i].value)+' '+measurementUnit(k);dot.setAttribute('aria-label',label);dot.onclick=dot.onfocus=()=>readout.textContent=label});c.append(svg,readout);return c}
 function galleryCard(){let c=card('Progress photos',true),r=el('div','rb-row rb-between');r.append(el('h2','','Transformation'),btn('View all ›',()=>gallery19(),'rb-link'));c.append(r);let grid=el('div','rb-photos');for(const label of ['Front','Side','Back'])grid.append(btn('＋\n'+label,()=>gallery19()));c.append(grid);try{const req=indexedDB.open(nexus?'saiyanNexusPhotos17':'ascensionXPhotos17',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos',{keyPath:'id'});req.onsuccess=()=>{const db=req.result,tx=db.transaction('photos','readonly'),get=tx.objectStore('photos').getAll();get.onsuccess=()=>{const photos=get.result.sort((a,b)=>b.date.localeCompare(a.date));if(!grid.isConnected)return;for(const [i,pose] of ['Front','Side','Back'].entries()){const photo=photos.find(x=>x.pose===pose);if(photo&&/^data:image\//.test(photo.data)){const image=el('img');image.src=artURL(photo.data);image.alt=pose+' · '+photo.date;image.onclick=()=>gallery19();const button=grid.children[i];button.replaceChildren(image);button.setAttribute('aria-label','Open '+pose+' progress photo')}}};tx.oncomplete=()=>db.close()}}catch(e){}return c}
-function progress(){shell.append(power());tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){
@@ -368,11 +452,26 @@ function elements(){
  const st=theme.cards?.[n.dataset.element];if(st){n.classList.add('styled-element');applyStyle(n,st)}
  }
 }
-function draw(){if(tools){drawDock();return;}shell.replaceChildren();shell.dataset.page=page;const t=draft||pageTheme(page);shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';backdrop();header();({home,training,nutrition,groceries,progress})[page]();elements();drawDock()}
-function drawDock(){const active=tools?(['daily','weekly','training','exercises','exercise','guide'].includes(view)?'training':['nutritionlog','daymeals','shakes','snacks','dinners','routine'].includes(view)?'nutrition':['shop','meals'].includes(view)?'groceries':view==='progress'?'progress':'home'):page;dock.replaceChildren();Object.keys(pageMap).forEach((p,i)=>{const b=btn('',()=>{const modal=q('#rb-dialog');if(modal?.matches('.nx-session,.studio-dialog'))(modal.querySelector('.studio-head .gear')||q('button',modal))?.click();if(modal?.isConnected) modal.remove();if(active!==p)window.ascShortcut?.(b);go(p)},p===active?'rb-selected':'');const icon=el('img','rb-nav-art');icon.src=artURL('nav'+i+'.jpg');icon.alt='';icon.draggable=false;b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1)));b.setAttribute('aria-current',p===active?'page':'false');dock.append(b)})}
+function draw(){
+ if(shell.contains(main))engineAnchor.after(main);
+ shell.replaceChildren();shell.dataset.page=page;
+ const t=draft||pageTheme(page);shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';
+ backdrop();header();
+ if(tools){
+   const entry=toolGroups[page].find(([,route])=>route===view);
+   back.replaceChildren(btn('‹ '+page[0].toUpperCase()+page.slice(1),()=>go(page)),el('h2','plate-title',entry?.[0]||'Exercise library'));
+   shell.append(back,main);
+ }else if(sub[page]==='Tools')featurePage();
+ else ({home,training,nutrition,groceries,progress})[page]();
+ elements();drawDock();
+}
+function drawDock(){const active=page;dock.replaceChildren();Object.keys(pageMap).forEach((p,i)=>{const b=btn('',()=>{const modal=q('#rb-dialog');if(modal?.matches('.nx-session,.studio-dialog'))(modal.querySelector('.studio-head .gear')||q('button',modal))?.click();if(modal?.isConnected) modal.remove();if(active!==p)window.ascShortcut?.(b);if(sub[p]==='Tools')sub[p]=sections[p][0];go(p)},p===active?'rb-selected':'');const icon=el('img','rb-nav-art');icon.src=artURL('nav'+i+'.jpg');icon.alt='';icon.draggable=false;b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1)));b.setAttribute('aria-current',p===active?'page':'false');dock.append(b)})}
 
 function studio() {
- const origin = page, pending = {};
+ const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={};
+ tools=false;document.body.classList.remove('rb-tools');
+ for(const p of Object.keys(sub))if(sub[p]==='Tools')sub[p]=sections[p][0];
+ view=pageMap[page];
  const copy = theme => JSON.parse(JSON.stringify(theme || {}));
  const {a, d} = dialog('Theme Studio');
  a.classList.add('studio');
@@ -380,15 +479,16 @@ function studio() {
  let all = false, target = 'all', busy = false, uploadVersion = 0;
  draft = copy(pageTheme(page));
  const choices = [
-   ['home','Saiyan Ascension','Battlefield · Golden aura','theme-gold.jpg','gold'],
+   ['home','Saiyan Ascension','Battlefield · Golden aura','saiyan-highlands.webp','gold'],
    ['training','Gravity Chamber','Capsule Corp · Crimson glow','gravity-room.webp','red'],
-   ['progress','Hyperbolic Time Chamber','The Lookout · Blue energy','chamber.jpg','blue']
+   ['progress','Hyperbolic Time Chamber','The Lookout · Blue energy','lookout-terrace.webp','blue']
  ];
  function cancel() {
    uploadVersion++;
    draft = null;
    d.remove();
-   go(origin, false);
+   Object.assign(sub,originalSections);
+   if(wasEditor)legacy(originView,null,false);else go(origin,false);
  }
  function switchPage(next) {
    if (!all) pending[page] = copy(draft);
@@ -522,7 +622,7 @@ function studio() {
    function useImage(file,x=50,y=50) {
      Object.assign(draft,{art:file,pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
    }
-   for(const [label,file] of [['Page original',''],['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],
+   for(const [label,file] of [['Page original',''],['Saiyan highlands','saiyan-highlands.webp'],['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],
      ['Gravity Room','gravity-room.webp'],['Gravity chamber','theme-red.jpg'],['Chamber portrait','chamber-vegeta.webp'],
      ['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],['Original Home','hero-v3.jpg'],
      ['Original Training','hero-training.jpg'],['Landscape','landscape.jpg'],['World','world.jpg'],['Blue chamber','theme-blue.jpg']]){
@@ -590,13 +690,15 @@ function studio() {
        const pos=(draft.x??sceneX(draft))+'% '+(draft.y??sceneY(draft))+'%',zoom='scale('+(draft.zoom??1)+')';
        img.style.objectPosition=img.style.transformOrigin=pos;img.style.transform=zoom;
        if(bg){bg.style.backgroundPosition=bg.style.transformOrigin=pos;bg.style.transform=zoom;
-         bg.style.opacity=draft.plain||draft.fullPage===false?0:(draft.backgroundStrength??67)/100}
+         bg.style.opacity=draft.plain||draft.fullPage===false?0:(draft.backgroundStrength??(worldArt.has(artURL(draft.art||defaultArt()))?100:67))/100}
      }
-     for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:67}))cropControls[key].value=draft[key]??value;
+     for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:worldArt.has(artURL(draft.art||defaultArt()))?100:67}))cropControls[key].value=draft[key]??value;
    }
    function refresh() {
      draw();
      const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
+     cropPreview.dataset.worldCrop=shell.dataset.world;
+     cropPreview.style.setProperty('--world-ratio',shell.style.getPropertyValue('--world-ratio'));
      const cropScene=q('.scene',clone).cloneNode(true);
      cropScene.querySelectorAll('button,.power').forEach(n=>n.remove());
      cropPreview.replaceChildren(cropScene);
@@ -634,8 +736,11 @@ function studio() {
      dragged=true;if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
      const img=q('.scene-art',surface);
      if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],1,4);
-     const scale=Math.max(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight)*(draft.zoom??1);
-     const maxX=img.naturalWidth*scale-img.clientWidth,maxY=img.naturalHeight*scale-img.clientHeight;
+     const plane=surface===pv&&shell.dataset.world==='true'?q('.environment',surface):img;
+     const zoom=draft.zoom??1,rect=plane.getBoundingClientRect();
+     const width=rect.width/zoom,height=rect.height/zoom;
+     const scale=Math.max(width/img.naturalWidth,height/img.naturalHeight)*zoom;
+     const maxX=img.naturalWidth*scale-width,maxY=img.naturalHeight*scale-height;
      if(maxX>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
      if(maxY>1)draft.y=clamp((draft.y??sceneY(draft))-100*dy/maxY,0,100);
      last=now;updateCrop();
@@ -672,7 +777,7 @@ function studio() {
  }
  rebuild();
 }
-window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';tools=false;document.body.classList.remove('rb-tools');studio()}},true);
+window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
 render=function(){if(rendering)return;rendering=true;try{prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
 readRoute();
 window.addEventListener('hashchange', () => {

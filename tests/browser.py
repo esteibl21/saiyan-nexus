@@ -295,6 +295,60 @@ class MobileTests(unittest.TestCase):
         p.locator(".dashboard-links").get_by_role("button", name="Plan week").click()
         expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Meal Plan")
 
+    def test_worlds_and_feature_navigation(self):
+        self.open()
+        p=self.page
+        screen=p.locator("#rb-screen")
+        worlds={"Home":"saiyan-highlands.webp","Training":"gravity-room.webp","Nutrition":"korin-sanctuary.webp",
+                "Groceries":"capsule-lab.webp","Progress":"lookout-terrace.webp"}
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        for page,world in worlds.items():
+            self.main_tab(page)
+            expect(screen).to_have_attribute("data-world","true")
+            expect(screen.locator(".scene-art")).to_have_attribute("src",world)
+            badge=screen.locator(".scene .power")
+            expect(badge).to_have_count(1)
+            self.assertLess(badge.bounding_box()["width"],screen.bounding_box()["width"]*.58)
+            paint=screen.locator(".environment")
+            self.assertEqual(paint.evaluate("n=>getComputedStyle(n).position"),"fixed")
+            self.assertTrue(paint.evaluate("async n=>{const i=new Image();i.src=n.style.backgroundImage.slice(5,-2);await i.decode();return i.naturalHeight>i.naturalWidth}"))
+        screen.get_by_role("button",name="View XP and rank details").click()
+        expect(p.get_by_role("dialog",name="Power level")).to_contain_text("completed workout")
+        p.get_by_label("Close",exact=True).click()
+        for page,feature,view in [("Training","Full training plan","guide"),("Nutrition","Dinner portions","dinners"),
+                                   ("Groceries","Meal rotation","meals"),("Progress","Full progress tools","progress")]:
+            self.main_tab(page)
+            screen.locator(".rb-tabs").get_by_text("Tools",exact=True).click()
+            self.assertTrue(p.url.endswith("/tools"))
+            if page=="Nutrition":self.capture("17-nutrition-tools")
+            screen.get_by_role("button",name=feature,exact=True).click()
+            self.assertTrue(p.url.endswith("/tools/"+view))
+            expect(screen.locator("#main")).to_be_visible()
+            expect(screen.locator("#rb-back h2")).to_have_text(feature)
+            p.reload()
+            expect(screen.locator("#main")).to_be_visible()
+            self.fit()
+            if page=="Groceries":self.capture("18-meal-rotation")
+            p.go_back()
+            expect(screen.locator(".feature-directory")).to_be_visible()
+        self.main_tab("Home")
+        screen.get_by_label("Change training week and day").click()
+        dialog=p.get_by_role("dialog",name="Training week & day")
+        dialog.get_by_label("Program week").fill("14")
+        dialog.get_by_label("Day",exact=True).select_option("0")
+        dialog.get_by_role("button",name="Use this day").click()
+        expect(screen.locator(".mission")).to_contain_text("Week 2 of 12")
+        p.reload()
+        self.assertEqual(p.evaluate("[S.week,S.day]"),[14,0])
+        screen.get_by_role("button",name="My plan & tools").click()
+        screen.get_by_role("button",name="Theme Studio",exact=True).last.click()
+        studio=p.locator(".studio")
+        expect(studio.locator(".live-preview .mission")).to_have_count(1)
+        studio.get_by_label("Close Theme Studio").click()
+        expect(screen.locator(".feature-directory")).to_be_visible()
+        self.capture("19-plan-and-settings")
+
     def test_mobile_screens(self):
         self.open()
         p=self.page

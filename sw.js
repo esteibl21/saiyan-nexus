@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-a128fa1e7789';
+const release = prefix + '1.4-35636157592f';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -22,6 +22,7 @@ const FILES = [
   "broly.webp",
   "bulma.jpg",
   "capsule-horizon.webp",
+  "capsule-lab.webp",
   "chamber-vegeta.webp",
   "chamber.jpg",
   "charge202.wav",
@@ -39,11 +40,13 @@ const FILES = [
   "home-scene.jpg",
   "icon-192.png",
   "icon-512.png",
+  "korin-sanctuary.webp",
   "korin.jpg",
   "krillin.jpg",
   "landscape.jpg",
   "launch.jpg",
   "logo.jpg",
+  "lookout-terrace.webp",
   "majin-buu.jpg",
   "nav0.jpg",
   "nav1.jpg",
@@ -74,6 +77,7 @@ const FILES = [
   "rb-frame-blue.svg",
   "rb-frame-gold.png",
   "rb-frame.svg",
+  "saiyan-highlands.webp",
   "tacos.webp",
   "theme-blue.jpg",
   "theme-gold.jpg",
