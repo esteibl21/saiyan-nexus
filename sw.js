@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-59674f76c769';
+const release = prefix + '1.4-09d2aae848aa';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -153,6 +153,14 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(release);
     await cache.addAll(FILES.map(file => new Request(new URL(file, scope), {cache: 'reload'})));
+    // V1.3.1 serves the network HTML immediately but cannot serve its new JS offline.
+    // Existing V1.3.1 tabs have their own embedded scripts and styles.
+    for (const name of await caches.keys()) {
+      if (/^saiyan-nexus-v[\d.]+$/.test(name) && await (await caches.open(name)).match(shell)) {
+        await self.skipWaiting();
+        break;
+      }
+    }
   })());
 });
 
@@ -164,7 +172,10 @@ self.addEventListener('activate', event => {
       if (/^saiyan-nexus-v[\d.]+$/.test(name)) {
         const old = await caches.open(name);
         for (const request of await old.keys()) {
-          if (request.url.startsWith(scope)) await old.delete(request);
+          const path = request.url.slice(scope.length);
+          if (request.url.startsWith(scope) && (FILES.includes(path) || /^art\/[^/]+\.webp$/.test(path))) {
+            await old.delete(request);
+          }
         }
         if (!(await old.keys()).length) await caches.delete(name);
       }

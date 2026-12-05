@@ -146,11 +146,12 @@ body[data-hud-motion=off] :is(.environment.energy-field,.rb-panel[data-animate=t
 .power:not(.scene .power) .xp { text-align: right; }
 .power .power-link { position: absolute; inset: 0; width: 100%; background: transparent; border: 0; }
 .console[data-page=training] .scene .power {
-  top: 51px; right: 9px; bottom: auto; left: auto; max-width: 44%; padding: 7px 10px;
+  top: 7px; right: 54px; bottom: auto; left: auto; max-width: 40%; padding: 4px 9px;
   --alpha: 96%;
 }
 .console[data-page=training] .scene .power .kicker { font-size: 8px; letter-spacing: .07em; }
-.console[data-page=training] .scene .power img { width: 25px; height: 25px; }
+.console[data-page=training] .scene .power img { width: 22px; height: 22px; }
+.console[data-page=training] .scene .power .rank { display: none; }
 .console .tiles { gap: 4px; margin-block: 6px; }
 .console .tiles button {
   padding: 7px 8px; border-color: #586a81; color: #e9f3ff;
@@ -207,7 +208,8 @@ exercise-demo { display: block; width: 100%; max-width: 420px; margin-inline: au
   background-repeat: no-repeat; background-position: 0 50%;
   border-radius: 5px; box-shadow: 0 0 0 1px #687e90;
 }
-.demo-frame[data-loop=true] { animation: exercise-positions 2s steps(1,end) infinite; }
+/* A user may explicitly play a demo after reduced motion paused it on entry. */
+body.rb-mode exercise-demo .demo-frame[data-loop=true] { animation: exercise-positions 2s steps(1,end) infinite !important; }
 @keyframes exercise-positions { 0%,100% { background-position-x: 0%; } 50% { background-position-x: 100%; } }
 .demo-controls { display: flex; gap: 6px; margin: 6px 0; }
 #rb-dialog .demo-controls button { flex: 1; padding: 6px 4px; font-size: 12px; }
