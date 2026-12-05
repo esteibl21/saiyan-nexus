@@ -5,6 +5,7 @@ from pathlib import Path
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -428,6 +429,37 @@ class MobileTests(unittest.TestCase):
         art = page.locator("#rb-screen .portrait-window img")
         self.assertEqual(art.evaluate("i => [i.style.transform, i.style.objectPosition]"),
                          ["scale(1.25)", "50% 20%"])
+
+    def test_background_artwork(self):
+        self.open("progress")
+        p=self.page
+        bg=p.locator("#rb-screen > .environment")
+        expect(bg).to_have_attribute("data-width-fit","true")
+        self.assertEqual(bg.evaluate("n=>getComputedStyle(n).backgroundSize"),"100% auto")
+        self.main_tab("Home")
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio=p.locator(".studio")
+        studio.get_by_text("Background artwork",exact=True).click()
+        choice=studio.get_by_label("Background image",exact=True)
+        for file in ["r4-home.jpg","r4-nutrition.jpg","r4-groceries.jpg","r4-progress.jpg","hero-home.jpg","nexus-progress.jpg","bulma.jpg","lookout-terrace.webp"]:
+            choice.select_option(file)
+            expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(file.replace(".","\\.")))
+        studio.get_by_label("Background size",exact=True).fill("0.75")
+        studio.get_by_label("Background horizontal position").fill("61")
+        studio.get_by_label("Background vertical position").fill("8")
+        original=studio.locator(".live-preview .environment").evaluate("n=>n.style.transform")
+        self.capture("22-theme-background")
+        studio.get_by_text("Artwork & crop",exact=True).click()
+        studio.get_by_label("Zoom",exact=True).fill("0.7")
+        studio.get_by_label("Horizontal crop",exact=True).fill("58")
+        self.assertEqual(studio.locator(".live-preview .environment").evaluate("n=>n.style.transform"),original)
+        studio.get_by_text("Apply theme",exact=True).click()
+        p.reload()
+        self.assertEqual(bg.evaluate("n=>n.style.transform"),original)
+        art=p.locator("#rb-screen .portrait-window img")
+        self.assertEqual(art.evaluate("n=>n.style.transform"),"scale(0.7)")
+        self.assertNotEqual(art.evaluate("n=>n.style.translate"),"0% 0%")
+        self.assertEqual(p.evaluate("S.rbThemes.home.background.art"),"lookout-terrace.webp")
 
     def test_mobile_screens(self):
         self.open()

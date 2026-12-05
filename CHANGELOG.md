@@ -1,5 +1,10 @@
 # Saiyan Nexus V1.4
 
+## Food scanner and artwork controls
+
+- Meal photos now return dish suggestions from a local Food-101 classifier. Choose a USDA preparation, set the portion in grams and confirm to log the five nutrients. Typed and photographed barcodes use the Open Food Facts backend. Food search and manual entries use the same review form.
+- Progress fits the Lookout to the phone width, showing the tower and surrounding grounds. Theme Studio can select original page scenes, character portraits and uploads as a separate background. Its size and position are independent of the foreground crop. Foreground zoom can now go below 100%.
+
 ## Dashboard and navigation
 
 - Goku, Vegeta, Korin and Bulma use upper-body portraits with room for hair, ears and bows above the first content panel. The portraits scroll with their headers while the illustrated scenery continues behind the page. Previously customized crops retain their original artwork and coordinates.
@@ -36,7 +41,7 @@
 ## Offline installation and compatibility
 
 - The active screen code and styles are served from versioned files. Legacy artwork paths resolve to the supplied files on first load and offline.
-- The service worker precaches 161 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
+- The service worker precaches 162 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
 - The V1.3.1 fitness key, workout and nutrition records, settings, backups and existing IndexedDB store names carry forward.
 
 [Mobile verification and design comparison](review/README.md) · [Movement artwork sources](demos/SOURCES.md)

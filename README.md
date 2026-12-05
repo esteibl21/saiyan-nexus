@@ -2,9 +2,13 @@
 
 Saiyan Nexus is a device-local fitness app for training, meals, grocery planning and progress tracking. Home, Training, Nutrition, Groceries and Progress each have a full-height illustrated environment, a compact power badge and a shared dock. On Home, open the star → Character artwork → View all 21 to choose a character. Apply Theme saves the selection. The full-width Scan Food bar opens the scanner on Home and Nutrition. Choose Tools on a destination to open its detailed editors. Home → My plan & tools contains setup, settings, plan transfer and backups. Tap the week on the Home workout card to change the active week and day.
 
+Theme Studio → **Background artwork** selects original page illustrations, characters or an upload. Adjust background size and horizontal or vertical position independently of the foreground portrait. **Artwork & crop** adjusts the foreground and includes the original illustrations under **Choose a scene**.
+
 ## Run locally
 
-From the repository root, run `python3 -m http.server 3000` and open `http://localhost:3000/`. There is no application build step. The service worker installs the shell, fonts, sounds, artwork and movement references for offline use. Barcode product lookup requires connectivity.
+For meal-photo recognition, USDA food search and server-backed barcode lookup, follow the [scanner setup](scanner/README.md).
+
+For the static app, run `python3 -m http.server 3000` and open `http://localhost:3000/`. There is no application build step. The service worker installs the shell, fonts, sounds, artwork and movement references for offline use. Barcode product lookup requires connectivity.
 
 ## Saved data
 

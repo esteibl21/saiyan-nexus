@@ -157,6 +157,50 @@ const characterScenes={
  'korin-sanctuary.webp':['korin-header.webp','tower-garden.webp'],
  'capsule-lab.webp':['bulma-header.webp','capsule-hangar.webp']
 };
+const originalScenes=[
+ ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
+ ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
+ ['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
+ ['Tower garden','tower-garden.webp'],['Capsule hangar','capsule-hangar.webp'],
+ ['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],['Gravity chamber','theme-red.jpg'],
+ ['Chamber portrait','chamber-vegeta.webp'],['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],
+ ['Original Home','hero-v3.jpg'],['Home portrait','hero-home.jpg'],['Home scene','home-scene.jpg'],
+ ['Original Training','hero-training.jpg'],['Landscape','landscape.jpg'],['World','world.jpg'],['Blue chamber','theme-blue.jpg'],
+ ['Nexus Home','nexus-home.jpg'],['Nexus Training','nexus-training.jpg'],['Nexus Progress','nexus-progress.jpg'],
+ ...['home','training','nutrition','groceries','progress','world'].map(id=>['Classic '+id,'r4-'+id+'.jpg'])
+];
+const pagePortraits=[['Goku · Highlands','goku-header.webp'],['Vegeta · Gravity Room','vegeta-header.webp'],
+ ['Korin · Tower','korin-header.webp'],['Bulma · Capsule Corp','bulma-header.webp']];
+function sceneBackground(t){
+ const src=artURL(t.art||defaultArt()),frame=characterScene(t);
+ return artURL(t.background?.art)||(frame?frame[1]:src);
+}
+function keepBackground(t){
+ if(t.background)return;
+ const layer=q('.environment',shell);
+ t.background={art:sceneBackground(t),fit:layer?.dataset.widthFit==='true'?'width':'cover',zoom:t.zoom??1};
+}
+function layoutPortrait(img,t){
+ const pos=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';
+ img.style.objectPosition=img.style.transformOrigin=pos;
+ img.style.transform='scale('+(t.zoom??1)+')';
+ if(t.panOrigin)img.style.translate=((t.x??50)-t.panOrigin.x)+'% '+((t.y??sceneY(t))-t.panOrigin.y)+'%';
+}
+function applyBackdropCrop(layer,t){
+ const src=artURL(t.art||defaultArt()), bg=t.background;
+ const pos=(t.x??50)+'% '+(t.y??sceneY(t))+'%';
+ const standardLookout=src==='lookout-terrace.webp'&&(t.widthFit||((t.x??50)===50&&(t.y??0)===0&&(t.zoom??1)===1));
+ layer.dataset.widthFit=String(bg?bg.fit!=='cover':!!standardLookout);
+ if(bg){
+   layer.style.backgroundPosition='center top';
+   layer.style.transformOrigin='center top';
+   layer.style.transform='translate('+((bg.x??50)-50)+'%, '+(bg.y??0)+'%) scale('+(bg.zoom??1)+')';
+ }else{
+   layer.style.backgroundPosition=layer.style.transformOrigin=pos;
+   layer.style.transform='scale('+(t.zoom??1)+')';
+ }
+ layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??(bg||worldArt.has(src)?100:67))/100;
+}
 function characterScene(theme){
  if(theme.plain||theme.pageEnergy)return null;
  // Keep the original image coordinate system for previously customized crops.
@@ -166,13 +210,14 @@ function characterScene(theme){
 function backdrop(){
  const t=draft||pageTheme(page),scene=scenes[page];
  shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
- const src=artURL(t.art||scene[4]),frame=characterScene(t);
- const picture='url('+JSON.stringify(frame?frame[1]:src)+')';
+ const src=artURL(t.art||scene[4]);
+ const picture='url('+JSON.stringify(sceneBackground(t))+')';
  shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
- shell.dataset.world=String(worldArt.has(src)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
+ shell.dataset.world=String((worldArt.has(src)||!!t.background)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
  document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
  const layer=el('div','environment');layer.style.backgroundImage=picture;
- if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}layer.style.backgroundPosition=(t.x??50)+'% '+(t.y??sceneY(t))+'%';layer.style.transform='scale('+(t.zoom??1)+')';layer.style.transformOrigin=layer.style.backgroundPosition;layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??(worldArt.has(src)?100:67))/100;shell.append(layer)
+ if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}
+ applyBackdropCrop(layer,t);shell.append(layer)
 }
 function scoreInfo(){
  const rows=allStats(),xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
@@ -185,13 +230,14 @@ function sceneY(theme){return worldArt.has(artURL(theme.art||defaultArt()))?0:50
 function header(){
  const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
  const frame=characterScene(t);
- im.src=frame?frame[0]:artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ im.src=frame?frame[0]:artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
  if(src==='gravity-room.webp')h.classList.add('chamber-scene');
  if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]),el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
- if(frame){
+ if(t.background && !t.plain && !t.pageEnergy && t.art && !worldArt.has(src))h.classList.add('separate-portrait');
+ if(frame||pagePortraits.some(([,file])=>file===src)){
    h.classList.add('framed-portrait');
    const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
  }else h.append(im);
@@ -533,7 +579,7 @@ function studio() {
        if (!id) {id = 'nx-art:' + (crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)); assets[id] = image}
        object[key] = id;
      }
-     intern(saved,'art');
+     intern(saved,'art');intern(saved.background,'art');
      for (const style of [saved.all,...Object.values(saved.cards || {})]) intern(style,'picture');
      return saved;
    }
@@ -545,7 +591,7 @@ function studio() {
    }
    const used = new Set();
    for (const t of [...Object.values(S.rbThemes || {}), ...(S.nexusPresets || []).map(p => p.theme)]) {
-     used.add(t?.art);
+     used.add(t?.art);used.add(t?.background?.art);
      for (const style of [t?.all,...Object.values(t?.cards || {})]) used.add(style?.picture);
    }
    S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
@@ -555,6 +601,7 @@ function studio() {
  }
  function rebuild() {
    if(characterScene(draft))draft.portraitLayout=true;
+   if(!draft.background && artURL(draft.art||defaultArt())==='lookout-terrace.webp' && (draft.zoom??1)===1 && (draft.x??50)===50 && (draft.y??0)===0)draft.widthFit=true;
    uploadVersion++; busy = false;
    a.replaceChildren();
    const head = el('div','studio-head');
@@ -584,7 +631,8 @@ function studio() {
    const list = el('div','theme-list');
    for(const [id,title,caption,file,energy] of choices) {
      const choice = btn('',() => {
-       Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
+       delete draft.background;delete draft.panOrigin;
+       Object.assign(draft,{art:file,widthFit:file==='lookout-terrace.webp',portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
        draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
        refresh();
        fields();
@@ -609,7 +657,7 @@ function studio() {
    galleryHead.append(el('h3','','Character artwork'),more);
    for(const [name,file,x] of characters){
      const y=x===undefined?19:50;
-     const button=btn('',()=>useImage(file,x??50,y),'character-option');
+     const button=btn('',()=>useCharacter(file,x??50,y),'character-option');
      const img=el('img');img.alt='';img.src=file;img.loading='lazy';
      img.style.objectPosition=(x??50)+'% '+y+'%';button.dataset.file=file;button.setAttribute('aria-label',name);
      button.append(img,el('span','',name));roster.append(button);
@@ -643,13 +691,15 @@ function studio() {
    base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
    const artOptions=el('div','rb-options');
    function useImage(file,x=50,y=50) {
-     Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
+     delete draft.panOrigin;
+     Object.assign(draft,{art:file,widthFit:(file||defaultArt())==='lookout-terrace.webp',portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
    }
-   for(const [label,file] of [['Page original',''],['Saiyan highlands','saiyan-highlands.webp'],['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],
-     ['Gravity Room','gravity-room.webp'],['Gravity chamber','theme-red.jpg'],['Chamber portrait','chamber-vegeta.webp'],
-     ['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],['Original Home','hero-v3.jpg'],
-     ['Original Training','hero-training.jpg'],['Landscape','landscape.jpg'],['World','world.jpg'],['Blue chamber','theme-blue.jpg']]){
-     const b=btn('',()=>useImage(file,file?50:sceneX({}),sceneY({art:file})),'art-option'),im=el('img');
+   function useCharacter(file,x=50,y=0) {
+     keepBackground(draft);
+     useImage(file,x,y);
+   }
+   for(const [label,file] of [['Page original',''],...pagePortraits,...originalScenes]){
+     const b=btn('',()=>{if(pagePortraits.some(([,portrait])=>portrait===file))useCharacter(file);else useImage(file,file?50:sceneX({}),sceneY({art:file}))},'art-option'),im=el('img');
      im.src=file||artURL(defaultArt());im.alt='';im.loading='lazy';b.dataset.file=file;
      b.append(im,el('small','',label));artOptions.append(b);
    }
@@ -669,15 +719,41 @@ function studio() {
      field(label,input,parent);
    }
    upload('Upload artwork',art,1100,useImage);
+   const bgEditor=group('Background artwork');
+   const bgFiles=[...originalScenes,...characters.map(([label,file])=>[label,file]),...pagePortraits];
+   const bgChoices=[['','Follow scene'],...bgFiles.map(([label,file])=>[file,label])];
+   const bgChoice=select(bgChoices,'',value=>{
+     if(value)draft.background={art:value};else delete draft.background;
+     draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh();
+   });
+   field('Background image',bgChoice,bgEditor);
+   const bgFit=select([['width','Fit to width'],['cover','Fill screen']],'width',value=>{
+     keepBackground(draft);draft.background.fit=value;refresh();
+   });
+   field('Background fit',bgFit,bgEditor);
+   upload('Upload background',bgEditor,1400,image=>{draft.background={art:image};draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh()});
+   const bgControls={};
+   for(const [label,key,min,max,step,initial] of [['Background size','zoom',.35,3,.05,1],['Background horizontal position','x',0,100,1,50],['Background vertical position','y',-100,100,1,0]]){
+     const input=el('input');Object.assign(input,{type:'range',min,max,step,value:initial});
+     input.oninput=()=>{
+       keepBackground(draft);
+       draft.background[key]=Number(input.value);refresh();
+     };
+     field(label,input,bgEditor);bgControls[key]=input;
+   }
    const cropPreview=el('div','console crop-preview');cropPreview.dataset.page=page;
    art.append(cropPreview,el('small','','Drag the scene to position it. Pinch or use Zoom to crop.'));
    const cropControls={};
+   function beginPortraitEdit() {
+     if(!q('.framed-portrait,.separate-portrait',shell))return;
+     keepBackground(draft);draft.panOrigin??={x:draft.x??sceneX(draft),y:draft.y??sceneY(draft)};
+   }
    function range(label,key,min,max,step,object,initial,parent,update) {
      const input=el('input');
      Object.assign(input,{type:'range',min,max,step,value:object[key]??initial});
-     input.oninput=()=>{object[key]=Number(input.value);update()};field(label,input,parent);return input;
+     input.oninput=()=>{if(object===draft && ['x','y','zoom'].includes(key))beginPortraitEdit();object[key]=Number(input.value);update()};field(label,input,parent);return input;
    }
-   for(const [label,key,min,max,step,initial] of [['Zoom','zoom',1,4,.05,1],['Horizontal crop','x',0,100,1,50],['Vertical crop','y',0,100,1,50],['Scene visibility','backgroundStrength',0,100,1,67]]) {
+   for(const [label,key,min,max,step,initial] of [['Zoom','zoom',.35,4,.05,1],['Horizontal crop','x',0,100,1,50],['Vertical crop','y',0,100,1,50],['Scene visibility','backgroundStrength',0,100,1,67]]) {
      cropControls[key]=range(label,key,min,max,step,draft,initial,art,updateCrop);
    }
    const cfg=group('Customize selected element');
@@ -710,23 +786,23 @@ function studio() {
      for(const root of [shell,pv.querySelector('.mini-page'),cropPreview]){
        if(!root)continue;
        const img=q('.scene-art',root), bg=q('.environment',root);
-       const pos=(draft.x??sceneX(draft))+'% '+(draft.y??sceneY(draft))+'%',zoom='scale('+(draft.zoom??1)+')';
-       img.style.objectPosition=img.style.transformOrigin=pos;img.style.transform=zoom;
-       if(bg){bg.style.backgroundPosition=bg.style.transformOrigin=pos;bg.style.transform=zoom;
-         bg.style.opacity=draft.plain||draft.fullPage===false?0:(draft.backgroundStrength??(worldArt.has(artURL(draft.art||defaultArt()))?100:67))/100}
+       layoutPortrait(img,draft);
+       if(bg)applyBackdropCrop(bg,draft);
      }
+     cropControls.y.min=q('.framed-portrait,.separate-portrait',shell)?-100:0;
      for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:worldArt.has(artURL(draft.art||defaultArt()))?100:67}))cropControls[key].value=draft[key]??value;
    }
    function refresh() {
      draw();
      const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
-     const frame=characterScene(draft);
-     cropPreview.dataset.world=String(!!frame&&shell.dataset.world==='true');
+     const frame=q('.framed-portrait,.separate-portrait',clone);
+     cropPreview.dataset.world=String(!!(frame||draft.background)&&shell.dataset.world==='true');
+     cropPreview.dataset.widthFit=q('.environment',clone).dataset.widthFit;
      cropPreview.dataset.worldCrop=String(!frame&&shell.dataset.world==='true');
      cropPreview.style.setProperty('--world-ratio',shell.style.getPropertyValue('--world-ratio'));
      const cropScene=q('.scene',clone).cloneNode(true);
      cropScene.querySelectorAll('button,.power,.chamber-readouts').forEach(n=>n.remove());
-     if(frame)cropPreview.replaceChildren(q('.environment',clone).cloneNode(true),cropScene);
+     if(frame||draft.background)cropPreview.replaceChildren(q('.environment',clone).cloneNode(true),cropScene);
      else cropPreview.replaceChildren(cropScene);
      const offset=pv.scrollTop;
      for(const control of qa('input,button,select,a',clone))control.tabIndex=-1;
@@ -740,6 +816,14 @@ function studio() {
        choice.classList.toggle('chosen',selected);choice.setAttribute('aria-pressed',String(selected));
      }
      for(const option of [...artOptions.children,...roster.children])option.setAttribute('aria-pressed',String(option.dataset.file===file&&!draft.plain&&!draft.pageEnergy));
+     const bgArt=draft.background?.art||'';
+     const custom=bgArt&&!bgFiles.some(([,file])=>file===bgArt);
+     const uploaded=bgChoice.querySelector('[data-uploaded]');
+     if(custom&&!uploaded){const opt=new Option('Uploaded background',bgArt);opt.dataset.uploaded='true';bgChoice.add(opt)}
+     else if(custom)uploaded.value=bgArt;else uploaded?.remove();
+     bgChoice.value=bgArt;
+     bgFit.value=q('.environment',shell).dataset.widthFit==='true'?'width':'cover';
+     for(const [key,value] of Object.entries({zoom:1,x:50,y:0}))bgControls[key].value=draft.background?.[key]??value;
      plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
      nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();
    }
@@ -761,11 +845,18 @@ function studio() {
      if(!dragged&&Math.abs(dx)+Math.abs(dy)<2&&!now[2])return;
      dragged=true;if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
      const img=q('.scene-art',surface);
-     if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],1,4);
-     const plane=surface===pv&&shell.dataset.world==='true'&&!characterScene(draft)?q('.environment',surface):img;
+     beginPortraitEdit();
+     if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],.35,4);
+     if(draft.panOrigin){
+       const bounds=img.parentElement.getBoundingClientRect();
+       draft.x=clamp((draft.x??sceneX(draft))+100*dx/bounds.width,0,100);
+       draft.y=clamp((draft.y??sceneY(draft))+100*dy/bounds.height,-100,100);
+       last=now;updateCrop();return;
+     }
+     const plane=surface===pv&&shell.dataset.world==='true'&&!img.closest('.framed-portrait,.separate-portrait')?q('.environment',surface):img;
      const zoom=draft.zoom??1,rect=plane.getBoundingClientRect();
      const width=rect.width/zoom,height=rect.height/zoom;
-     const fit=characterScene(draft)?Math.min:Math.max;
+     const fit=img.closest('.portrait-window')?Math.min:Math.max;
      const scale=fit(width/img.naturalWidth,height/img.naturalHeight)*zoom;
      const maxX=img.naturalWidth*scale-width,maxY=img.naturalHeight*scale-height;
      if(Math.abs(maxX)>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);

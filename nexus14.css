@@ -452,7 +452,7 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
 .console[data-world=true][data-page] > .scene {
   background: transparent; border: 0; box-shadow: none;
 }
-.console[data-world=true] > .scene:not(.framed-portrait) .scene-art { opacity: 0 !important; }
+.console[data-world=true] > .scene:not(.framed-portrait,.separate-portrait) .scene-art { opacity: 0 !important; }
 .console[data-world=true] > .scene::after {
   background: linear-gradient(95deg,#030b185c,transparent 60%);
   mask-image: linear-gradient(#000 77%,transparent);
@@ -588,3 +588,27 @@ body[data-hud-art=off] #rb-dialog .studio-head { background: linear-gradient(120
   right: 14%; width: 55%; top: 30px; bottom: 13px;
 }
 .console[data-page=training] > .framed-portrait .chamber-readouts { right: 4px; }
+.food-scanner [hidden] { display: none!important; }
+.food-scanner [data-photo] { display: block; max-width: 100%; max-height: 135px; margin: 8px auto; object-fit: contain; }
+.food-scanner .scan-modes { display: flex; gap: 4px; margin: 10px 0; }
+.food-scanner .scan-modes button { flex: 1; }
+body.rb-mode .food-scanner .scan-modes button[aria-pressed=true] {
+  background: linear-gradient(#ffdc80,#f3a72d)!important; color: #211508!important;
+  border-color: #ffe29c!important; font-weight: 700; text-shadow: none;
+}
+.food-scanner .scan-files { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.food-scanner .scan-files label {
+  position: relative; display: grid; place-content: center; min-height: 42px; margin: 2px 0 8px;
+  border: 1px solid #8593a7; border-radius: 6px; background: #1d3046; color: #f7f4e9; cursor: pointer;
+}
+.food-scanner .scan-files label:focus-within { outline: 2px solid #ffbe55; }
+.food-scanner .scan-files input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.food-scanner [data-pane] { padding: 8px 10px; border: 1px solid #53677b; border-radius: 8px; background: #101e31dd; }
+.food-scanner [data-pane] small,.food-scanner [data-source] { display: block; margin: 6px 0; color: #d1dce7; }
+.food-scanner .scan-files input { max-width: 100%; }
+.food-scanner .scan-results { display: grid; max-height: 210px; overflow: auto; gap: 4px; }
+.food-scanner .scan-results button { text-align: left; }
+.food-scanner form > button { width: 100%; margin-top: 10px; }
+:is(#rb-screen,.mini-page,.crop-preview)[data-page] > .environment[data-width-fit=true] { background-size: 100% auto; background-repeat: no-repeat; }
+.console .environment[data-width-fit=true] { mask-image: linear-gradient(#000 0%,#000 calc(var(--world-ratio) * 130%),transparent calc(var(--world-ratio) * 150%)); }
+.crop-preview[data-world-crop=true][data-width-fit=true] .scene-art { object-fit: contain; }
