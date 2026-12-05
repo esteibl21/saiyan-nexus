@@ -309,6 +309,10 @@ function barcodeCamera14(video, button, status, onCode) {
   return {start,stop};
 }
 
+function foodSearchTerms14(text){
+  return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
+}
+
 // The meal library keeps its saved meals, categories, favorites and offline controls.
 window.attachFoodCatalog14 = function(dialog,onSave) {
   const local=document.createElement('h3');local.textContent='Meals and saved foods';

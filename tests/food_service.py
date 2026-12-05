@@ -168,6 +168,7 @@ class ScannerTests(TestCase):
         row.get_by_text("Save to my foods").click()
         expect(row.get_by_text("Saved",exact=True)).to_be_disabled()
         self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
+        expect(library.locator("[data-results]")).to_contain_text("Limon")
         self.capture("25-expanded-food-library")
         row.get_by_text("Review & log").click()
         expect(self.page.locator(".food-scanner [name=name]")).to_have_value(re.compile("Doritos"))
