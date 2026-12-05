@@ -83,3 +83,14 @@ body.rb-mode:not(.rb-tools) #main,body.rb-mode:not(.rb-tools) #rb-back,.rb-tools
 }
 @keyframes battle-glint{0%,68%,100%{opacity:0}76%{opacity:.47}85%{opacity:.08}91%{opacity:.33}}@keyframes chamber-lamp{from{opacity:.12}to{opacity:.76}}@keyframes scouter-sweep{from{background-position:0 105%}to{background-position:0 -5%}}
 body[data-hud-motion=off] :is(.environment.energy-field,.rb-panel[data-animate=true]){animation:none}
+
+.console[data-page=nutrition]>.scene:not([data-custom]) .scene-art,.console[data-page=groceries]>.scene:not([data-custom]) .scene-art{object-position:83% center!important}
+.console .meal-placeholder{font-size:28px;padding:8px}
+#rb-dialog .expand-preview{float:right;font-size:12px;margin:0 0 4px}
+#rb-dialog .live-preview{clear:both}
+#rb-dialog.expanded-preview .studio{height:100%;display:flex;flex-direction:column;padding:6px}
+#rb-dialog.expanded-preview .studio>:not(.live-preview):not(.expand-preview){display:none}
+#rb-dialog.expanded-preview .expand-preview{align-self:flex-end}
+#rb-dialog.expanded-preview .live-preview{height:auto;min-height:0;flex:1;overflow:auto}
+#rb-dialog.expanded-preview .mini-page{min-height:100%}
+@media(max-width:380px){.console .wordmark h1,.console .wordmark>strong{font-size:32px!important}.console .rb-exrow{grid-template-columns:40px minmax(0,1fr) auto 19px;gap:4px}}
