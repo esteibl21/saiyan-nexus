@@ -286,3 +286,7 @@ exercise-demo { display: block; width: 100%; max-width: 420px; margin-inline: au
 .studio-status:empty { display: none; }
 #rb-dialog .studio-actions { bottom: -8px; z-index: 2; padding: 8px 0; }
 #rb-dialog .studio-actions .nx-gold { font-size: 21px; }
+#rb-dialog.movement-overlay { z-index: 110010; }
+exercise-demo video { display: block; width: 100%; max-height: 36dvh; }
+body[data-hud-art=off] .console :is(.environment,.scene-art,.horizon) { visibility: hidden; }
+body[data-hud-art=off] .console > .scene { background: #101d2e; }

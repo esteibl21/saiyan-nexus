@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4.0';
+const release = prefix + '1.4-59674f76c769';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -8,7 +8,6 @@ const FILES = [
   "nexus14.js",
   "nexus14.css",
   "movement14.js",
-  "fonts/BarlowCondensed-BoldItalic.ttf",
   "anatomy-0.webp",
   "anatomy-1.webp",
   "anatomy-2.webp",
@@ -81,6 +80,7 @@ const FILES = [
   "warp202.wav",
   "world.jpg",
   "x3-frame.svg",
+  "fonts/BarlowCondensed-BoldItalic.ttf",
   "demos/Barbell_Bench_Press_-_Medium_Grip.webp",
   "demos/Barbell_Curl.webp",
   "demos/Barbell_Deadlift.webp",

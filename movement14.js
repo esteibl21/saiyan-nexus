@@ -713,7 +713,8 @@ const movementDetails = {
 };
 
 function movementId(name) {
-  return movementNames[String(name).trim().toLowerCase()];
+  const key = String(name).trim().toLowerCase();
+  return Object.hasOwn(movementNames, key) ? movementNames[key] : null;
 }
 
 class ExerciseDemo extends HTMLElement {
@@ -721,7 +722,7 @@ class ExerciseDemo extends HTMLElement {
     if (this.childElementCount) return;
     const name = this.getAttribute('name'), id = movementId(name);
     if (!id) {
-      this.textContent = 'No saved demonstration for ' + name + '.';
+      this.mountCustom(name);
       return;
     }
     const frame = document.createElement('div');
@@ -751,6 +752,62 @@ class ExerciseDemo extends HTMLElement {
     setPlaying(!matchMedia('(prefers-reduced-motion: reduce)').matches && document.body.dataset.hudMotion !== 'off');
     controls.append(play, next);
     this.append(frame, controls);
+  }
+  disconnectedCallback() {
+    if(this.clipURL) {
+      URL.revokeObjectURL(this.clipURL);
+      this.clipURL=null;
+      this.replaceChildren();
+    }
+  }
+  async mountCustom(name) {
+    const key=String(name).trim().toLowerCase();
+    const stage=document.createElement('div'), label=document.createElement('label');
+    const input=document.createElement('input'), status=document.createElement('small');
+    input.type='file'; input.accept='video/*';
+    label.append('Exercise video on this device',input);
+    status.setAttribute('role','status');
+    this.replaceChildren(stage,label,status);
+    const show=file=>{
+      if(this.clipURL)URL.revokeObjectURL(this.clipURL);
+      this.clipURL=null;stage.replaceChildren();
+      if(!file)return;
+      const video=document.createElement('video');this.clipURL=URL.createObjectURL(file);
+      video.controls=true;video.muted=true;video.loop=true;video.playsInline=true;
+      video.autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches && document.body.dataset.hudMotion!=='off';
+      video.setAttribute('aria-label',name+' demonstration');video.src=this.clipURL;
+      stage.append(video);
+    };
+    async function store(mode,operation){
+      const db=await new Promise((resolve,reject)=>{
+        const req=indexedDB.open('saiyanNexusExerciseClips14',1);
+        req.onupgradeneeded=()=>req.result.createObjectStore('clips');
+        req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+      });
+      try {
+        return await new Promise((resolve,reject)=>{
+          const tx=db.transaction('clips',mode),req=operation(tx.objectStore('clips'));
+          tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject(tx.error);
+        });
+      } finally {db.close()}
+    }
+    input.disabled=true;
+    try {
+      const file=await store('readonly',clips=>clips.get(key));
+      if(stage.isConnected)show(file);
+    }catch{status.textContent='Device video storage is unavailable.'}
+    input.disabled=false;
+    input.onchange=async()=>{
+      const file=input.files[0];if(!file)return;
+      const video=document.createElement('video');
+      if(file.type&&!video.canPlayType(file.type)){status.textContent='Choose a video format this browser can play.';return}
+      input.disabled=true;
+      try {
+        await store('readwrite',clips=>clips.put(file,key));
+        if(stage.isConnected){show(file);status.textContent='Video saved on this device.'}
+      }catch{status.textContent='Unable to save this video. Check available device storage.'}
+      finally{input.disabled=false}
+    };
   }
 }
 customElements.define('exercise-demo', ExerciseDemo);
