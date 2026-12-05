@@ -204,3 +204,29 @@ body[data-hud-motion=off] :is(.environment.energy-field,.rb-panel[data-animate=t
 #rb-dock img { width: 50px; height: 38px; }
 .tracker-form { display: grid; gap: 7px; }
 .tracker-summary { font: italic 700 25px 'Barlow Condensed',sans-serif; color: #ffda8b; }
+
+exercise-demo { display: block; width: 100%; max-width: 420px; margin-inline: auto; }
+.demo-frame {
+  width: 100%; aspect-ratio: 320 / 210; background-size: 200% 100%;
+  background-repeat: no-repeat; background-position: 0 50%;
+  border-radius: 5px; box-shadow: 0 0 0 1px #687e90;
+}
+.demo-frame[data-loop=true] { animation: exercise-positions 2s steps(1,end) infinite; }
+@keyframes exercise-positions { 0%,100% { background-position-x: 0%; } 50% { background-position-x: 100%; } }
+.demo-controls { display: flex; gap: 6px; margin: 6px 0; }
+#rb-dialog .demo-controls button { flex: 1; padding: 6px 4px; font-size: 12px; }
+.movement-dialog .movement-cue, .nx-active-set .movement-cue { font-size: 14px; line-height: 1.45; }
+.anatomy-detail { display: flex; align-items: center; gap: 10px; background: #0a1726; border: 1px solid #56687a; padding: 10px; }
+.anatomy-detail figure { margin: 0; text-align: center; font-size: 10px; color: #c4cedc; }
+.anatomy-detail .nx-muscle { width: 56px; }
+.anatomy-detail svg { height: 88px; }
+.anatomy-key { flex: 1; display: grid; font-size: 13px; }
+.anatomy-key strong { color: #ff9364; margin-bottom: 6px; }
+.anatomy-key span { color: #f5c97d; }
+.session-queue { padding: 7px 9px; background: #0d1a2a; border: 1px solid #43546a; }
+.session-queue summary { cursor: pointer; font-weight: bold; }
+.session-queue[open] .nx-exselect { margin-top: 8px; }
+.nx-active-set .nx-motion { display: grid; grid-template-columns: minmax(0,1fr) 50px; }
+.nx-motion > a { grid-column: 1 / -1; }
+.nx-session .nx-active-set { border-top: 2px solid #f1a146; }
+.nx-motion .anatomy { width: 50px; }
