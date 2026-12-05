@@ -452,12 +452,12 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
 .console[data-world=true][data-page] > .scene {
   background: transparent; border: 0; box-shadow: none;
 }
-.console[data-world=true] > .scene .scene-art { opacity: 0 !important; }
+.console[data-world=true] > .scene:not(.framed-portrait) .scene-art { opacity: 0 !important; }
 .console[data-world=true] > .scene::after {
   background: linear-gradient(95deg,#030b185c,transparent 60%);
   mask-image: linear-gradient(#000 77%,transparent);
 }
-.mini-page[data-world=true] > .environment {
+:is(.mini-page,.crop-preview)[data-world=true] > .environment {
   background-size: cover; background-position: center top; filter: none;
 }
 .console[data-page]:not([data-page=training]) > .scene {
@@ -566,10 +566,25 @@ body.rb-tools #main .powercompact p { margin-top: 0; }
 #rb-screen > .rb-row.rb-between:not(.rb-panel) {
   border-radius: 5px 2px; padding: 5px 8px; background: linear-gradient(110deg,#071528e8,#15263ee6);
 }
-.mini-page[data-world=true] > .environment { bottom: auto; width: 100%; height: auto; aspect-ratio: var(--world-ratio); }
+:is(.mini-page,.crop-preview)[data-world=true] > .environment { bottom: auto; width: 100%; height: auto; aspect-ratio: var(--world-ratio); }
 #rb-dialog .crop-preview[data-world-crop=true] > .scene {
   width: min(100%,calc(235px * var(--world-ratio))); height: auto; aspect-ratio: var(--world-ratio); margin: 0 auto;
 }
 .crop-preview[data-world-crop=true] > .scene :is(.wordmark,.chamber-readouts) { display: none; }
 body[data-hud-art=off] :is(.asc11-dialog,.asc12) article { background: linear-gradient(135deg,#18283a,#0b1423 65%)!important; }
 body[data-hud-art=off] #rb-dialog .studio-head { background: linear-gradient(120deg,#26384e,#0d1625); }
+
+/* Reserve a header window for the reference bust crop independently of phone height. */
+.console > .scene.framed-portrait .portrait-window {
+  position: absolute; top: 4px; bottom: 0; right: 1.5%; width: 55%;
+  z-index: -1; overflow: hidden; pointer-events: none;
+}
+.console > .scene.framed-portrait .portrait-window .scene-art {
+  inset: 0; width: 100%; height: 100%; max-width: none; z-index: auto; mask-image: none;
+  object-fit: contain;
+}
+.console .framed-portrait .scene-shortcut { left: 53px; right: auto; }
+.console[data-page=training] > .framed-portrait .portrait-window {
+  right: 14%; width: 55%; top: 30px; bottom: 13px;
+}
+.console[data-page=training] > .framed-portrait .chamber-readouts { right: 4px; }

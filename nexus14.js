@@ -151,10 +151,23 @@ const characters=[
  ['Perfect Cell','perfect-cell.jpg'],['Videl','videl.jpg']
 ];
 const defaultArt=()=>scenes[page][3];
+const characterScenes={
+ 'saiyan-highlands.webp':['goku-header.webp','highlands-scenery.webp'],
+ 'gravity-room.webp':['vegeta-header.webp','chamber-interior.webp'],
+ 'korin-sanctuary.webp':['korin-header.webp','tower-garden.webp'],
+ 'capsule-lab.webp':['bulma-header.webp','capsule-hangar.webp']
+};
+function characterScene(theme){
+ if(theme.plain||theme.pageEnergy)return null;
+ // Keep the original image coordinate system for previously customized crops.
+ const defaultCrop=(theme.x??50)===50&&(theme.y??0)===0&&(theme.zoom??1)===1;
+ return defaultCrop||theme.portraitLayout?characterScenes[artURL(theme.art||defaultArt())]:null;
+}
 function backdrop(){
  const t=draft||pageTheme(page),scene=scenes[page];
  shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
- const src=artURL(t.art||scene[4]),picture='url('+JSON.stringify(src)+')';
+ const src=artURL(t.art||scene[4]),frame=characterScene(t);
+ const picture='url('+JSON.stringify(frame?frame[1]:src)+')';
  shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
  shell.dataset.world=String(worldArt.has(src)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
  document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
@@ -171,12 +184,18 @@ function sceneX(theme){return artURL(theme.art)==='korin.jpg'?83:artURL(theme.ar
 function sceneY(theme){return worldArt.has(artURL(theme.art||defaultArt()))?0:50}
 function header(){
  const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
- im.src=artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ const frame=characterScene(t);
+ im.src=frame?frame[0]:artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';im.style.objectPosition=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';im.style.transform='scale('+(t.zoom??1)+')';im.style.transformOrigin=im.style.objectPosition;im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
  if(src==='gravity-room.webp')h.classList.add('chamber-scene');
  if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]),el('strong','',scene[1]));
- const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');h.append(im,logo,menuButton);
+ const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
+ if(frame){
+   h.classList.add('framed-portrait');
+   const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
+ }else h.append(im);
+ h.append(logo,menuButton);
  const shortcuts = {
    home: ['Theme Studio', '✦', studio],
    training: ['Weekly training plan', '▦', () => {openSection('Week')}],
@@ -535,6 +554,7 @@ function studio() {
    return false;
  }
  function rebuild() {
+   if(characterScene(draft))draft.portraitLayout=true;
    uploadVersion++; busy = false;
    a.replaceChildren();
    const head = el('div','studio-head');
@@ -564,7 +584,7 @@ function studio() {
    const list = el('div','theme-list');
    for(const [id,title,caption,file,energy] of choices) {
      const choice = btn('',() => {
-       Object.assign(draft,{art:file,plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
+       Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
        draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
        refresh();
        fields();
@@ -623,7 +643,7 @@ function studio() {
    base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
    const artOptions=el('div','rb-options');
    function useImage(file,x=50,y=50) {
-     Object.assign(draft,{art:file,pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
+     Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
    }
    for(const [label,file] of [['Page original',''],['Saiyan highlands','saiyan-highlands.webp'],['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],
      ['Gravity Room','gravity-room.webp'],['Gravity chamber','theme-red.jpg'],['Chamber portrait','chamber-vegeta.webp'],
@@ -700,11 +720,14 @@ function studio() {
    function refresh() {
      draw();
      const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
-     cropPreview.dataset.worldCrop=shell.dataset.world;
+     const frame=characterScene(draft);
+     cropPreview.dataset.world=String(!!frame&&shell.dataset.world==='true');
+     cropPreview.dataset.worldCrop=String(!frame&&shell.dataset.world==='true');
      cropPreview.style.setProperty('--world-ratio',shell.style.getPropertyValue('--world-ratio'));
      const cropScene=q('.scene',clone).cloneNode(true);
-     cropScene.querySelectorAll('button,.power').forEach(n=>n.remove());
-     cropPreview.replaceChildren(cropScene);
+     cropScene.querySelectorAll('button,.power,.chamber-readouts').forEach(n=>n.remove());
+     if(frame)cropPreview.replaceChildren(q('.environment',clone).cloneNode(true),cropScene);
+     else cropPreview.replaceChildren(cropScene);
      const offset=pv.scrollTop;
      for(const control of qa('input,button,select,a',clone))control.tabIndex=-1;
      qa('select',clone).forEach((select,i)=>select.value=qa('select',shell)[i].value);
@@ -739,13 +762,14 @@ function studio() {
      dragged=true;if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
      const img=q('.scene-art',surface);
      if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],1,4);
-     const plane=surface===pv&&shell.dataset.world==='true'?q('.environment',surface):img;
+     const plane=surface===pv&&shell.dataset.world==='true'&&!characterScene(draft)?q('.environment',surface):img;
      const zoom=draft.zoom??1,rect=plane.getBoundingClientRect();
      const width=rect.width/zoom,height=rect.height/zoom;
-     const scale=Math.max(width/img.naturalWidth,height/img.naturalHeight)*zoom;
+     const fit=characterScene(draft)?Math.min:Math.max;
+     const scale=fit(width/img.naturalWidth,height/img.naturalHeight)*zoom;
      const maxX=img.naturalWidth*scale-width,maxY=img.naturalHeight*scale-height;
-     if(maxX>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
-     if(maxY>1)draft.y=clamp((draft.y??sceneY(draft))-100*dy/maxY,0,100);
+     if(Math.abs(maxX)>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
+     if(Math.abs(maxY)>1)draft.y=clamp((draft.y??sceneY(draft))-100*dy/maxY,0,100);
      last=now;updateCrop();
    };
    surface.onpointerup=surface.onpointercancel=e=>{pointers.delete(e.pointerId);last=geometry()};

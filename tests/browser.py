@@ -299,8 +299,8 @@ class MobileTests(unittest.TestCase):
         self.open()
         p=self.page
         screen=p.locator("#rb-screen")
-        worlds={"Home":"saiyan-highlands.webp","Training":"gravity-room.webp","Nutrition":"korin-sanctuary.webp",
-                "Groceries":"capsule-lab.webp","Progress":"lookout-terrace.webp"}
+        worlds={"Home":"goku-header.webp","Training":"vegeta-header.webp","Nutrition":"korin-header.webp",
+                "Groceries":"bulma-header.webp","Progress":"lookout-terrace.webp"}
         p.wait_for_function("!!navigator.serviceWorker.controller")
         self.context.set_offline(True)
         for page,world in worlds.items():
@@ -351,6 +351,84 @@ class MobileTests(unittest.TestCase):
         expect(screen.locator(".feature-directory")).to_be_visible()
         self.capture("19-plan-and-settings")
 
+    def test_character_framing(self):
+        self.open()
+        page = self.page
+        # Pixel bounds of the complete head (including hair, ears or bow) and a
+        # lower chest landmark on each default portrait, in intrinsic image pixels.
+        landmarks = {
+            "Home": ([125, 64, 370, 263], [233, 357]),
+            "Training": ([208, 110, 476, 285], [315, 425]),
+            "Nutrition": ([125, 77, 334, 248], [246, 321]),
+            "Groceries": ([104, 69, 358, 280], [253, 365]),
+        }
+        for width, height in [(320, 740), (393, 852), (430, 932)]:
+            page.set_viewport_size({"width": width, "height": height})
+            for name, region in landmarks.items():
+                with self.subTest(page=name, width=width):
+                    self.main_tab(name)
+                    header = page.locator("#rb-screen .framed-portrait")
+                    problems = header.evaluate("""async (scene, [head, chest]) => {
+                      const art = scene.querySelector('.portrait-window img');
+                      await Promise.all([art.decode(), document.fonts.ready]);
+                      const box = art.getBoundingClientRect();
+                      const scale = Math.min(box.width/art.naturalWidth, box.height/art.naturalHeight);
+                      const left = box.left + (box.width - art.naturalWidth*scale)/2;
+                      const x = pixel => left + pixel*scale;
+                      const y = pixel => box.top + pixel*scale;
+                      const bounds = scene.getBoundingClientRect();
+                      const next = scene.nextElementSibling.getBoundingClientRect();
+                      const errors = [];
+                      if (getComputedStyle(art).opacity !== '1') errors.push('hidden portrait');
+                      if (x(chest[0]) < bounds.left || x(chest[0]) > bounds.right ||
+                          x(head[0]) < bounds.left || x(head[2]) > bounds.right ||
+                          y(head[1]) < bounds.top + 4 || y(head[3]) >= next.top ||
+                          y(chest[1]) >= Math.min(bounds.bottom, next.top)) errors.push('crop');
+                      for (const control of scene.querySelectorAll('.wordmark > *, .gear, .scene-shortcut, .power, .chamber-readouts')) {
+                        let rect = control.getBoundingClientRect();
+                        if (control.parentElement.matches('.wordmark')) {
+                          const text = document.createRange();
+                          text.selectNodeContents(control);
+                          rect = text.getBoundingClientRect();
+                        }
+                        if (rect.left < x(head[2]) && rect.right > x(head[0]) &&
+                            rect.top < y(head[3]) && rect.bottom > y(head[1])) {
+                          errors.push(control.textContent);
+                        }
+                      }
+                      return errors;
+                    }""", region)
+                    self.assertEqual(problems, [])
+
+        self.main_tab("Home")
+        # A crop saved before framed portraits must retain its old source and coordinates.
+        theme = {"art": "saiyan-highlands.webp", "x": 33, "y": 24, "zoom": 1.4}
+        page.evaluate("(theme) => {S.rbThemes.home=theme;save()}", theme)
+        page.reload()
+        expect(page.locator("#rb-screen .framed-portrait")).to_have_count(0)
+        art = page.locator("#rb-screen .scene-art")
+        expect(art).to_have_attribute("src", theme["art"])
+        self.assertEqual(art.evaluate("i => i.style.objectPosition"), "33% 24%")
+        self.assertEqual(page.evaluate("S.rbThemes.home"), theme)
+        page.locator("#rb-screen .scene-shortcut").click()
+        studio = page.locator(".studio")
+        studio.locator("[data-preset=home]").click()
+        studio.get_by_text("Artwork & crop", exact=True).click()
+        studio.get_by_label("Zoom", exact=True).fill("1.25")
+        studio.get_by_label("Vertical crop", exact=True).fill("20")
+        studio.get_by_label("Scene visibility", exact=True).fill("75")
+        for selector in [".live-preview", ".crop-preview"]:
+            scenery = studio.locator(selector + " .environment")
+            self.assertEqual(scenery.evaluate("n => n.style.opacity"), "0.75")
+            preview = studio.locator(selector + " .portrait-window img")
+            expect(preview).to_have_attribute("src", "goku-header.webp")
+            self.assertEqual(preview.evaluate("i => i.style.transform"), "scale(1.25)")
+        studio.get_by_text("Apply theme", exact=True).click()
+        page.reload()
+        art = page.locator("#rb-screen .portrait-window img")
+        self.assertEqual(art.evaluate("i => [i.style.transform, i.style.objectPosition]"),
+                         ["scale(1.25)", "50% 20%"])
+
     def test_mobile_screens(self):
         self.open()
         p=self.page
@@ -376,9 +454,6 @@ class MobileTests(unittest.TestCase):
                 self.fit()
                 if name=="Training":
                     page=p.locator("#rb-screen")
-                    hero=page.locator(".scene")
-                    art=hero.locator(".scene-art")
-                    self.assertAlmostEqual(art.bounding_box()["width"],hero.bounding_box()["width"],delta=1)
                     expect(page.locator(".chamber-readouts")).to_contain_text("1 / 6")
                     expect(page.locator(".training-console .tiles button")).to_have_count(4)
                 if width==393:self.capture(f"0{i+1}-{name.lower()}")
@@ -558,7 +633,7 @@ class MobileTests(unittest.TestCase):
         p.get_by_role("button",name="Pause / save").click()
         self.context.set_offline(True)
         p.reload()
-        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","gravity-room.webp")
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","vegeta-header.webp")
         p.get_by_role("button",name="Resume workout").click()
         expect(p.locator(".nx-set-inputs input").first).to_have_value("47")
 

@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-e14129785c34';
+const release = prefix + '1.4-d1703b138366';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -20,9 +20,12 @@ const FILES = [
   "beam202.wav",
   "beerus.webp",
   "broly.webp",
+  "bulma-header.webp",
   "bulma.jpg",
+  "capsule-hangar.webp",
   "capsule-horizon.webp",
   "capsule-lab.webp",
+  "chamber-interior.webp",
   "chamber-vegeta.webp",
   "chamber.jpg",
   "charge202.wav",
@@ -30,16 +33,19 @@ const FILES = [
   "energy-plate.webp",
   "frieza.jpg",
   "gohan-ssj2.jpg",
+  "goku-header.webp",
   "goku.jpg",
   "goten.jpg",
   "gravity-room.webp",
   "hero-home.jpg",
   "hero-training.jpg",
   "hero-v3.jpg",
+  "highlands-scenery.webp",
   "hit202.wav",
   "home-scene.jpg",
   "icon-192.png",
   "icon-512.png",
+  "korin-header.webp",
   "korin-sanctuary.webp",
   "korin.jpg",
   "krillin.jpg",
@@ -82,7 +88,9 @@ const FILES = [
   "theme-blue.jpg",
   "theme-gold.jpg",
   "theme-red.jpg",
+  "tower-garden.webp",
   "trunks.jpg",
+  "vegeta-header.webp",
   "vegeta.jpg",
   "videl.jpg",
   "warp202.wav",
