@@ -1,5 +1,9 @@
 # V1.4 review
 
+## Friends and transformation badges
+
+The mobile review shows a sample accepted friend and their training profile. The rectangular portrait is selected by the member. The round badge shows the form earned from XP, with the numeric level alongside it. [Friends list and profile](friends.jpg)
+
 ## Android header on phones with a camera cutout
 
 At 393 CSS pixels wide with a 36-pixel top inset, the previous Home shortcut covered the Saiyan label and the start of Training. Android 1.4.3 reserves the inset for the entire header. [Compare the Home header before and after](android-header-comparison.jpg)

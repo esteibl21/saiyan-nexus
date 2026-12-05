@@ -370,6 +370,49 @@ class MobileTests(unittest.TestCase):
         expect(screen.locator(".feature-directory")).to_be_visible()
         self.capture("19-plan-and-settings")
 
+    def test_friends_profile_and_ranks(self):
+        self.context.add_init_script("window.ChamberNative={friendsProof:()=>JSON.stringify({fake:true}),shareFriendInvite:()=>{}}")
+        page = self.page
+        people = [{"id":"partner","name":"Korin","icon":"korin.jpg","xp":1100,"workouts":9,"thisWeek":3,"week":4,"updated":1796000000000}]
+        mine = {}
+        def route(request):
+            body = request.request.post_data_json
+            if "profile" in body:
+                mine.update(body["profile"])
+            result = {"self":dict(mine, id="mine",updated=1796000000000),"friends":people,"incoming":[],"outgoing":[]}
+            if request.request.url.endswith("/invite"):
+                result["invite"] = {"code":"TCF-"+"A"*24,"expires":1996000000000}
+            request.fulfill(json=result)
+        self.context.route("https://training-chamber-friends.opalhake16384.chatgpt.site/v1/**",route)
+        self.open()
+        self.assertEqual(page.evaluate("Array.from({length:9},(_,i)=>ChamberFriends.rank(500*i).tier)"),list(range(1,10)))
+        self.assertEqual(page.evaluate("[499,500,4500].map(x=>ChamberFriends.rank(x).level)"),[1,2,10])
+        page.locator(".dashboard-links").get_by_text("Friends",exact=True).click()
+        page.get_by_label("Nickname",exact=True).fill("Vegeta")
+        page.get_by_text("Choose character ·",exact=False).click()
+        page.get_by_label("Find character").fill("Majin Vegeta")
+        page.get_by_role("button",name="Majin Vegeta",exact=True).click()
+        page.get_by_role("button",name="Enable Friends").click()
+        friend=page.get_by_role("button",name="View Korin’s progress")
+        expect(friend).to_contain_text("Super Saiyan · Lv 3")
+        expect(friend.locator(".friend-avatar")).to_have_attribute("src","korin-header.webp")
+        expect(friend.locator(".saiyan-badge")).to_have_attribute("data-tier","3")
+        self.capture("34-friends")
+        friend.click()
+        expect(page.locator(".friend-profile")).to_contain_text("1,100")
+        expect(page.locator(".friend-stats")).to_contain_text("Completed workouts")
+        self.capture("35-friend-profile")
+        page.get_by_role("button",name="Back to friends").click()
+        people[0]["xp"]=1600
+        page.get_by_role("button",name="Refresh",exact=True).click()
+        expect(friend).to_contain_text("Super Saiyan 2 · Lv 4")
+        page.get_by_text("Invites & sharing",exact=True).click()
+        page.get_by_role("button",name="Create friend invite").click()
+        expect(page.get_by_label("Your invite code")).to_have_value("TCF-"+"A"*24)
+        page.reload()
+        expect(page.get_by_role("button",name="View Korin’s progress")).to_contain_text("Lv 4")
+        self.fit()
+
     def test_android_header_clearance(self):
         self.open()
         page = self.page

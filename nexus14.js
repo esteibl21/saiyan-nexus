@@ -7,7 +7,7 @@ let page='home',sub={home:'Overview',training:'Today',nutrition:'Today',grocerie
 const prior=render;
 const sections = {
  home:['Overview','Tools'], training:['Today','Week','Exercises','Tools'], nutrition:['Today','Plan','Consumed','Tools'],
- groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Tools']
+ groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends',...(window.ChamberNative?['Friends']:[]),'Tools']
 };
 const toolPages={
  daily:'training',weekly:'training',training:'training',guide:'training',exercises:'training',exercise:'training',
@@ -55,7 +55,7 @@ function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dial
  a.append(row);d.append(a);document.body.append(d);return {d,a}}
 const toolGroups={
  home:[
-   ['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Preview new-user setup',()=>window.nexusSetupPreview()],...(window.ChamberNative&&chamberEdition==='personal'?[['Approve a recipient',()=>ChamberNative.approveDevice()]]:[]),
+   ...(window.ChamberNative?[['Friends',openFriends]]:[]),['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Preview new-user setup',()=>window.nexusSetupPreview()],...(window.ChamberNative&&chamberEdition==='personal'?[['Approve a recipient',()=>ChamberNative.approveDevice()]]:[]),
    ['Training week & day',programDay],['Profile & settings',()=>q('.hero .asc-settings').click()],['Screen effects & sound',()=>effectSettings()],
    ...(chamberInstalled()?[]:[['Install app',installChamber]]),['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()]
  ],
@@ -285,10 +285,9 @@ function backdrop(){
  if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}
  applyBackdropCrop(layer,t);shell.append(layer)
 }
-function scoreInfo(){
- const rows=allStats(),xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
- const ranks=['Base Saiyan','Kaioken','Super Saiyan','Super Saiyan 2','Super Saiyan 3','Super Saiyan Blue','Ultra Instinct Sign','Ultra Instinct','Mastered Ultra Instinct'];
- return {xp,rank:ranks[Math.min(8,Math.floor(xp/500))]}
+function scoreInfo(rows=allStats()){
+ const xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
+ return {xp,rank:ChamberFriends.rank(xp).name}
 }
 const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
 function sceneX(theme){return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
@@ -333,7 +332,7 @@ function header(){
  }
  shell.append(h)
 }
-function power(){const {xp,rank}=scoreInfo(),c=card('Power level',true),im=el('img'),info=el('div');im.src=artURL('power-emblem.jpg');im.alt='';c.classList.add('power');info.append(el('small','kicker','Power level'),el('b','',fmt(xp)),el('small','rank',rank+' · Lv '+(Math.floor(xp/500)+1)),bar(xp%500,500),el('small','xp','XP '+xp%500+' / 500'));c.append(im,info);
+function power(){const {xp,rank}=scoreInfo(),c=card('Power level',true),im=ChamberFriends.badge(xp),info=el('div');c.classList.add('power');info.append(el('small','kicker','Power level'),el('b','',fmt(xp)),el('small','rank',rank+' · Lv '+(Math.floor(xp/500)+1)),bar(xp%500,500),el('small','xp','XP '+xp%500+' / 500'));c.append(im,info);
  {
    const hit=btn('',()=>{
      if(page!=='progress'){sub.progress='Overview';go('progress');return}
@@ -433,6 +432,7 @@ function programDay(){
  };
  form.append(weekLabel,dayLabel,preview,apply);a.append(form);
 }
+function openFriends(){sub.progress='Friends';go('progress');}
 function home(){
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
  const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
@@ -448,7 +448,7 @@ function home(){
  const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' calories · '+r[3]+' g protein'+(r[4]!=null?' · '+r[4]+' g fiber':'')));mc.append(details,btn(idx>=0?'Log meal':'Edit meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
  }
  shell.append(foodScanner());
- const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
+ const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
 }
 function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
 function weekControl(){let row=el('div','rb-row rb-between');row.append(el('small','','Program week'),btn('‹',()=>{S.week=Math.max(1,S.week-1);save();render()}));const w=el('input');w.type='number';w.min=1;w.step=1;w.value=S.week;w.setAttribute('aria-label','Program week');w.onchange=()=>{if(Number.isSafeInteger(+w.value)&&+w.value>0){S.week=+w.value;save();render()}};row.append(w,btn('›',()=>{S.week++;save();render()}));shell.append(row)}
@@ -632,7 +632,7 @@ function measurementValue(key,value) {
 }
 function trend(k='weight'){const title=k==='weight'?'Body weight':'Body fat';let c=card(title+' trend',true);c.append(el('h2','',title+' trend'));let data=recent(k).slice(0,12).reverse().map(x=>({...x,value:measurementValue(k,x.value)}));if(data.length<2){c.append(el('p','rb-note','Record two measurements to see your trend.'));return c}const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('class','rb-trend');svg.setAttribute('viewBox','0 0 320 115');let lo=Math.min(...data.map(x=>x.value))-1,hi=Math.max(...data.map(x=>x.value))+1;function add(tag,a,t){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);if(t)e.textContent=t;svg.append(e)}for(let i=0;i<3;i++){let y=12+i*40;add('line',{x1:28,x2:309,y1:y,y2:y,stroke:'#345674'});add('text',{x:0,y:y+3,fill:'#d2e0ee','font-size':10},(hi-i*(hi-lo)/2).toFixed(0))}let pts=data.map((x,i)=>[30+i*275/(data.length-1),12+(hi-x.value)*80/(hi-lo)]);add('polygon',{points:'30,92 '+pts.map(p=>p.join(',')).join(' ')+' 305,92',fill:'#8066e3','fill-opacity':'.25'});add('polyline',{points:pts.map(p=>p.join(',')).join(' '),stroke:'#b79bff','stroke-width':2.5,fill:'none'});const readout=el('small','');pts.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:6,fill:'#54d5ef',stroke:'#eee0ff'});const dot=svg.lastChild;dot.setAttribute('tabindex','0');const label=data[i].key+' · '+fmt(data[i].value)+' '+measurementUnit(k);dot.setAttribute('aria-label',label);dot.onclick=dot.onfocus=()=>readout.textContent=label});c.append(svg,readout);return c}
 function galleryCard(){let c=card('Progress photos',true),r=el('div','rb-row rb-between');r.append(el('h2','','Transformation'),btn('View all ›',()=>gallery19(),'rb-link'));c.append(r);let grid=el('div','rb-photos');for(const label of ['Front','Side','Back'])grid.append(btn('＋\n'+label,()=>gallery19()));c.append(grid);try{const req=chamberDatabase(nexus?'saiyanNexusPhotos17':'ascensionXPhotos17',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos',{keyPath:'id'});req.onsuccess=()=>{const db=req.result,tx=db.transaction('photos','readonly'),get=tx.objectStore('photos').getAll();get.onsuccess=()=>{const photos=get.result.sort((a,b)=>b.date.localeCompare(a.date));if(!grid.isConnected)return;for(const [i,pose] of ['Front','Side','Back'].entries()){const photo=photos.find(x=>x.pose===pose);if(photo&&/^data:image\//.test(photo.data)){const image=el('img');image.src=artURL(photo.data);image.alt=pose+' · '+photo.date;image.onclick=()=>gallery19();const button=grid.children[i];button.replaceChildren(image);button.setAttribute('aria-label','Open '+pose+' progress photo')}}};tx.oncomplete=()=>db.close()}}catch(e){}return c}
-function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+function progress(){tabs(['Overview','Photos','Trends',...(window.ChamberNative?['Friends']:[])]);if(sub.progress==='Friends'){const panel=card('Friends',true);shell.append(panel);ChamberFriends.mount(panel);return;}if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){
@@ -670,7 +670,7 @@ function draw(){
    shell.append(back,main);
  }else if(sub[page]==='Tools')featurePage();
  else ({home,training,nutrition,groceries,progress})[page]();
- elements();drawDock();
+ elements();drawDock();ChamberFriends.trainChanged();
 }
 function drawDock(){const active=page;dock.replaceChildren();Object.keys(pageMap).forEach((p,i)=>{const b=btn('',()=>{const modal=q('#rb-dialog');if(modal?.matches('.nx-session,.studio-dialog'))(modal.querySelector('.studio-head .gear')||q('button',modal))?.click();if(modal?.isConnected) modal.remove();if(active!==p)window.ascShortcut?.(b);if(sub[p]==='Tools')sub[p]=sections[p][0];go(p)},p===active?'rb-selected':'');const icon=el('img','rb-nav-art');icon.src=artURL('nav'+i+'.jpg');icon.alt='';icon.draggable=false;b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1)));b.setAttribute('aria-current',p===active?'page':'false');dock.append(b)})}
 
@@ -1077,6 +1077,11 @@ function studio() {
  }
  rebuild();
 }
+ChamberFriends.init({
+ characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
+ summary:()=>{const rows=allStats(),completed=rows.filter(r=>r.complete);return {xp:scoreInfo(rows).xp,week:S.week,
+   workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
+});
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
 render=function(){if(rendering)return;rendering=true;try{prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
 readRoute();

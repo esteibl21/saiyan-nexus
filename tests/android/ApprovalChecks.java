@@ -22,6 +22,10 @@ public final class ApprovalChecks extends Instrumentation {
             DeviceApproval approval = new DeviceApproval(context);
             check(!approval.allowed(), "fresh installation");
             check(!approval.canApprove(), "owner key required");
+            String secret="abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+            check(approval.friendsProof(secret,true).equals("KEY_REQUIRED"), "owner opt-in requires the owner key");
+            try { approval.friendsProof(secret,false); throw new AssertionError("unapproved Friends proof"); }
+            catch (IllegalStateException expected) { }
             String id = approval.device();
             check(id.matches("[0-9A-F]{32}"), "device fingerprint");
             check(!approval.activate("invalid"), "reject malformed grant");
@@ -57,6 +61,17 @@ public final class ApprovalChecks extends Instrumentation {
             check(!approval.activate(secondGrant), "second grant rejected by first edition");
             check(second.activate(secondGrant) && second.allowed(), "second approved phone unlocks");
             check(approval.allowed(), "first recipient remains active");
+            for (String expected : new String[]{"OWNER-"+id,id,secondRequest}) {
+                boolean owner=expected.startsWith("OWNER-");
+                org.json.JSONObject proof=new org.json.JSONObject((expected.equals(secondRequest)?second:approval).friendsProof(secret,owner));
+                check(expected.equals(proof.getString("request")), "proof scope");
+                byte[] encoded=android.util.Base64.decode(proof.getString("pub"),android.util.Base64.DEFAULT);
+                java.security.PublicKey publicKey=java.security.KeyFactory.getInstance("EC").generatePublic(new java.security.spec.X509EncodedKeySpec(encoded));
+                java.security.Signature signature=java.security.Signature.getInstance("SHA256withECDSA");
+                signature.initVerify(publicKey);
+                signature.update(("TrainingChamber/friends/enroll/1/"+expected+"/"+secret).getBytes("US-ASCII"));
+                check(signature.verify(android.util.Base64.decode(proof.getString("signature"),android.util.Base64.URL_SAFE)), "device-signed Friends enrollment");
+            }
             try {
                 approval.issue("R2-" + other);
                 throw new AssertionError("second edition issued to an additional device");

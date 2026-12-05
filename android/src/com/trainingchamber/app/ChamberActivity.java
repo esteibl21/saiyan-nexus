@@ -25,7 +25,8 @@ import java.util.*;
 
 public final class ChamberActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net", ORIGIN="https://"+HOST;
-    private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24;
+    private static final String FRIENDS_HOST="training-chamber-friends.opalhake16384.chatgpt.site";
+    private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24,FRIENDS_KEY=25;
     private WebView web;
     private DeviceApproval approval;
     private boolean personal,requestCapture,waitingToOpen,imeOpen;
@@ -197,13 +198,17 @@ public final class ChamberActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
                 Uri u=req.getUrl();if(!req.isForMainFrame()&&("blob".equals(u.getScheme())||"data".equals(u.getScheme())))return null;
-                if(!local(u))return "https".equals(u.getScheme())&&"world.openfoodfacts.org".equals(u.getHost())?null:missing();
+                if(!local(u)){
+                    boolean friends=!req.isForMainFrame() && FRIENDS_HOST.equals(u.getHost()) && u.getPort()==-1
+                        && u.getPath()!=null && u.getPath().startsWith("/v1/");
+                    return "https".equals(u.getScheme()) && (friends || "world.openfoodfacts.org".equals(u.getHost()))?null:missing();
+                }
                 String p=u.getPath();if("/".equals(p))p="/index.html";
                 if(p==null||!p.matches("/[a-zA-Z0-9_./()%-]+")||p.contains(".."))return missing();
                 p=p.substring(1);
                 try {
                     Map<String,String> headers=new HashMap<>();
-                    headers.put("Content-Security-Policy","default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://world.openfoodfacts.org; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                    headers.put("Content-Security-Policy","default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://world.openfoodfacts.org https://"+FRIENDS_HOST+"; frame-src 'none'; object-src 'none'; base-uri 'none'");
                     return new WebResourceResponse(mime(p),null,200,"OK",headers,getAssets().open("www/"+p));
                 }catch(IOException e){return missing();}
             }
@@ -257,8 +262,8 @@ public final class ChamberActivity extends Activity {
             revokeUriPermission(photoUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             finishChooser(result==RESULT_OK&&CaptureProvider.image(this).length()>0?new Uri[]{photoUri()}:null);
         }
-        if(code==OWNER_KEY && result==RESULT_OK && data!=null && personal){
-            try(InputStream in=getContentResolver().openInputStream(data.getData())){approval.importOwner(in);owner();}
+        if((code==OWNER_KEY || code==FRIENDS_KEY) && result==RESULT_OK && data!=null && personal){
+            try(InputStream in=getContentResolver().openInputStream(data.getData())){approval.importOwner(in);if(code==OWNER_KEY)owner();else message("Owner key ready. Tap Enable Friends.");}
             catch(Exception e){message("Choose the owner key supplied for this build.");}
         }
         if(code==EXPORT){
@@ -270,6 +275,16 @@ public final class ChamberActivity extends Activity {
     }
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
+        @JavascriptInterface public String friendsProof(String token){
+            try{return approval.friendsProof(token,personal);}catch(Exception e){return "";}
+        }
+        @JavascriptInterface public void friendsOwnerKey(){
+            if(personal)runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),FRIENDS_KEY));
+        }
+        @JavascriptInterface public void shareFriendInvite(String code){
+            if(code!=null && code.matches("TCF-[0-9A-F]{24}"))runOnUiThread(()->share(code));
+        }
         @JavascriptInterface public void approveDevice(){if(personal)runOnUiThread(()->owner());}
         @JavascriptInterface public boolean beginExport(String name,String mime){
             synchronized(ChamberActivity.this){

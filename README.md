@@ -14,6 +14,16 @@ Open **Menu → Preview new-user setup** for a walkthrough using sample inputs. 
 
 For a local APK build, install the Android 35 platform and Build Tools 35.0.0, a JDK, and the pinned model in the scanner directory. Build the first recipient with `--edition shared` and the second with `--edition shared2`. Keep that package ID for each person’s future updates. Run `python3 scripts/build-android.py --help` for the edition, credentials and cache arguments. The app bundles the workout and nutrition UI, portraits, barcode catalog, OCR and meal model. Open Food Facts provides an online fallback for barcodes outside the local catalog.
 
+## Friends on Android
+
+In 1.4.5, open **Home → Friends** or **Progress → Friends**, choose a nickname and character portrait, then tap **Enable Friends**. The personal edition uses your existing owner key. A recipient uses their activated installation.
+
+One person chooses **Invites & sharing → Create friend invite → Share invite**. Their partner pastes the code into **Add with invite code** and taps **Send request**. The person who made the invite taps **Accept** under Requests. Each invite is valid for one request and expires after seven days.
+
+The list shows each partner’s portrait, current transformation badge and level. Tap a partner to see XP, completed workouts, program week and completed workouts in that week. Badges follow the same 500-XP levels as the dashboard. Changes sync while the app is open and connected. **Refresh** checks immediately, and **Last checked** identifies cached results when offline. **Remove friend** ends mutual access. **Turn off sharing** deletes the online profile and its connections.
+
+The Friends API authenticates activated installations and stores only the displayed profile, device identifiers, a credential hash and connection records. Workout logs, body measurements, photos, meals and backups stay on the phone. [Friends screenshots](review/friends.jpg)
+
 ## Run locally
 
 Scan Food → Food photo automatically reads a package front or estimates a prepared meal. Barcode opens the live rear camera. Nutrition → Tools → Food & meal library searches 63,536 catalog records and your existing meals.

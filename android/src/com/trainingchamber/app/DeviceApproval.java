@@ -65,6 +65,27 @@ final class DeviceApproval {
     boolean activate(String token) throws Exception {
         return verify(device(),token,authority()) && prefs.edit().putString("grant",token).commit();
     }
+    private static String signed(KeyStore keys, String alias, String message) throws Exception {
+        Signature signer=Signature.getInstance("SHA256withECDSA");
+        signer.initSign((PrivateKey)keys.getKey(alias,null));
+        signer.update(message.getBytes(StandardCharsets.US_ASCII));
+        return Base64.encodeToString(signer.sign(), Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);
+    }
+    String friendsProof(String token, boolean personal) throws Exception {
+        if(token==null || !token.matches("[a-f0-9]{64}"))throw new IllegalArgumentException();
+        if(personal && !canApprove())return "KEY_REQUIRED";
+        if(!personal && !allowed())throw new IllegalStateException();
+        String id=device(), request=personal?"OWNER-"+id:id;
+        KeyStore keys=store();
+        String grant=personal?signed(keys,OWNER,"TrainingChamber/friends/owner/1/"+request)
+            :prefs.getString("grant","").substring(4);
+        org.json.JSONObject proof=new org.json.JSONObject();
+        proof.put("request",request);
+        proof.put("pub",Base64.encodeToString(keys.getCertificate(DEVICE).getPublicKey().getEncoded(),Base64.NO_WRAP));
+        proof.put("grant",grant);
+        proof.put("signature",signed(keys,DEVICE,"TrainingChamber/friends/enroll/1/"+request+"/"+token));
+        return proof.toString();
+    }
     boolean canApprove() throws Exception { return store().containsAlias(OWNER); }
     void importOwner(InputStream input) throws Exception {
         KeyStore container=KeyStore.getInstance("PKCS12");container.load(input,new char[0]);

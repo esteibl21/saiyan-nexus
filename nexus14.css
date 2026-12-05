@@ -676,3 +676,24 @@ html[data-android] #rb-screen > .scene {
   border-top: max(0px, calc(var(--chamber-cutout-top, 0px) - 7px)) solid transparent;
 }
 html[data-android] #rb-dialog {padding-top:max(8px,var(--chamber-cutout-top, 0px))}
+
+.saiyan-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border:2px solid var(--aura);border-radius:50%;background:#101827;box-shadow:0 0 6px color-mix(in srgb,var(--aura) 46%,transparent)}
+.saiyan-badge img,.console .scene .power .saiyan-badge img{display:block;width:100%;height:100%;min-width:0;max-width:none;object-fit:cover;object-position:center 28%;border:0;border-radius:50%}
+.saiyan-badge[data-tier="9"]{outline:2px double #b6b5ff;outline-offset:2px}.saiyan-badge[data-tier="9"] img{object-position:60% 15%;filter:brightness(1.16)}
+.saiyan-badge b,.console .scene .power .saiyan-badge b{position:absolute;right:-4px;bottom:-3px;min-width:13px;padding:0 2px;background:#111827;border:1px solid var(--aura);border-radius:3px;color:#fff;font:700 9px/12px system-ui;text-align:center}
+.console[data-page=training] .scene .power .saiyan-badge{width:23px;height:23px}
+.friends-panel{color:#f2f5ff}.friends-panel h2,.friends-panel h3{margin:4px 0 10px}.friends-panel h3{margin-top:14px}
+.friends-panel :is(button,summary){min-height:42px;cursor:pointer}.friends-panel summary{padding:10px 0;color:#ffda89;font-weight:700}
+.friends-panel input,.friends-panel select{display:block;width:100%;min-width:0;min-height:42px;padding:7px;background:#0a1628;color:#f5f5f5;border:1px solid #536d84;border-radius:5px}
+.friend-field{display:grid;gap:5px;margin:8px 0;font-weight:600}.friend-editor .friend-avatar{display:block;margin:8px 0}
+.friend-avatar{width:44px;height:44px;object-fit:cover;object-position:center 25%;border-radius:7px;border:1px solid #c6a36d;background:#172237}
+.friends-panel .friend-row,.friend-self,.friend-request{display:flex;gap:10px;align-items:center;width:100%;padding:7px 9px;margin:5px 0;text-align:left;background:#0c1b2c;border:1px solid #50627a;border-radius:8px}
+.friend-row .friend-name,.friend-self>strong,.friend-request>strong{flex:1;min-width:0;overflow-wrap:anywhere}.friend-name strong,.friend-name small,.friend-note,.friend-profile>small{display:block}
+.friend-note,.friends-status{font:14px/1.45 system-ui;color:#c9d4e2;margin:9px 0}.friends-status:empty{display:none}
+.friend-profile{margin:10px 0}.friend-profile>.friend-avatar{display:block;width:68px;height:68px;margin-top:12px}
+.friend-profile>progress{display:block;width:100%;accent-color:#edb844}.friend-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.friend-stats>div{background:#0c1a2c;border:1px solid #4b6075;border-radius:5px;padding:8px}.friend-stats strong,.friend-stats small{display:block}
+.friend-manage{margin:12px 0;border-block:1px solid #344a60}.friend-invite input{margin:7px 0}.friends-panel [hidden]{display:none!important}
+.friend-picker summary,.friend-picker-pages{display:flex;align-items:center;gap:10px}.friend-portraits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.friend-portraits button{display:grid;justify-items:center;gap:4px;width:100%;padding:6px 2px}.friend-editor .friend-portraits .friend-avatar{width:53px;height:53px;margin:0}
+.friend-picker-pages{justify-content:space-between}.friend-editor .friend-picker summary .friend-avatar{margin:0}
