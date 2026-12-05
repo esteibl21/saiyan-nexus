@@ -1,8 +1,9 @@
-Application revision 9ee3f00
-Tested the extracted static ZIP (5519923 bytes, 156 files)
-SHA-256 244b8849fe359a58762c38b71ee8058bf1cecda51a860a18e9291864138d445a
+Application revision eb15871
+Tested the extracted static ZIP (6105134 bytes, 164 files)
+SHA-256 4d3a91639182c052efe99449bfacb2701dfc99230b19bdd4209191fddfb44050
 
 Chromium 156.0.8078.79
+test_character_framing (browser.MobileTests.test_character_framing) ... ok
 test_character_roster_and_scan_actions (browser.MobileTests.test_character_roster_and_scan_actions) ... ok
 test_dashboard_and_navigation (browser.MobileTests.test_dashboard_and_navigation) ... ok
 test_gallery_measurements_and_settings (browser.MobileTests.test_gallery_measurements_and_settings) ... ok
@@ -18,8 +19,8 @@ test_v14_update_with_open_workout (browser.MobileTests.test_v14_update_with_open
 test_worlds_and_feature_navigation (browser.MobileTests.test_worlds_and_feature_navigation) ... ok
 
 ----------------------------------------------------------------------
-Ran 13 tests in 65.875s
+Ran 14 tests in 74.525s
 
 OK
 
-Offline inventory verified (153 cached assets). The 31 inline scripts, active JavaScript and service worker parsed successfully.
+Offline inventory verified (161 cached assets). The 31 inline scripts, active JavaScript and service worker parsed successfully.

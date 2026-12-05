@@ -1,5 +1,11 @@
 # V1.4 review
 
+## Character framing
+
+![Upper-body crops on Home, Training, Nutrition and Groceries](character-framing.jpg)
+
+The two supplied character renders place the face beside the title and the chest above the first card. The four default portraits use this framing. The mobile checks cover the top of Goku’s hair, Vegeta’s hair, Korin’s ears and Bulma’s bow, including clearance from the power badge and readouts. Progress uses the Lookout landscape.
+
 ## Dashboard comparison
 
 ![Previous and updated Home at the same mobile viewport](dashboard-comparison.jpg)
@@ -32,13 +38,13 @@ These are Chromium viewport captures from the running app. The primary screens u
 | Supplied reference | Comparison with the browser captures |
 | --- | --- |
 | [01 · Dashboard and destinations](../design-references/01-dashboard-reference.webp) | Character artwork leads each screen. The dashboard pairs a workout action with six editable intake tiles and the continuous highlands illustration. The three secondary destinations retain tabs and dense, editable records. |
-| [02 · Gravity Room](../design-references/02-gravity-room-reference.webp) | The red chamber and Vegeta sit above a live power badge, weekly progress, four intake tiles, a gold workout action and anatomy-led exercise rows. The day selector and weekly view work with saved routines. |
+| [02 · Gravity Room](../design-references/02-gravity-room-reference.webp) | Vegeta appears beside the live power badge in the red chamber. Weekly progress, four intake tiles, a gold workout action and anatomy-led exercise rows follow. The day selector and weekly view work with saved routines. |
 | [03 · Full app](../design-references/03-full-app-reference.webp) | The same illustrated dock and metal frame geometry carry across the five screens. Nutrition pairs the calorie ring, macro bars and framed meal rows with one full-width scan action, Groceries groups ingredient quantities, and Progress plots recorded measurements. The Capsule Corp lab illustration features Bulma. |
 | [04 · Theme Studio](../design-references/04-theme-studio-reference.webp) | Three illustrated theme choices, a selected-state indicator, a themed dock preview and an Apply control follow the reference. The character picker shows four portraits immediately and expands to all 21. The editor includes a working page preview, crop canvas and per-component editing. |
 
 ## Browser checks
 
-**13 of 13 tests passed** in 65.875 seconds on Chromium 156.0.8078.79 (Linux), serving the extracted ZIP from application commit `9ee3f00`. The offline cache revision check passed. Node parsed the 31 inline scripts, both active JavaScript files and the service worker. [Test output](test-results.txt)
+**14 of 14 tests passed** in 74.525 seconds on Chromium 156.0.8078.79 (Linux), serving the extracted ZIP from application commit `eb15871`. The offline cache revision check passed. Node parsed the 31 inline scripts, both active JavaScript files and the service worker. [Test output](test-results.txt)
 
 The suite launches Chromium against a local HTTP server at a repository subpath. The five primary screens were checked at 320, 393 and 430 CSS pixels wide. All nineteen saved captures use 393 × 852.
 
@@ -50,6 +56,7 @@ The suite launches Chromium against a local HTTP server at a repository subpath.
 | Library and backups | Open a library movement, save a favorite, upload and reopen a custom looping video, then export and restore a fitness JSON backup. |
 | Meals and shopping | Plan two servings, purchase an ingredient into pantry, log the meal once, change a meal time, and save a scanned food with a local photo. |
 | Progress and settings | Enter a measurement in kg, switch display units, save a photo, compare it, export the gallery backup, reload the thumbnail and persist an effect volume change. |
+| Portrait framing | Check the head and chest landmarks at 320 × 740, 393 × 852 and 430 × 932. Reload a saved crop from the earlier build, edit a new portrait in Theme Studio and check the crop canvas, live preview and applied result. |
 | Theme Studio | Select the supplied Vegeta and Android 18 portraits and all three new banners. Exercise page and app scope, preset selection, upload, zoom, drag, two-touch pinch, live component selection, panel effects, sound settings, named presets, cancel, reload, reset and a simulated storage failure. |
 | Offline and upgrade | Install V1.3.1 from commit `0f78ec9`, save records through its engine, update its worker at the same origin, switch offline immediately, reopen all five screens and load a local demo. Check saved logs, routine template, meal plan, measurement, goals, units, theme, audio preference and food-photo store. Decode the local movement strips and all 21 character images offline. Upgrade an open earlier V1.4 session, keep a partially entered workout weight and resume it after an offline reload at `#training`. |
 
