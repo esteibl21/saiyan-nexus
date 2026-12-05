@@ -1,0 +1,12 @@
+Saiyan Nexus V1.2
+- Full-page themed artwork, red Vegeta Gravity Room, optional background visibility in Theme Studio.
+- Real overlaid headings and controls, no stretched screenshot banners.
+- Training summary with live exercise completion progress; tap to start guided session.
+- Select exercises in any order, individual set entries, rest countdown, pause/resume and finish.
+- Schematic muscle diagrams and muscle labels for recognized exercises; tap the diagram for exercise reference photo where available.
+- Original food images where a matching asset is available; online exercise reference photos require network access.
+- Original illustrated navigation in main and secondary tools, measured bottom clearance, keyboard-aware dock.
+- Existing storage identity retained. Existing legacy tools still available through the menu.
+- Original effect settings and synthetic sounds; imported audio is device-local.
+Tested using Chromium at 390x760 with inlined assets and simulated localStorage: all 5 tabs, set logging, pause/resume, completion, meal logging, secondary navigation, and effect settings. Android hardware, actual network images, audio, camera, installed PWA and deployment not verified. No AI backend.
+Deployment: extract this archive and upload all files to existing saiyan-nexus repository root. Export backup before updating. No change to other app repositories.

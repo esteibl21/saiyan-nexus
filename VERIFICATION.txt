@@ -1,0 +1,24 @@
+Saiyan Nexus V1.3 verification
+
+Environment
+The app was served over HTTP on localhost and exercised in a real WebKitGTK browser at a 393 × 852 CSS-pixel viewport. The seven PNG files are captures of that browser window. They show a synthetic V1.2 profile and workout/food records entered during verification. The ZIP does not include that profile or its local browser data.
+
+Browser checks
+• Opened every illustrated navigation tab, checked page width, scrolled to the bottom and measured final-button clearance against the fixed dock.
+• Checked the Home, Training and Theme Studio compositions against the three supplied image specifications. Inspected Guided Workout, Nutrition, Groceries and Progress for the same design language and mobile fit.
+• Wrote a sample profile with V1.2's own save function, loaded V1.3 on the same origin and checked the training day, historic weights and sets, logs, intake targets, meal times, measurements, shopping entries and theme options.
+• Started a workout, selected exercises out of order, switched away with a pending weight, converted lb/kg, logged multiple sets, edited weight and reps, removed a set and checked automatic exercise completion. Checked the previous session, rest start, rest duration, pause/resume, navigation away and finish. The quick-entry editor saved its values in the original set format.
+• Picked a consumed meal and changed its time. Planned a two-serving meal, confirmed planning did not increase intake and checked that logging the plan twice counted it once.
+• Generated weekly shopping quantities, moved a purchase to the pantry, edited inventory and checked the resulting deficit. Added a manual item.
+• Saved a food with an uploaded photo and editable macros. Confirmed the camera capture field is configured for a rear-facing camera. Checked creatine logging.
+• Displayed weight and body-fat trends and selected a graph point. Imported a sample progress-photo backup, displayed the three poses from IndexedDB, and displayed two photos side by side.
+• Selected a preset, tapped a card in the actual page preview, saved a border, reloaded and restored the default. Applied a theme across all five pages. Tested image upload, saved presets, and pinch/drag arithmetic using synthetic pointer events. Opened sound controls and returned to the editor.
+• Installed the V1.3 service worker. Checked the populated release cache, stopped the HTTP server, reloaded the application and opened Training with its artwork offline.
+• No uncaught JavaScript exceptions were observed during the tested primary flows. Checked JS syntax, local media decoding, local asset references, cache paths, screenshot dimensions and ZIP CRC integrity.
+
+Differences and limits
+• Home, Training and Theme Studio have direct reference renders. The remaining screens were designed using the supplied art direction. The app uses responsive, editable controls and real saved values. Panel geometry, lettering, character framing and spacing differ from the illustrations.
+• The source ZIP contains five small local exercise demonstration images. Where V1.2 provides them, the original online start/finish photographs are accessible through the exercise reference. Other offline exercise views show available muscle graphics and instructions. Custom exercises without artwork have a text fallback. Food photographs are illustrative and some foods share imagery.
+• Core pages have new layouts. Several advanced functions, including routine editing, plan transfer, audio import and gallery management, use the V1.2 engine and forms with shared V1.3 styling.
+• Physical Android installation, the Android keyboard, physical pinch and camera behavior, audible playback, live third-party nutrition responses and remote exercise photo availability were not verified. Automated UI and persistence checks use a sample device profile. Full fitness backup export/restore, every custom plan, and every advanced setting were not exhaustively tested.
+• Automatic AI food identification is deferred. The app works without an AI backend. GitHub publication and the live Pages deployment are outside this package verification.
