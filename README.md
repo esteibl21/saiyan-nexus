@@ -6,7 +6,7 @@ Theme Studio → **Background artwork** selects original page illustrations, cha
 
 ## Standalone Android editions
 
-Install the supplied APK on an Android 10 or newer phone by opening the file and tapping **Install**. If Android asks, allow the app you used to open the file to install it. Both editions appear in the launcher and store their fitness records separately. The personal edition imports the supplied backup on first launch. The recipient edition starts with a new profile and opens its setup after activation.
+For an existing installation, open the matching 1.4.2 APK and tap **Update** to retain its device data. The personal update contains no backup. For a new phone, open the fresh-install personal APK or the recipient APK and tap **Install**. Android 10 and newer are supported. The app hides the status and navigation bars, including after returning from other apps. Swipe from the edge to reveal system controls temporarily. If Android asks, allow the app you used to open the file to install it. Both editions appear in the launcher and store their fitness records separately. The personal edition imports the supplied backup on first launch. The recipient edition starts with a new profile and opens its setup after activation.
 
 Send the **Recipient APK** to the person you approve. They open it and tap **Share device request**. In the personal app, open **Menu → Approve a recipient**, select the private owner key when prompted, and paste the request. Return the approval code to that person. The code is bound to their app installation. Keep the owner key and personal APK private. An uninstall removes that installation’s device key. Use in-place updates to retain access and records.
 

@@ -10,8 +10,13 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.provider.MediaStore;
+import android.view.DisplayCutout;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.*;
@@ -23,7 +28,8 @@ public final class ChamberActivity extends Activity {
     private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24;
     private WebView web;
     private DeviceApproval approval;
-    private boolean personal,requestCapture;
+    private boolean personal,requestCapture,waitingToOpen,imeOpen;
+    private int cutoutTop;
     private PermissionRequest videoRequest;
     private ValueCallback<Uri[]> chooser;
     private File exportFile;
@@ -31,16 +37,91 @@ public final class ChamberActivity extends Activity {
     private FileOutputStream output;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        Window w=getWindow();
+        WindowManager.LayoutParams attributes=w.getAttributes();
+        attributes.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setAttributes(attributes);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setNavigationBarContrastEnforced(false);
+        w.setStatusBarContrastEnforced(false);
+        if(Build.VERSION.SDK_INT>=30)w.setDecorFitsSystemWindows(false);
+        hideSystemBars();
         personal=getPackageName().endsWith(".personal");
         approval=new DeviceApproval(this);
-        if(personal||approval.allowed())openApp();else showActivation();
+        if(personal||approval.allowed())prepareApp();else showActivation();
     }
-    private void inset(View content){
-        content.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
-            return i.consumeSystemWindowInsets();
+    private void prepareApp(){
+        LinearLayout loading=new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(android.view.Gravity.CENTER);
+        loading.setBackgroundColor(Color.rgb(9,18,32));
+        loading.addView(new ProgressBar(this));
+        loading.addView(label("Opening Training Chamber…",18));
+        showContent(loading);
+        waitingToOpen=true;
+        if(hasWindowFocus())scheduleOpen();
+    }
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus){hideSystemBars();scheduleOpen();}
+    }
+    private void scheduleOpen(){
+        if(!waitingToOpen)return;
+        waitingToOpen=false;
+        // Let Android draw the initial window and acknowledge focus before cold WebView startup.
+        getWindow().getDecorView().postOnAnimation(()->getWindow().getDecorView().post(()->{
+            if(!isFinishing()&&!isDestroyed())openApp();
+        }));
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        hideSystemBars();
+    }
+    private void hideSystemBars(){
+        Window window=getWindow();
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController controller=window.getDecorView().getWindowInsetsController();
+            if(controller!=null){
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        }else{
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                |View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                |View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                |View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+    private void applyCutoutTop(){
+        if(web!=null)web.evaluateJavascript("document.documentElement.style.setProperty('--chamber-cutout-top','"
+            +Math.round(cutoutTop/getResources().getDisplayMetrics().density)+"px')",null);
+    }
+    private void showContent(View content){
+        FrameLayout frame=new FrameLayout(this);
+        frame.setBackgroundColor(Color.rgb(9,18,32));
+        frame.addView(content);
+        frame.setOnApplyWindowInsetsListener((v,insets)->{
+            DisplayCutout cutout=insets.getDisplayCutout();
+            int top=cutout==null?0:cutout.getSafeInsetTop();
+            int left=cutout==null?0:cutout.getSafeInsetLeft();
+            int right=cutout==null?0:cutout.getSafeInsetRight();
+            int bottom=cutout==null?0:cutout.getSafeInsetBottom();
+            int keyboard;
+            if(Build.VERSION.SDK_INT>=30)keyboard=insets.getInsets(WindowInsets.Type.ime()).bottom;
+            else{
+                int inset=insets.getSystemWindowInsetBottom();
+                keyboard=inset>90*getResources().getDisplayMetrics().density?inset:0;
+            }
+            frame.setPadding(left,content==web?0:top,right,Math.max(bottom,keyboard));
+            if(cutoutTop!=top){cutoutTop=top;applyCutoutTop();}
+            if(imeOpen && keyboard==0)v.post(this::hideSystemBars);
+            imeOpen=keyboard>0;
+            return Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
         });
-        content.requestApplyInsets();
+        setContentView(frame);
+        frame.requestApplyInsets();
+        hideSystemBars();
     }
     private void message(String text){ Toast.makeText(this,text,Toast.LENGTH_LONG).show(); }
     private void share(String text){
@@ -55,7 +136,7 @@ public final class ChamberActivity extends Activity {
     private void showActivation(){
         ScrollView screen=new ScrollView(this);screen.setBackgroundColor(Color.rgb(9,18,32));
         LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setPadding(38,44,38,24);
-        screen.addView(column);setContentView(screen);inset(screen);
+        screen.addView(column);showContent(screen);
         ImageView icon=new ImageView(this);icon.setImageResource(getApplicationInfo().icon);column.addView(icon,120,120);
         column.addView(label("Saiyan Training Chamber",29));
         column.addView(label("Activate this phone",21));
@@ -65,7 +146,7 @@ public final class ChamberActivity extends Activity {
             column.addView(button("Share device request",v->share(id)));column.addView(button("Copy device request",v->copy(id)));
             EditText code=new EditText(this);code.setHint("Approval code");code.setSingleLine(true);column.addView(code);
             column.addView(button("Activate",v->{
-                try{if(approval.activate(code.getText().toString().trim()))openApp();else code.setError("This code does not match this phone.");}
+                try{if(approval.activate(code.getText().toString().trim()))prepareApp();else code.setError("This code does not match this phone.");}
                 catch(Exception e){code.setError("Enter the full approval code for this phone.");}
             }));
         }catch(Exception e){column.addView(label("Device key unavailable. Restart the app and try again.",16));}
@@ -103,12 +184,13 @@ public final class ChamberActivity extends Activity {
     }
     private WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
     private void openApp(){
-        web=new WebView(this);setContentView(web);inset(web);web.setBackgroundColor(Color.rgb(9,18,32));
+        web=new WebView(this);showContent(web);web.setBackgroundColor(Color.rgb(9,18,32));
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);
         web.addJavascriptInterface(new NativeActions(),"ChamberNative");
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);applyCutoutTop();}
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
                 Uri u=req.getUrl();if(local(u))return false;
                 if(req.isForMainFrame()&&req.hasGesture()&&"https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}

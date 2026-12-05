@@ -2,6 +2,8 @@
 
 ## Android review build
 
+- Android 1.4.2 uses immersive full screen on launch and when returning to the app. A swipe can briefly reveal system controls. The keyboard and physical camera cutout have separate insets.
+
 - Added separate signed standalone Android editions, including a clean first-run plan builder and installation-specific recipient approval.
 - Home now has a labeled Themes button. Character artwork opens by character, then version, with searchable pages of up to six pictures. Added 66 portraits including Majin Vegeta, buff Master Roshi, Buu forms, fusions, and Super Saiyan transformations alongside all 21 original choices.
 - Added a three-step setup preview and a final plan review. The personal edition can preview setup without changing the imported profile.

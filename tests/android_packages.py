@@ -52,6 +52,24 @@ class AndroidPackages(unittest.TestCase):
         self.assertEqual(len(certs), 1)
         self.assertEqual(len(signers), 1)
 
+    @unittest.skipUnless(os.getenv("CHAMBER_UPDATE_APK"), "Provide the data-free personal update")
+    def test_data_free_update_uses_installed_personal_profile(self):
+        sdk = Path(os.environ["CHAMBER_ANDROID_SDK"]) / "build-tools/35.0.0"
+        update = os.environ["CHAMBER_UPDATE_APK"]
+        with ZipFile(update) as new, ZipFile(os.environ["CHAMBER_PERSONAL_APK"]) as fresh:
+            profile = "assets/www/chamber-profile.js"
+            code = new.read(profile).decode()
+            self.assertIn('const chamberSeed = null;', code)
+            self.assertIn('const chamberEdition = "personal";', code)
+            expected = re.sub(r"^const chamberSeed = .*;$", "const chamberSeed = null;", fresh.read(profile).decode(), flags=re.M)
+            self.assertTrue(code == expected, "Only the initial backup should differ")
+            for member in ["classes.dex", "AndroidManifest.xml", "assets/approval.cer", "assets/www/index.html"]:
+                self.assertTrue(new.read(member) == fresh.read(member), member)
+        def signer(apk):
+            report = subprocess.check_output(["java", "-jar", sdk/"lib/apksigner.jar", "verify", "--print-certs", apk], text=True)
+            return re.search(r"certificate SHA-256 digest: (\w+)", report)[1]
+        self.assertEqual(signer(update), signer(os.environ["CHAMBER_PERSONAL_APK"]))
+
     def test_recipient_bundled_ui_first_launch(self):
         with tempfile.TemporaryDirectory() as folder, ZipFile(os.environ["CHAMBER_RECIPIENT_APK"]) as apk:
             apk.extractall(folder, members=[n for n in apk.namelist() if n.startswith("assets/www/")])
