@@ -2,6 +2,9 @@
 
 ## Dashboard and navigation
 
+- Scan Food has a single full-width, illustrated action bar on Home and Nutrition. Home keeps separate links for meal planning and Theme Studio.
+- Nutrition places the scanner above the meals list and uses illustrated meal slots, compact rows and a framed macro summary.
+
 - Home, Training, Nutrition, Groceries and Progress use the supplied character art, navigation illustrations, metal frames and page-specific environments. Low-motion settings pause decorative animation.
 - Calories, protein, fiber, carbs and fat now open editable quick entries. They feed the existing consumed-food totals. Water uses the existing hydration log, unit preference and undo control.
 - The dock, secondary tabs and legacy tools now support direct links, reloads and browser Back. The food and exercise library menu entries open their respective libraries.
@@ -9,12 +12,16 @@
 
 ## Training
 
+- The red Gravity Room environment extends behind the live power badge, selectable day, weekly progress, editable intake trackers and exercise list. The workout action uses an illustrated enamel and gold frame. Recovery days link directly to the weekly plan.
+
 - The 22 original exercises have offline, looping start-and-finish demonstrations. The collection contains 66 distinct movements across 91 exercise names and aliases, including setup and library exercises. The movement viewer offers pause and manual frame stepping.
 - Front and rear muscle diagrams distinguish the primary muscle group from assisting groups. Exercises without a bundled demo accept a personal looping video stored on the device.
 - Guided sessions retain the exercise queue, previous sets, pending entries, rest timer, lb/kg conversion and pause/resume. The current exercise and its demonstration appear directly below the session progress.
 - Quick-weight edits stay in the set editor until saved. The guided editor recognizes the multiplication sign used by personalized routines.
 
 ## Theme Studio
+
+- Character artwork appears directly below the three presets. The gallery includes all 18 supplied characters, including the standalone Vegeta portrait, and new illustrated scenes for Broly, Beerus and Whis. All 21 work offline and keep their crop settings.
 
 - Preview three illustrated themes on any of the five screens, select a component directly in a full-page preview, and edit a single page or the entire app.
 - Position supplied or uploaded artwork by dragging, pinching or using the horizontal, vertical and zoom controls. The crop canvas and full-page preview update together.
@@ -24,7 +31,7 @@
 ## Offline installation and compatibility
 
 - The active screen code and styles are served from versioned files. Legacy artwork paths resolve to the supplied files on first load and offline.
-- The service worker precaches 144 local assets as a release. A V1.3.1 installation hands off to the new worker after the complete release is cached. Cache cleanup respects installation scope.
+- The service worker precaches 149 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
 - The V1.3.1 fitness key, workout and nutrition records, settings, backups and existing IndexedDB store names carry forward.
 
 [Mobile verification and design comparison](review/README.md) · [Movement artwork sources](demos/SOURCES.md)

@@ -1,16 +1,24 @@
+Application revision 1a7ebfd
+Tested the extracted static ZIP (5024828 bytes, 152 files)
+SHA-256 ca8794eef0ba1c589396a6865d8830c2d5b1f7c95bcdf4e3bb8118554e1c5c14
+
 Chromium 156.0.8078.79
-test_dashboard_and_navigation (__main__.MobileTests.test_dashboard_and_navigation) ... ok
-test_gallery_measurements_and_settings (__main__.MobileTests.test_gallery_measurements_and_settings) ... ok
-test_guided_training (__main__.MobileTests.test_guided_training) ... ok
-test_library_custom_video_and_backups (__main__.MobileTests.test_library_custom_video_and_backups) ... ok
-test_meals_shopping_and_pantry (__main__.MobileTests.test_meals_shopping_and_pantry) ... ok
-test_mobile_screens (__main__.MobileTests.test_mobile_screens) ... ok
-test_offline_asset_inventory (__main__.MobileTests.test_offline_asset_inventory) ... ok
-test_studio (__main__.MobileTests.test_studio) ... ok
-test_studio_gestures_presets_and_storage_failure (__main__.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
-test_v131_upgrade_offline (__main__.MobileTests.test_v131_upgrade_offline) ... ok
+test_character_roster_and_scan_actions (browser.MobileTests.test_character_roster_and_scan_actions) ... ok
+test_dashboard_and_navigation (browser.MobileTests.test_dashboard_and_navigation) ... ok
+test_gallery_measurements_and_settings (browser.MobileTests.test_gallery_measurements_and_settings) ... ok
+test_guided_training (browser.MobileTests.test_guided_training) ... ok
+test_library_custom_video_and_backups (browser.MobileTests.test_library_custom_video_and_backups) ... ok
+test_meals_shopping_and_pantry (browser.MobileTests.test_meals_shopping_and_pantry) ... ok
+test_mobile_screens (browser.MobileTests.test_mobile_screens) ... ok
+test_offline_asset_inventory (browser.MobileTests.test_offline_asset_inventory) ... ok
+test_studio (browser.MobileTests.test_studio) ... ok
+test_studio_gestures_presets_and_storage_failure (browser.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
+test_v131_upgrade_offline (browser.MobileTests.test_v131_upgrade_offline) ... ok
+test_v14_update_with_open_workout (browser.MobileTests.test_v14_update_with_open_workout) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 45.668s
+Ran 12 tests in 83.225s
 
 OK
+
+Offline inventory verified (149 cached assets). The 31 inline scripts, active JavaScript and service worker parsed successfully.
