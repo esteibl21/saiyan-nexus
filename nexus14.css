@@ -744,3 +744,10 @@ html[data-android] #rb-dialog {padding-top:max(8px,var(--chamber-cutout-top, 0px
 }
 .console[data-page=friends] > .scene > .scene-shortcut {left:auto;right:10px;}
 #rb-dialog .studio-nav.with-friends {grid-template-columns: repeat(6,minmax(0,1fr));}
+
+.friend-actions,.friend-add-controls{display:flex;align-items:center;gap:8px;margin:10px 0}
+.friend-actions button{flex:1}
+.friends-panel button.friend-primary{background:linear-gradient(#ffe09b,#f1b644);color:#261b0b;border:1px solid #edc777;font-weight:750}
+.friend-add textarea{box-sizing:border-box;resize:vertical;width:100%;min-height:52px;padding:8px;background:#0a1628;color:#f5f5f5;border:1px solid #70849a;border-radius:5px;font:inherit}
+.friend-add-controls{flex-wrap:wrap}.friend-add-controls button{flex:1;white-space:nowrap}
+.friends-panel .friend-invite{margin:4px 0}.friends-panel .friend-invite summary{font-size:14px}

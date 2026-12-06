@@ -18,7 +18,7 @@ For a local APK build, install the Android 35 platform and Build Tools 35.0.0, a
 
 Tap the Potara earrings labeled **Friends** in the Android bottom navigation. This opens the Z Fighters group portrait and your training partners. The star beside the Friends title opens Theme Studio for that page. On your first visit, choose a nickname and character portrait, then tap **Enable Friends**. The personal edition uses your existing owner key. A recipient uses their activated installation.
 
-One person chooses **Invites & sharing → Create friend invite → Share invite**. Their partner pastes the code into **Add with invite code** and taps **Send request**. The person who made the invite taps **Accept** under Requests. Each invite is valid for one request and expires after seven days.
+Tap **Invite a friend**, choose Messages and send the invitation. Your partner can share that message to **Saiyan Training Chamber**, or copy it and choose **Friends → Add friend → Paste**. They tap **Send request**. You tap **Accept** under **Friend requests**. A code from an older version also works. Each invite is valid for one request and expires after seven days.
 
 The list shows each partner’s portrait, current transformation badge and level. Tap a partner to see XP, completed workouts, program week and completed workouts in that week. Badges follow the same 500-XP levels as the dashboard. Changes sync while the app is open and connected. **Refresh** checks immediately, and **Last checked** identifies cached results when offline. **Remove friend** ends mutual access. **Turn off sharing** deletes the online profile and its connections.
 

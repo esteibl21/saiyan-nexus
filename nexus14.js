@@ -1151,7 +1151,7 @@ function studio() {
  rebuild();
 }
 ChamberFriends.init({
- characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
+ openFriends,characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
  summary:()=>{const rows=allStats(),completed=rows.filter(r=>r.complete);return {xp:scoreInfo(rows).xp,week:S.week,
    workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
 });

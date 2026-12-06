@@ -32,7 +32,7 @@ window.ChamberFriends = (() => {
   const key='friends-v1';
   function load(){try{return JSON.parse(chamberStorage.getItem(key))||{};}catch{return {};}}
   let local=load(), host=null, details='', statusText='', lastCheck=0, timer, chain=Promise.resolve();
-  let options, edit=false, invite=null;
+  let options, edit=false, adding=false, sharedCode='', inviteText='', waitForClose=null;
   function store(next){chamberStorage.setItem(key,JSON.stringify(next));local=next;}
   function profile(settings=local){
     return {name:settings.name,icon:settings.icon,...options.summary()};
@@ -54,7 +54,7 @@ window.ChamberFriends = (() => {
   function enqueue(fn){const run=chain.then(fn,fn);chain=run.catch(()=>{});return run;}
   function setStatus(text){statusText=text;const n=host?.querySelector('.friends-status');if(n)n.textContent=text;}
   function record(roster){
-    invite=roster.invite||null;delete roster.invite;
+    const invite=roster.invite||null;delete roster.invite;
     const box=host?.querySelector('.friend-invite');
     if(box){box.hidden=!invite;box.querySelector('input').value=invite?.code||'';}
     const {name,icon,xp,week,workouts,thisWeek}=roster.self;
@@ -171,29 +171,88 @@ window.ChamberFriends = (() => {
       area.append(summary);return;
     }
     details='';
-    area.append(node('h3','',roster.friends.length?'Friends · '+roster.friends.length:'Your friends'));
-    if(!roster.friends.length)area.append(node('p','friend-note','Send an invite to connect your first training partner.'));
-    for(const f of roster.friends)area.append(row(f));
-    const requests=[...roster.incoming.map(p=>[p,true]),...roster.outgoing.map(p=>[p,false])];
-    if(requests.length)area.append(node('h3','','Requests'));
-    for(const [who,inbound] of requests){
-      const line=node('div','friend-request');line.append(avatar(who.icon),node('strong','',who.name));
-      if(inbound)line.append(button('Accept',actionCall(async()=>record(await api('accept',{id:who.id})))));
-      line.append(button(inbound?'Decline':'Cancel request',remove(who.id)));area.append(line);
+    function requests(people,inbound){
+      if(!people.length)return;
+      area.append(node('h3','',inbound?'Friend requests':'Sent requests'));
+      for(const who of people){
+        const line=node('div','friend-request');line.append(avatar(who.icon),node('strong','',who.name));
+        if(inbound)line.append(button('Accept',actionCall(async()=>record(await api('accept',{id:who.id})))));
+        line.append(button(inbound?'Decline':'Cancel request',remove(who.id)));area.append(line);
+      }
     }
+    requests(roster.incoming,true);
+    area.append(node('h3','',roster.friends.length?'Friends · '+roster.friends.length:'Your friends'));
+    if(!roster.friends.length && !roster.incoming.length && !roster.outgoing.length)
+      area.append(node('p','friend-note','Invite your first training partner.'));
+    for(const f of roster.friends)area.append(row(f));
+    requests(roster.outgoing,false);
     if(local.checked)area.append(node('small','friend-note','Last checked '+new Date(local.checked).toLocaleString()));
   }
-  function invitation(box){
-    const code=node('input');code.readOnly=true;code.setAttribute('aria-label','Your invite code');
-    const panel=node('div','friend-invite'),share=button('Share invite',()=>window.ChamberNative.shareFriendInvite(code.value));
-    const show=i=>{code.value=i.code;panel.hidden=false;};
-    panel.append(code,share);panel.hidden=true;
-    if(local.invite?.expires>Date.now())show(local.invite);
-    box.append(button('Create friend invite',actionCall(async()=>{record(await api('invite',{}));show(invite);setStatus('Send this one-use invite. It expires in seven days.');})),panel);
-    const form=node('form','friend-add'),input=node('input');input.placeholder='TCF-…';input.required=true;input.maxLength=32;input.autocomplete='off';
-    const submit=node('button','','Send request');submit.type='submit';form.append(labelField('Add with invite code',input),submit);
-    form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await enqueue(async()=>record(await api('request',{code:input.value.trim()})));input.value='';setStatus('Request sent. Your friend can accept it in Friends.');}catch(err){setStatus(err.message);}finally{submit.disabled=false;}};
-    box.append(form);
+  function parseInvite(text){
+    if(typeof text!=='string'||text.length>8192)return '';
+    const matches=new Set((text.toUpperCase().match(/\bTCF-[0-9A-F]{24}\b/g)||[]));
+    return matches.size===1?[...matches][0]:'';
+  }
+  function closeAdd(){
+    if(sharedCode)window.ChamberNative?.clearFriendInvite?.(sharedCode);
+    adding=false;sharedCode='';inviteText='';
+  }
+  function receiveInvite(){
+    const code=parseInvite(window.ChamberNative?.pendingFriendInvite?.());
+    if(!code)return;
+    // Let onboarding, active workouts and unsaved theme edits finish normally.
+    if(document.querySelector('#rb-dialog,.asc11-dialog,dialog[open]')){
+      if(!waitForClose){
+        waitForClose=new MutationObserver(receiveInvite);
+        waitForClose.observe(document.body,{childList:true,subtree:true});
+      }
+      return;
+    }
+    waitForClose?.disconnect();waitForClose=null;
+    sharedCode=code;inviteText=code;adding=true;edit=false;details='';
+    statusText=local.enabled?'Invitation ready. Send a request to connect.':'Enable Friends below to use your invitation.';
+    options.openFriends();
+  }
+  function addForm(){
+    const form=node('form','friend-add'),input=node('textarea'),row=node('div','friend-add-controls');
+    input.rows=2;input.maxLength=8192;input.autocomplete='off';input.spellcheck=false;
+    input.placeholder='Paste the message or TCF- code';input.value=inviteText;
+    input.oninput=()=>{inviteText=input.value;};
+    const submit=node('button','friend-primary','Send request');submit.type='submit';
+    if(window.ChamberNative?.pasteFriendInvite)row.append(button('Paste',()=>{
+      const code=parseInvite(window.ChamberNative.pasteFriendInvite());
+      if(code){input.value=inviteText=code;setStatus('Invitation ready. Tap Send request.');}
+      else{input.focus();setStatus('Copy a friend invitation, or paste it into the field.');}
+    }));
+    row.append(submit,button('Cancel',()=>{closeAdd();setStatus('');render();}));
+    form.append(labelField('Invitation',input),row);
+    form.onsubmit=async e=>{
+      e.preventDefault();const code=parseInvite(input.value);
+      if(!code){setStatus('Paste one complete friend invitation.');input.focus();return;}
+      submit.disabled=true;
+      try{
+        await enqueue(async()=>record(await api('request',{code})));
+        if(parseInvite(inviteText)===code){closeAdd();render();}
+        setStatus('Request sent. Your friend can accept it in Friends.');
+      }catch(err){setStatus(err.message);}finally{submit.disabled=false;}
+    };
+    return form;
+  }
+  function connections(){
+    const actions=node('div','friend-actions');
+    const invite=button('Invite a friend',actionCall(async()=>{
+      if(local.invite?.expires>Date.now())await sync();
+      if(!local.invite || local.invite.expires<=Date.now())record(await api('invite',{}));
+      window.ChamberNative.shareFriendInvite(local.invite.code);
+    }),'friend-primary');
+    const add=button('Add friend',()=>{
+      adding=true;details='';render();host.querySelector('.friend-add textarea')?.focus();
+    });
+    add.setAttribute('aria-expanded',String(adding));actions.append(invite,add);host.append(actions);
+    if(adding)host.append(addForm());
+    const box=node('details','friend-invite');box.hidden=!(local.invite?.expires>Date.now());
+    const code=node('input');code.readOnly=true;code.setAttribute('aria-label','Your invite code');code.value=local.invite?.code||'';
+    box.append(node('summary','','View my invite code'),code);host.append(box);
   }
   function render(){
     if(!host)return;
@@ -201,22 +260,23 @@ window.ChamberFriends = (() => {
     const heading=edit?'Edit friend profile':local.enabled?'Training partners':'Your friend profile';
     host.append(node('h2','plate-title',heading));
     if(!window.ChamberNative?.friendsProof){host.append(node('p','','Open your Android edition to connect with friends.'));return;}
-    if(!local.enabled||edit)host.append(editProfile());
+    const status=node('p','friends-status',statusText);status.setAttribute('role','status');
+    if(!local.enabled||edit){host.append(status,editProfile());}
     else{
       const me=profile(),head=node('div','friend-self');
       head.append(avatar(me.icon),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
-      host.append(head,node('div','friend-list'));renderList();
-      const manage=node('details','friend-manage');manage.open=!state().friends.length;manage.append(node('summary','','Invites & sharing'));invitation(manage);
+      host.append(head);connections();host.append(status,node('div','friend-list'));renderList();
+      const manage=node('details','friend-manage');manage.append(node('summary','','Sharing settings'));
       manage.append(button('Turn off sharing',e=>{
         if(confirm('Delete your friend profile and all connections?'))actionCall(async()=>{
-          await api('disable',{});store({});invite=null;details='';edit=false;setStatus('');render();
+          await api('disable',{});closeAdd();store({});details='';edit=false;setStatus('');render();
         })(e);
       }));host.append(manage,button('Refresh',actionCall(sync)));
     }
-    const status=node('p','friends-status',statusText);status.setAttribute('role','status');host.append(status);
   }
   function mount(element,{preview=false}={}){host=element;edit=false;details='';render();if(!preview)schedule(true);}
   function init(config){options=config;setInterval(()=>{if(local.enabled&&!document.hidden)schedule(true);},60000);
+    window.addEventListener('chamberfriendinvite',receiveInvite);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}
   return {rank,badge,init,mount,trainChanged};

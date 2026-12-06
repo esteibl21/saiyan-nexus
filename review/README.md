@@ -1,5 +1,9 @@
 # V1.4 review
 
+## Android 1.4.8
+
+Tap **Invite a friend** to share an invitation. The other person can share the message to Training Chamber or use **Add friend → Paste**. Both paths open a request for review. The inviting person accepts it in Friends. [Mobile invitation screens](1.4.8-invitations.jpg)
+
 ## Android 1.4.7
 
 The Friends tab opens the Z Fighters reunion illustration and the roster. The illustration uses a landscape crop, with the title, Menu and Theme Studio in a strip below it. At 320, 393 and 430 CSS pixels, the artwork retained its full frame and the controls cleared the cast. All screenshots use sample data.

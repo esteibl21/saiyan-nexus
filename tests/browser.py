@@ -495,7 +495,7 @@ class MobileTests(unittest.TestCase):
         self.capture("19-plan-and-settings")
 
     def test_friends_profile_and_ranks(self):
-        self.context.add_init_script("window.ChamberNative={friendsProof:()=>JSON.stringify({fake:true}),shareFriendInvite:()=>{}}")
+        self.context.add_init_script("window.ChamberNative={friendsProof:()=>JSON.stringify({fake:true}),shareFriendInvite:code=>window.sharedInvite=code}")
         page = self.page
         people = [{"id":"partner","name":"Korin","icon":"korin.jpg","xp":1100,"workouts":9,"thisWeek":3,"week":4,"updated":1796000000000}]
         mine = {}
@@ -530,12 +530,63 @@ class MobileTests(unittest.TestCase):
         people[0]["xp"]=1600
         page.get_by_role("button",name="Refresh",exact=True).click()
         expect(friend).to_contain_text("Super Saiyan 2 · Lv 4")
-        page.get_by_text("Invites & sharing",exact=True).click()
-        page.get_by_role("button",name="Create friend invite").click()
+        page.get_by_role("button",name="Invite a friend",exact=True).click()
+        page.wait_for_function("window.sharedInvite === 'TCF-'+'A'.repeat(24)")
+        page.get_by_text("View my invite code",exact=True).click()
         expect(page.get_by_label("Your invite code")).to_have_value("TCF-"+"A"*24)
         page.reload()
         expect(page.get_by_role("button",name="View Korin’s progress")).to_contain_text("Lv 4")
         self.fit()
+
+    def test_shared_message_and_paste_friend_invites(self):
+        self.context.add_init_script("""window.inbox='';
+            window.ChamberNative={friendsProof:()=>JSON.stringify({fixture:true}),
+            pendingFriendInvite:()=>window.inbox, clearFriendInvite:code=>{if(code===window.inbox)window.inbox='';},
+            pasteFriendInvite:()=>window.fixtureClipboard||''}""")
+        p = self.page
+        posted = []
+        code = "TCF-"+"B"*24
+        invited = {"name":"Korin","icon":"korin.jpg","id":"partner"}
+        def service(r):
+            body = r.request.post_data_json
+            if r.request.url.endswith("/request"):
+                posted.append(body["code"])
+            r.fulfill(json={"self":{"id":"local","name":"Goku","icon":"goku.jpg","xp":0,"week":1,"workouts":0,"thisWeek":0},
+                "friends":[],"incoming":[],"outgoing":[invited] if posted else []})
+        self.context.route("**/v1/**", service)
+        self.open()
+        p.get_by_role("button",name="Theme Studio",exact=True).last.click()
+        p.evaluate("code=>{window.inbox=code;dispatchEvent(new Event('chamberfriendinvite'));}",code)
+        expect(p.locator("#rb-dialog")).to_be_visible()
+        p.get_by_label("Close Theme Studio").click()
+        expect(p).to_have_url(re.compile("#friends$"))
+        expect(p.get_by_role("button",name="Enable Friends")).to_be_visible()
+        p.get_by_label("Nickname",exact=True).fill("Goku")
+        p.get_by_role("button",name="Enable Friends").click()
+        field=p.get_by_label("Invitation",exact=True)
+        expect(field).to_have_value(code)
+        self.assertEqual(posted,[])
+        p.get_by_role("button",name="Send request").click()
+        expect(p.get_by_text("Sent requests",exact=True)).to_be_visible()
+        self.assertEqual(posted,[code])
+        self.assertEqual(p.evaluate("window.inbox"),"")
+        p.get_by_role("button",name="Add friend",exact=True).click()
+        message="Train with me! "+code.lower()+" Open Friends and paste this message."
+        field.fill(message+" TCF-"+"C"*24)
+        p.get_by_role("button",name="Send request").click()
+        expect(p.get_by_role("status").filter(has_text="one complete")).to_be_visible()
+        self.assertEqual(posted,[code])
+        field.fill(message)
+        p.get_by_role("button",name="Send request").click()
+        expect(field).to_have_count(0)
+        self.assertEqual(posted,[code,code])
+        p.get_by_role("button",name="Add friend",exact=True).click()
+        p.evaluate("code=>window.fixtureClipboard=code",code)
+        p.get_by_role("button",name="Paste",exact=True).click()
+        expect(field).to_have_value(code)
+        self.capture("38-add-friend")
+        p.get_by_role("button",name="Cancel",exact=True).click()
+        self.assertEqual(posted,[code,code])
 
     def test_android_header_clearance(self):
         self.open()

@@ -47,6 +47,7 @@ public final class ChamberActivity extends Activity {
     private FileOutputStream output;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(state==null)receiveFriendInvite(getIntent());
         Window w=getWindow();
         WindowManager.LayoutParams attributes=w.getAttributes();
         attributes.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -68,6 +69,31 @@ public final class ChamberActivity extends Activity {
             showActivation();
             destinationReady();
         }
+    }
+    private static final java.util.regex.Pattern INVITE_CODE=
+        java.util.regex.Pattern.compile("\\bTCF-[0-9A-F]{24}\\b",java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static String inviteCode(CharSequence text){
+        if(text==null || text.length()>8192)return "";
+        java.util.regex.Matcher match=INVITE_CODE.matcher(text);
+        if(!match.find())return "";
+        String code=match.group().toUpperCase(Locale.ROOT);
+        while(match.find())if(!code.equalsIgnoreCase(match.group()))return "";
+        return code;
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        receiveFriendInvite(intent);
+    }
+    private void receiveFriendInvite(Intent intent){
+        if(intent==null || !Intent.ACTION_SEND.equals(intent.getAction()) || !"text/plain".equals(intent.getType()))return;
+        String code=inviteCode(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+        if(code.isEmpty()){message("Share a Training Chamber message containing one friend invite.");return;}
+        getSharedPreferences("friend-inbox",MODE_PRIVATE).edit().putString("code",code).apply();
+        notifyFriendInvite();
+    }
+    private void notifyFriendInvite(){
+        if(web!=null && !getSharedPreferences("friend-inbox",MODE_PRIVATE).getString("code","").isEmpty())
+            web.evaluateJavascript("window.dispatchEvent(new Event('chamberfriendinvite'))",null);
     }
     private void showLaunchScreen(){
         launchScreen=new FrameLayout(this);
@@ -353,7 +379,23 @@ public final class ChamberActivity extends Activity {
     }
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
-        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->destinationReady());}
+        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->{destinationReady();notifyFriendInvite();});}
+        @JavascriptInterface public String pendingFriendInvite(){
+            return getSharedPreferences("friend-inbox",MODE_PRIVATE).getString("code","");
+        }
+        @JavascriptInterface public void clearFriendInvite(String code){
+            runOnUiThread(()->{
+                android.content.SharedPreferences inbox=getSharedPreferences("friend-inbox",MODE_PRIVATE);
+                if(inbox.getString("code","").equals(code))inbox.edit().remove("code").apply();
+            });
+        }
+        @JavascriptInterface public String pasteFriendInvite(){
+            ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            try{
+                ClipData clip=clipboard.getPrimaryClip();
+                return clip!=null && clip.getItemCount()>0?inviteCode(clip.getItemAt(0).getText()):"";
+            }catch(SecurityException e){return "";}
+        }
         @JavascriptInterface public String friendsProof(String token){
             try{return approval.friendsProof(token,personal);}catch(Exception e){return "";}
         }
@@ -362,7 +404,14 @@ public final class ChamberActivity extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),FRIENDS_KEY));
         }
         @JavascriptInterface public void shareFriendInvite(String code){
-            if(code!=null && code.matches("TCF-[0-9A-F]{24}"))runOnUiThread(()->share(code));
+            if(code!=null && INVITE_CODE.matcher(code).matches())runOnUiThread(()->{
+                String text="Train with me in Saiyan Training Chamber!\n\n"+code+
+                    "\n\nOpen Friends → Add friend and paste this message, or share it to Training Chamber.";
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
+                Intent chooser=Intent.createChooser(send,"Invite a friend");
+                chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,new android.content.ComponentName[]{getComponentName()});
+                startActivity(chooser);
+            });
         }
         @JavascriptInterface public void approveDevice(){if(personal)runOnUiThread(()->owner());}
         @JavascriptInterface public boolean beginExport(String name,String mime){
