@@ -146,7 +146,7 @@ function logPlan201(plan){
   if(record['custom_'+id])return;
   record.customFoods??=[];
   if(!record.customFoods.some(x=>x.id===id)){
-    const x={id,name:plan.name,time:'Planned meal',portion:plan.servings+' servings'};
+    const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
     nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
     record.customFoods.push(x);
   }

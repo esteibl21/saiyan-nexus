@@ -12,6 +12,8 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
@@ -24,7 +26,7 @@ import java.io.InputStream;
 
 /** Plays a bundled, synchronized transformation while the app opens underneath. */
 final class LaunchScene extends FrameLayout {
-    private static final String[] FIGHTERS={"goku","vegeta","gohan"};
+    private static final String[] FIGHTERS={"goku","vegeta","gohan","trunks"};
     private final Runnable onDone;
     private final String path;
     private final ImageView poster;
@@ -39,7 +41,7 @@ final class LaunchScene extends FrameLayout {
         return context.getSharedPreferences("launch-scene",Context.MODE_PRIVATE);
     }
     static boolean valid(String id){
-        return "rotate".equals(id)||"goku".equals(id)||"vegeta".equals(id)||"gohan".equals(id);
+        return "rotate".equals(id)||java.util.Arrays.asList(FIGHTERS).contains(id);
     }
     LaunchScene(Context context,Runnable onDone) {
         super(context);
@@ -84,19 +86,35 @@ final class LaunchScene extends FrameLayout {
     private void fillScreen(TextureView movie,int width,int height){
         if(width==0||height==0)return;
         // Center-crop only the peripheral aura. Both orientations share one uninterrupted soundtrack.
-        float ratio=(1728f/720f)*height/width;
+        float ratio=(3840f/1600f)*height/width;
         Matrix transform=new Matrix();
         transform.setScale(Math.max(1,ratio),Math.max(1,1/ratio),width/2f,height/2f);
         movie.setTransform(transform);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private boolean supportsFullResolution(){
+        for(MediaCodecInfo codec:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()){
+            if(codec.isEncoder())continue;
+            for(String type:codec.getSupportedTypes())if("video/avc".equalsIgnoreCase(type)){
+                try{
+                    if(codec.getCapabilitiesForType(type).getVideoCapabilities()
+                        .areSizeAndRateSupported(3840,1600,24))return true;
+                }catch(IllegalArgumentException ignored){}
+            }
+        }
+        return false;
+    }
     private void start(SurfaceTexture texture){
+        if(finished)return;
+        surface=new Surface(texture);
+        startPlayer(!supportsFullResolution());
+    }
+    private void startPlayer(boolean hd){
         if(finished)return;
         AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build();
-        try(AssetFileDescriptor fd=getContext().getAssets().openFd(path+".mp4")){
+        try(AssetFileDescriptor fd=getContext().getAssets().openFd(path+(hd?"-hd.mp4":".mp4"))){
             player=new MediaPlayer();
-            surface=new Surface(texture);
             player.setSurface(surface);
             player.setAudioAttributes(attributes);
             player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
@@ -105,7 +123,7 @@ final class LaunchScene extends FrameLayout {
                 return false;
             });
             player.setOnCompletionListener(p->finish());
-            player.setOnErrorListener((p,a,b)->{finish();return true;});
+            player.setOnErrorListener((p,a,b)->{if(p==player)retryOrFinish(hd);return true;});
             player.setOnPreparedListener(p->{
                 if(finished)return;
                 boolean audible=false;
@@ -118,18 +136,28 @@ final class LaunchScene extends FrameLayout {
                     audible=manager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
                 }
                 p.setVolume(audible?1:0,audible?1:0);
+                removeCallbacks(timeout);postDelayed(timeout,Math.max(14500,p.getDuration()+5000));
                 p.start();
             });
             player.prepareAsync();
-        }catch(IOException|RuntimeException error){finish();}
+        }catch(IOException|RuntimeException error){retryOrFinish(hd);}
+    }
+    private void releasePlayer(){
+        if(player!=null){player.release();player=null;}
+        if(focus!=null){getContext().getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);focus=null;}
+    }
+    private void retryOrFinish(boolean hd){
+        if(hd||finished){finish();return;}
+        releasePlayer();
+        poster.setVisibility(View.VISIBLE);
+        startPlayer(true);
     }
     void finish(){
         if(finished)return;
         finished=true;
         removeCallbacks(timeout);
-        if(player!=null){player.release();player=null;}
+        releasePlayer();
         if(surface!=null){surface.release();surface=null;}
-        if(focus!=null){getContext().getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);focus=null;}
         poster.setVisibility(View.VISIBLE);
         onDone.run();
     }

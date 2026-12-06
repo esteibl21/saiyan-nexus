@@ -2,7 +2,8 @@
 const ChamberArt = (() => {
   const clips = [
     ['Goku', 'goku'], ['Buu', 'buu'], ['Masenko', 'masenko'],
-    ['Fei', 'fei'], ['Pico', 'pico'], ['Teste', 'teste']
+    ['Fei', 'fei'], ['Special Beam Cannon', 'pico'], ['Teste', 'teste'],
+    ['Final Flash', 'final-flash'], ['Destructo Disc', 'destructo-disc']
   ].map(([label, name]) => [label, 'motion-art/' + name + '.webm']);
   const bundled = new Set(clips.map(([, path]) => path));
   const uploaded = id => typeof id === 'string' && id.startsWith('nx-media:');

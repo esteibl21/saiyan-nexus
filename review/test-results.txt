@@ -1,5 +1,13 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.13
+- Signed and verified the personal update and both recipient APKs. All three package tests passed. Compared each installer with its 1.4.12 edition, including its package identity and signing certificate, and ran the bundled UI with a retained sample workout, meal log, themes and Friends profile.
+- Added a 1.5-serving 400-calorie custom meal, checked all five planned values, logged it once and removed the plan entry. The 600-calorie consumed record persisted after reload. Also tested creating a saved meal directly, selecting another plan day and restoring a removed default meal slot.
+- Started a fast, reloaded, finished it and inspected the history. Checked legacy 24-hour meal labels, AM/PM controls, midnight and noon.
+- Verified the custom workout flow, Imperial height entry and video framing in mobile Chromium. Compared the live Training panels with the Theme Studio preview at a simulated phone cutout.
+- Decoded the eight 24 fps H.264/AAC exports at 3840 × 1600 and 1920 × 800. For Goku, Vegeta and Gohan the AAC packets and timestamps match the previous version. The Trunks AAC track correlated 0.9987 with the supplied recording. Checked Vegeta’s forehead seal and the rising flame silhouettes in frames from the encoded movies.
+- This release was checked with mobile Chromium and signed APK content. A physical handset installation was not run.
+
 Android 1.4.12
 - All 31 mobile Chromium tests and all three Android package tests passed. The Friends worker tests passed with a local disposable roster.
 - Played the original power-up cue after dismissing the intro and verified a second entry callback did not replay it. Staying on the active tab produced no sound. Changing tabs played Instant Transmission at the saved volume and interrupted the entry cue. Muting the intro and the tabs persisted after reload.

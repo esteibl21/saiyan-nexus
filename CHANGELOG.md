@@ -1,5 +1,13 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.13
+
+- **Nutrition → Today** now opens Custom meal and Fasting directly. Enter nutrition per serving, save a reusable meal, log it as eaten, or add it to the plan. Start a fast now or enter an earlier start. An active fast survives closing the app, and completed fasts appear in history.
+- In **Nutrition → Plan**, choose a day, add or remove meals, and see planned calories, protein, carbs, fat and fiber for the selected servings. Log as eaten adds the meal to the food diary once. Removing a planned meal keeps any existing food diary entry. Meal slots on Today can also be removed and restored. Meal and fasting times use AM and PM.
+- **Training → Create workout plan** builds a weekly routine from named days and exercises. Setup accepts height in centimeters, feet and inches, or total inches, and weight in pounds or kilograms. Food portions accept grams and ounces.
+- **Profile & settings → Loading screens** offers Goku, Majin Vegeta, teen Gohan, Future Trunks, or rotation. Full-color transformations use rising sheets of energy on black. The fighter changes form on the recorded cue. Majin Vegeta carries the forehead seal in both poses, and Vegeta and SSJ2 Gohan have brief blue-white arcs.
+- Hold a panel for two seconds to position and center its artwork. Final Flash and Destructo Disc join Special Beam Cannon. The panel editor includes seven aura colors. Theme Studio’s Training preview follows the live page, and the fighter and Friends galleries include the new portraits.
+
 ## Android 1.4.12
 
 - Added red, white and green metallic borders to the panel picker and Theme Studio. Border colors can be paired with the existing aura and lightning effects.

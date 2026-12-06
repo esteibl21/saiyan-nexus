@@ -91,7 +91,14 @@ window.ChamberFriends = (() => {
     if(Date.now()-lastCheck>60000 || JSON.stringify(profile())!==JSON.stringify(local.lastSent))schedule();
   }
   function knownIcon(path){return options.characters.some(([,file])=>file===path)?path:'goku.jpg';}
+  function portraitDefault(path){
+    const poses={'majin-vegeta-lightning-stance':[.61,.255,1.65],'majin-vegeta-arms-crossed':[.50,.405,1.34],'majin-vegeta-close-up':[.5,.47,1]};
+    const key=path?.split('/').pop().replace(/\.webp$/,'');
+    const point=poses[key];
+    return point?{x:point[0],y:point[1],zoom:point[2]}:null;
+  }
   function setPortrait(img,path,crop){
+    crop=crop||portraitDefault(path);
     const icon=knownIcon(path), entry=options.characters.find(([,file])=>file===icon);
     const dedicated={'korin.jpg':'korin-header.webp','bulma.jpg':'bulma-header.webp'};
     img.onload=null;
@@ -129,6 +136,7 @@ window.ChamberFriends = (() => {
     const top=node('header'), title=node('h2','',label), close=button('Close',()=>dialog.close());
     title.id='friend-art-title';dialog.setAttribute('aria-labelledby',title.id);
     close.setAttribute('aria-label','Close');top.append(title,close);
+    if(editor)editor.crop=editor.crop||portraitDefault(source);
     if(editor)dialog.dataset.crop='true';
     const stage=node('div','friend-art-stage'), img=node('img'), controls=node('div','friend-zoom-controls');
     img.alt=label;img.draggable=false;stage.append(img);

@@ -1,5 +1,11 @@
 # V1.4 review
 
+## Android 1.4.13
+
+Open **Nutrition → Today** to log a custom meal or track a fast. Use **Nutrition → Plan** to add or remove meals for a day and see how servings affect each nutrient. **Training → Create workout plan** starts a weekly routine. [Nutrition and fasting](1.4.13-nutrition.jpg) · [Workout setup, height and panel framing](1.4.13-mobile-tools.jpg)
+
+Choose an intro under **Profile & settings → Loading screens**. Goku’s red energy turns gold. Majin Vegeta and teen Gohan gain intermittent electrical arcs. Future Trunks transforms on the supplied recording. [Watch Goku on a phone-sized frame](1.4.13-aura-preview.mp4) · [All four transformations](1.4.13-transformations.jpg) · [Majin forehead mark](1.4.13-majin-mark.jpg) · [Portrait variants and round crops](1.4.13-majin-portraits.jpg) · [Live Training and its preview](1.4.13-training-preview.jpg)
+
 ## Android 1.4.12
 
 Goku, Majin Vegeta and teen Gohan each have an edge-to-edge transformation with matching audio. The motion fills the display in either orientation. **Menu → Screen effects & sound → Loading screen** selects a fighter or rotates through all three.

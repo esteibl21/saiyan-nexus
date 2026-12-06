@@ -265,7 +265,7 @@ public final class ChamberActivity extends Activity {
                         cancel();downX=event.getX();downY=event.getY();
                         final int current=generation;
                         view.evaluateJavascript(hit(false),answer->{if(current==generation)eligible="true".equals(answer);});
-                        view.postDelayed(this,3000);break;
+                        view.postDelayed(this,2000);break;
                     case android.view.MotionEvent.ACTION_MOVE:
                         if(Math.hypot(event.getX()-downX,event.getY()-downY)>slop)cancel();
                         break;

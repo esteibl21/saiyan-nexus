@@ -62,7 +62,7 @@ function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dial
 const toolGroups={
  home:[
    ...(window.ChamberNative?[['Friends',openFriends]]:[]),['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Preview new-user setup',()=>window.nexusSetupPreview()],...(window.ChamberNative&&chamberEdition==='personal'?[['Approve a recipient',()=>ChamberNative.approveDevice()]]:[]),
-   ['Training week & day',programDay],['Profile & settings',()=>q('.hero .asc-settings').click()],['Screen effects & sound',()=>effectSettings()],
+   ['Training week & day',programDay],['Profile & settings',openProfileSettings],['Screen effects & sound',()=>effectSettings()],
    ...(chamberInstalled()?[]:[['Install app',installChamber]]),['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()]
  ],
  training:[
@@ -118,10 +118,58 @@ const palette={final:'#ffcc35',disc:'#ff9e21',none:'transparent',gold:'#ffbf38',
 function card(id,frame=false){
  const c=el('div','rb-panel'+(frame?' rb-frame':''));c.dataset.card=id;applyStyle(c,styleFor(id));return c
 }
+function positionPanelMedia(media,style) {
+ const anchor=(style.pictureX??50)+'% '+(style.pictureY??50)+'%';
+ media.style.objectPosition=media.style.transformOrigin=anchor;
+ media.style.objectFit=style.pictureFit==='contain'?'contain':'cover';
+ media.style.transform='translate('+(style.picturePanX??0)+'%,'+(style.picturePanY??0)+'%) scale('+(style.pictureZoom??1)+')';
+}
+function framePanelArtwork(style,inherited,ratio,update) {
+ const group=el('div','panel-framing'),stage=el('div','panel-framing-stage');
+ const effective=()=>({...inherited,...style});
+ const media=ChamberArt.element(artURL(effective().picture),'panel-picture');
+ stage.style.aspectRatio=String(ratio||3);stage.append(media);group.append(stage);
+ const fit=el('select'),zoom=el('input'),controls=el('div','panel-framing-controls');
+ fit.setAttribute('aria-label','Panel artwork fit');
+ fit.add(new Option('Fill panel','cover'));fit.add(new Option('Fit whole artwork','contain'));
+ fit.value=effective().pictureFit||'cover';
+ zoom.type='range';zoom.min=.35;zoom.max=4;zoom.step=.05;zoom.value=effective().pictureZoom??1;
+ zoom.setAttribute('aria-label','Panel artwork zoom');
+ function sync(){positionPanelMedia(media,effective());}
+ function finish(){sync();update();}
+ fit.onchange=()=>{style.pictureFit=fit.value;finish();};
+ zoom.oninput=()=>{style.pictureZoom=Number(zoom.value);sync();};zoom.onchange=finish;
+ const center=btn('Center artwork',()=>{
+   Object.assign(style,{pictureX:50,pictureY:50,picturePanX:0,picturePanY:0});finish();
+ });
+ let drag;
+ stage.tabIndex=0;stage.setAttribute('role','group');stage.setAttribute('aria-label','Position artwork. Drag or use arrow keys.');
+ stage.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return;
+   const s=effective();drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:s.picturePanX||0,dy:s.picturePanY||0};stage.setPointerCapture(e.pointerId);
+ };
+ stage.onpointermove=e=>{
+   if(e.pointerId!==drag?.id)return;
+   style.picturePanX=clamp(drag.dx+(e.clientX-drag.x)*100/stage.clientWidth,-100,100);
+   style.picturePanY=clamp(drag.dy+(e.clientY-drag.y)*100/stage.clientHeight,-100,100);sync();
+ };
+ stage.onpointerup=stage.onpointercancel=e=>{if(e.pointerId===drag?.id){drag=null;finish();}};
+ stage.onkeydown=e=>{
+   const move={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];
+   if(!move)return;e.preventDefault();const s=effective();
+   style.picturePanX=clamp((s.picturePanX||0)+move[0],-100,100);
+   style.picturePanY=clamp((s.picturePanY||0)+move[1],-100,100);finish();
+ };
+ const zl=el('label','','Zoom');zl.append(zoom);controls.append(fit,center,zl);
+ group.append(controls);sync();return group;
+}
+
 function applyStyle(c,st){
  if(['lightning','aura','charged'].includes(st.rim)){
    c.dataset.rim=st.rim;c.dataset.rimMotion=String(st.rimAnimated!==false);
-   const edge=el('span','ki-rim');edge.setAttribute('aria-hidden','true');c.append(edge);
+   const edge=el('span','ki-rim');
+   if(st.rim!=='lightning' && auraColors.some(([id])=>id===st.rimColor))edge.dataset.aura=st.rimColor;
+   edge.setAttribute('aria-hidden','true');c.append(edge);
  }
  const opacity = (st.alpha ?? 90) + '%';
  const tint = color => 'color-mix(in srgb,' + color + ' ' + opacity + ',transparent)';
@@ -137,8 +185,7 @@ function applyStyle(c,st){
  if(st.fill==='art'&&st.picture){
    const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
    const media=ChamberArt.element(artURL(st.picture),'panel-picture');
-   media.style.objectPosition=media.style.transformOrigin=(st.pictureX??50)+'% '+(st.pictureY??50)+'%';
-   media.style.transform='scale('+(st.pictureZoom??1)+')';art.append(media);
+   positionPanelMedia(media,st);art.append(media);
    art.style.opacity=(st.alpha??100)/100;c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
  }
  if(st.energy&&st.energy!=='none'){
@@ -172,6 +219,17 @@ const characters=[
  ["Future Trunks · Super Saiyan Rage", "portraits/future-trunks-super-saiyan-rage.webp"],
  ["Vegeta · Super Saiyan", "portraits/vegeta-super-saiyan.webp"],
  ["Majin Vegeta", "portraits/majin-vegeta.webp"],
+ ["Majin Vegeta · Lightning stance", "portraits/majin-vegeta-lightning-stance.webp"],
+ ["Majin Vegeta · Arms crossed", "portraits/majin-vegeta-arms-crossed.webp"],
+ ["Majin Vegeta · Close-up", "portraits/majin-vegeta-close-up.webp"],
+ ["Goku · Kaioken charge (loading art)", "portraits/goku-loading-charge.webp"],
+ ["Goku · Super Saiyan (loading art)", "portraits/goku-loading-powered.webp"],
+ ["Majin Vegeta · Charging (loading art)", "portraits/vegeta-loading-charge.webp"],
+ ["Majin Vegeta · Full power (loading art)", "portraits/vegeta-loading-powered.webp"],
+ ["Teen Gohan · Super Saiyan (loading art)", "portraits/gohan-loading-charge.webp"],
+ ["Teen Gohan · Super Saiyan 2 (loading art)", "portraits/gohan-loading-powered.webp"],
+ ["Future Trunks · Base (loading art)", "portraits/trunks-loading-charge.webp"],
+ ["Future Trunks · Super Saiyan (loading art)", "portraits/trunks-loading-powered.webp"],
  ["Vegeta · Super Saiyan God", "portraits/vegeta-super-saiyan-god.webp"],
  ["Vegeta · Blue Evolution", "portraits/vegeta-blue-evolution.webp"],
  ["Vegeta · Ultra Ego", "portraits/vegeta-ultra-ego.webp"],
@@ -318,7 +376,11 @@ function header(){
  const frame=characterScene(t);
  const im=ChamberArt.element(frame?frame[0]:artURL(t.art||scene[3]),'scene-art');if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
- if(src==='gravity-room.webp')h.classList.add('chamber-scene');
+ if(src==='gravity-room.webp'){
+   h.classList.add('chamber-scene');
+   const untouched=!t.panOrigin && (t.zoom??1)===1 && (t.x??50)===50 && (t.y??0)===0;
+   if(page==='training' && frame && (untouched || t.trainingPortraitFit))h.classList.add('training-portrait-fit');
+ }
  if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]));if(scene[1])logo.append(el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
@@ -529,7 +591,47 @@ function muscleDiagram(name, view){
  draw('M33 143 L38 143 L38 149 L29 150 L27 148Z','Foot',m)
  }wrap.append(svg);return wrap
 }
-function setsDialog(i,r){const {a,d}=dialog(r[0]+' · Sets');const last=String(log()['lift'+i]||r[2]).match(/\d+(?:\.\d+)?/),quick=el('div','rb-row');let current=last?Number(last[0]):0;const val=el('b','',fmt(current)+' lb');const shift=d=>{current=Math.max(0,current+d);if(sets[0])sets[0].w=current;val.textContent=fmt(current)+' lb';redraw()};quick.append(el('small','','Quick weight'),btn('−5',()=>shift(-5)),val,btn('+5',()=>shift(5)));a.append(quick);let sets=(log()['sets19_'+i]||[]).map(x=>({...x}));if(!sets.length){let n=parseInt(r[1])||3;sets=Array.from({length:n},()=>({w:null,r:null}))}let rows=el('div');function redraw(){rows.replaceChildren();sets.forEach((s,j)=>{let line=el('div','rb-row');line.append(el('small','','Set '+(j+1)));for(const [k,t] of [['w','Weight (lb)'],['r','Reps']]){let label=el('label','',t),inp=el('input');inp.type='number';inp.min=0;inp.step=k==='w'?'any':'1';inp.value=s[k]??'';inp.oninput=()=>s[k]=inp.value===''?null:Math.max(0,+inp.value);label.append(inp);line.append(label)}rows.append(line)})}redraw();a.append(rows,btn('Add set',()=>{sets.push({w:null,r:null});redraw()}),btn('Save sets',()=>{log()['sets19_'+i]=sets;let valid=sets.filter(x=>x.w!=null&&x.r!=null);log()['done'+i]=valid.filter(x=>x.r>0).length>=(parseInt(r[1])||3);if(!valid.length){if(sets.some(x=>x.w!=null))log()['lift'+i]=String(sets.find(x=>x.w!=null).w);else delete log()['lift'+i]}if(valid.length){let best=valid.reduce((x,y)=>x.w>=y.w?x:y);log()['lift'+i]=`${best.w} x ${best.r} x ${valid.length}`}save();d.remove();render()}),btn('Advanced set / unit tools',()=>{d.remove();legacy('daily')}))}
+function preferredLiftUnit(){return (S.liftUnit19||S.units16?.weight)==='kg'?'kg':'lb'}
+function startingPounds(text){
+ const match=String(text||'').match(/\d+(?:\.\d+)?/);
+ return match?Number(match[0])*(/\bkg\b/i.test(text)?1/.45359237:1):0;
+}
+function setsDialog(i,r){
+ const {a,d}=dialog(r[0]+' · Sets'),quick=el('div','rb-row'),units=el('select');
+ units.setAttribute('aria-label','Weight unit');units.add(new Option('Pounds','lb'));units.add(new Option('Kilograms','kg'));units.value=preferredLiftUnit();
+ const factor=()=>units.value==='kg'?.45359237:1,display=n=>Number((n*factor()).toFixed(3));
+ const sets=(log()['sets19_'+i]||[]).map(x=>({...x}));
+ if(!sets.length)for(let n=0;n<(parseInt(r[1])||3);n++)sets.push({w:null,r:null});
+ let current=sets[0]?.w??startingPounds(log()['lift'+i]||r[2]);
+ const val=el('b'),rows=el('div');
+ function shift(delta){current=Math.max(0,current+delta/factor());sets[0].w=current;redraw()}
+ quick.append(el('small','','Quick weight'),btn('−5',()=>shift(-5)),val,btn('+5',()=>shift(5)),units);a.append(quick);
+ function redraw(){
+   rows.replaceChildren();val.textContent=display(current)+' '+units.value;
+   sets.forEach((set,j)=>{
+     const line=el('div','rb-row');line.append(el('small','','Set '+(j+1)));
+     for(const [key,title] of [['w','Weight ('+units.value+')'],['r','Reps']]){
+       const label=el('label','',title),input=el('input');input.type='number';input.min=0;input.step=key==='w'?'any':'1';
+       input.value=set[key]==null?'':key==='w'?display(set.w):set.r;
+       input.oninput=()=>{set[key]=input.value===''?null:Math.max(0,input.valueAsNumber)/(key==='w'?factor():1);
+         if(j===0&&key==='w'){current=set.w??0;val.textContent=display(current)+' '+units.value}};
+       label.append(input);line.append(label);
+     }
+     rows.append(line);
+   });
+ }
+ units.onchange=()=>{S.liftUnit19=units.value;save();redraw()};
+ redraw();
+ a.append(rows,btn('Add set',()=>{sets.push({w:null,r:null});redraw()}),btn('Save sets',()=>{
+   const rec=log();rec['sets19_'+i]=sets;
+   const valid=sets.filter(x=>x.w!=null&&x.r!=null);
+   rec['done'+i]=valid.filter(x=>x.r>0).length>=(parseInt(r[1])||3);
+   if(valid.length){const best=valid.reduce((x,y)=>x.w>=y.w?x:y);rec['lift'+i]=best.w+' x '+best.r+' x '+valid.length}
+   else if(sets.some(x=>x.w!=null))rec['lift'+i]=String(sets.find(x=>x.w!=null).w);
+   else delete rec['lift'+i];
+   save();d.remove();render();
+ }),btn('Advanced set / unit tools',()=>{d.remove();legacy('daily')}));
+}
 function editToday(action,index,row) {
  const id=key(),previous=log(),current=dayRoutine(S.day);
  const record={...previous},list=current.map(r=>[...r]),removed=[...(record.removedExercises14||[])];
@@ -597,9 +699,98 @@ function removeToday(index,row){
  a.append(btn('Remove from this workout',()=>{if(editToday('remove',index))d.remove();else status.textContent='Unable to save the change.'},'nx-gold'),btn('Keep exercise',()=>d.remove()),status);
 }
 
+function customWorkoutPlan() {
+ const {d,a}=dialog('Create workout plan'),form=el('form','custom-plan-form tracker-form');
+ const title=el('input');title.required=true;title.maxLength=70;title.placeholder='Workout plan name';
+ const day=el('select'),dayTitle=el('input'),list=el('div','plan-exercise-rows'),status=el('p','rb-note');
+ day.setAttribute('aria-label','Plan day');days.forEach((name,i)=>day.add(new Option(name,i)));
+ dayTitle.maxLength=40;dayTitle.placeholder='e.g. Upper body';
+ function field(label,input){const wrap=el('label','',label);wrap.append(input);return wrap;}
+ const rows=days.map(()=>[]),names=days.map(()=>'');
+ const loadUnit=el('select');loadUnit.setAttribute('aria-label','Starting weight unit');
+ loadUnit.add(new Option('Pounds','lb'));loadUnit.add(new Option('Kilograms','kg'));loadUnit.value=preferredLiftUnit();
+ const catalog=el('datalist');catalog.id='plan-exercise-library';
+ window.nexusExerciseChoices().forEach(name=>catalog.append(new Option(name)));
+ const overview=el('p','plan-week-summary');overview.setAttribute('aria-live','polite');
+ function summarize(){
+   const active=days.filter((_,i)=>rows[i].length).map(d=>d.slice(0,3));
+   overview.textContent=active.length?'Training days · '+active.join(', '):'Choose your first training day. Other days are rest days.';
+ }
+ function drawDay(){
+   const i=+day.value;dayTitle.value=names[i];list.replaceChildren();summarize();
+   rows[i].forEach((row,j)=>{
+     const line=el('div','plan-exercise'),exercise=el('input'),sets=el('input'),load=el('input');
+     for(const [n,control,label,limit] of [[0,exercise,'Exercise name',90],[1,sets,'Sets and reps',45],[2,load,'Starting weight ('+loadUnit.value+', optional)',40]]){
+       control.value=row[n];control.maxLength=limit;control.setAttribute('aria-label',label);
+       control.placeholder=label;control.oninput=()=>{row[n]=control.value};
+     }
+     exercise.setAttribute('list',catalog.id);exercise.placeholder='Search or enter an exercise';
+     const remove=btn('Remove',()=>{rows[i].splice(j,1);drawDay()});remove.type='button';
+     line.append(exercise,sets,load,remove);list.append(line);
+   });
+   if(!rows[i].length)list.append(el('p','rb-note','Rest day'));
+ }
+ loadUnit.onchange=()=>{const previous=loadUnit.value==='kg'?'lb':'kg';for(const items of rows)for(const row of items)if(/^\d+(?:\.\d+)?$/.test(row[2].trim()))row[2]=row[2].trim()+' '+previous;drawDay()};
+ day.onchange=drawDay;dayTitle.oninput=()=>{names[+day.value]=dayTitle.value};
+ const add=btn('Add exercise',()=>{rows[+day.value].push(['','3 × 10','']);drawDay();list.lastElementChild?.querySelector('input')?.focus()});
+ add.type='button';status.setAttribute('role','status');
+ // Start after recorded training so existing exercise indices, sets and completions keep their meaning.
+ const weeks=Object.entries(S.logs||{}).filter(([,entry])=>Object.keys(entry).some(k=>/^(done\d|lift\d|sets19_|workout14|removedExercises14)/.test(k)))
+   .map(([key])=>Number(key.split('-')[0])).filter(Number.isSafeInteger);
+ const first=Math.max(S.week,1,...weeks.map(w=>w+1));
+ const week=el('input');Object.assign(week,{type:'number',min:first,step:1,value:first,required:true});
+ const saved=el('select');saved.setAttribute('aria-label','Start from a saved plan');
+ saved.add(new Option('Blank weekly plan',''));
+ (S.templates11||[]).forEach((plan,i)=>saved.add(new Option(plan.name,i)));
+ saved.onchange=()=>{
+   const template=S.templates11?.[saved.value];
+   days.forEach((_,i)=>{
+     const values=template?.values, lines=values?.[i*2+1]||'';
+     names[i]=template?.n?.[i]||values?.[i*2]||'';
+     rows[i]=template?.r?.[i]?.map(r=>[r[0]||'',r[1]||'',r[2]||''])||
+       lines.split('\n').filter(line=>line.trim()).map(line=>{const [n='',sets='',weight='']=line.split('|').map(x=>x.trim());return [n,sets,weight]});
+   });
+   title.value=template?.name||'';drawDay();
+ };
+ const submit=el('button','nx-gold','Save and use plan');submit.type='submit';
+ const scheduling=el('details','plan-scheduling');
+ scheduling.append(el('summary','','Plan options · starts in week '+first),field('Start in program week',week),field('Starting weights',loadUnit));
+ week.oninput=()=>scheduling.firstElementChild.textContent='Plan options · starts in week '+(week.value||first);
+ form.append(field('Plan name',title));
+ if(saved.options.length>1){const reuse=el('details');reuse.append(el('summary','','Use a saved plan'),saved);form.append(reuse);}
+ form.append(field('Day',day),field('Workout name (optional)',dayTitle),list,add,overview,scheduling,catalog,status,submit);
+ form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity())return;
+   const start=+week.value,planName=title.value.trim();
+   if(!planName||!Number.isSafeInteger(start)||start<first){status.textContent='Enter a plan name and a valid start week.';return;}
+   const clean=rows.map(dayRows=>dayRows.map(row=>row.map(v=>v.trim())));
+   const missing=clean.findIndex(dayRows=>dayRows.some(row=>!row[0]||!row[1]));
+   if(missing>=0){day.value=missing;drawDay();status.textContent='Enter an exercise name and sets and reps for '+days[missing]+'.';return;}
+   if(!clean.some(r=>r.length)){status.textContent='Add at least one exercise to your week.';return;}
+   for(const routine of clean)for(const row of routine)if(/^\d+(?:\.\d+)?$/.test(row[2]))row[2]+=' '+loadUnit.value;
+   const titles=names.map((n,i)=>clean[i].length?n.trim()||'Training':'Rest');
+   const previous=[S.templates11,S.routineHistory,S.nameHistory,S.week];
+   const template={name:planName,r:clean,n:titles,values:titles.flatMap((n,i)=>[n,clean[i].map(r=>r.join(' | ')).join('\n')])};
+   const templates=[...(S.templates11||[])];
+   const replaced=(S.routineHistory||[]).find(h=>h.week===start)?.value;
+   if(replaced&&!templates.some(t=>JSON.stringify(t.r)===JSON.stringify(replaced))){
+     const named=effective(S.nameHistory,start,days.map(()=>'')),priorNames=days.map((_,i)=>named[i]||'');
+     templates.push({name:'Previous plan · week '+start,r:replaced,n:priorNames,values:priorNames.flatMap((n,i)=>[n,(replaced[i]||[]).map(r=>r.join(' | ')).join('\n')])});
+   }
+   S.templates11=[...templates,template];
+   for(const [k,value] of [['routineHistory',clean],['nameHistory',titles]]){
+     S[k]=[...(S[k]||[]).filter(h=>h.week!==start),{week:start,value}];
+   }
+   S.week=start;
+   if(!save()){[S.templates11,S.routineHistory,S.nameHistory,S.week]=previous;status.textContent='Unable to save the plan. Try again.';return;}
+   d.remove();openSection('Week');
+ };
+ drawDay();a.append(form);
+}
+
 function training(){
  const sections=['Today','Week','Exercises'];if(sub.training!=='Today')tabs(sections);
- if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Edit weekly routine',()=>legacy('weekly')));return}
+ if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
  if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')));return}
  const routine=dayRoutine(S.day),mission=card('Today’s training',true),week=days.map((_,d)=>dayRoutine(d)),target=week.reduce((n,r)=>n+r.length,0),done=week.reduce((n,r,d)=>n+r.filter((_,i)=>S.logs[S.week+'-'+d]?.['done'+i]).length,0);
  mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
@@ -616,7 +807,7 @@ function training(){
  if(!routine.length)c.append(el('p','','Recovery day'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
- shell.append(c);tabs(sections);shell.append(btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+ shell.append(c);tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
 }
 function showMovement(r){
  const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');
@@ -637,11 +828,175 @@ function movement(name){
  const tips=['Plant your feet. Lower the bar to your chest with control, then press up.','Hinge at the hips and keep your torso steady. Pull the bar toward your lower ribs.','Sit upright with the weights at shoulder height. Press up and lower slowly.','With elbows slightly bent, raise your arms out to the sides to shoulder height.','Keep elbows by your sides. Curl the dumbbells and lower under control.','Keep wrists stacked over elbows. Lower the bar toward the chest and press up.','Brace your torso, bend at knees and hips, then drive up through the whole foot.','Keep the bar close. Push the hips back with soft knees, then stand tall.','Step back and bend both knees. Push through the front foot to return.','Rise onto the balls of your feet, pause, then lower your heels slowly.','Set the bench at an incline. Press the dumbbells up from your upper chest.','Support one hand on the bench and row the weight toward your hip.','Keep elbows softly bent. Open your arms under control and bring them together.','Hinge forward and open your arms to the sides without shrugging.','Keep palms facing each other and curl without swinging.','Lie back, keep upper arms steady and bend the elbows to lower the weights.','Brace and keep the bar close as hips and knees extend together.','Hold the weight at your chest. Sit down between your hips, then stand.','Rest the rear foot on the bench. Lower through the front leg and drive back up.','Support your upper back on the bench and lift your hips until your torso and thighs align.','Balance on one leg, hinge at the hips and extend the other leg behind you.','Anchor the band securely and bend the knee to draw the heel toward the glutes.'];
  return tips[exerciseNames.findIndex(n=>n.toLowerCase()===name.toLowerCase())]||movementDetails[movementId(name)]?.cue||'See the exercise library for your custom exercise details.'
 }
-function pickMeal(slot,suggested){const {d,a}=dialog(slot[0]);const l=log(),sel=el('select');sel.add(new Option('Choose food / not consumed',''));slot[3].forEach((r,i)=>sel.add(new Option(r[0]+' · '+(r[2]??'—')+' calories',i+slot[4])));const n=suggested??smartIndex(slot,l);sel.value=n>=0?String(n+slot[4]):'';const photo=el('div','nx-meal-preview');function previewMeal(){photo.replaceChildren();let r=sel.value===''?null:slot[3][Number(sel.value)-slot[4]];const im=mealPicture(slot,r);if(im)photo.append(im,el('small','','Illustrative photo · use the written portions'));if(r)photo.append(el('p','',r[1]))}sel.onchange=previewMeal;previewMeal();const time=el('input');time.type='time';const existing=slot[0].match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);time.value=existing?String(existing[3]?(+existing[1]%12+(existing[3].toUpperCase()==='PM'?12:0)):+existing[1]).padStart(2,'0')+':'+existing[2]:'';time.onchange=()=>{const name=slot[0].split(' · ').at(-1);(S.times11??={})[slot[1]]=time.value+' · '+name;save()};let when=el('label','','Meal time');when.append(time);a.append(when,el('small','','Choose a consumed meal; planned meals are tracked separately.'),sel,photo,btn('Save consumed meal',()=>{if(sel.value===''){l[slot[2]]=false}else{const changed=smartIndex(slot,l)!==+sel.value-slot[4];l[slot[1]]=+sel.value;l[slot[2]]=true;if(changed)for(let i=0;i<5;i++)delete l['override_'+slot[2]+'_'+i]}save();d.remove();render()}),btn('More foods, servings & nutrition labels',()=>{d.remove();legacy('nutritionlog')}));}
-function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'){let c=card('Planned meals',true);c.append(el('h2','','Planned today'));const list=currentPlans201().filter(p=>p.day===S.day);for(const p of list){let row=el('div','rb-shoprow');row.append(el('span','',p.name+' × '+p.servings),btn(log()['custom_plan_'+p.id]?'Logged':'Log as eaten',()=>logPlan201(p)));c.append(row)}if(!list.length)c.append(el('p','','No meals planned for this day.'));shell.append(c,btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',x.name+' · '+(x.c??'—')+' calories'));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>legacy('nutritionlog'));add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title);for(const [i,s] of trackerSlots().entries()){const r=s[3][smartIndex(s,log())];const row=el('div','rb-foodrow');let icon=el('span','rb-foodglyph',/shake/i.test(s[0])?'🥤':/snack/i.test(s[0])?'🍎':/breakfast/i.test(s[0])?'🍳':'🍽');let text=el('div');text.append(el('strong','',s[0]),el('small','',r?r[0]:'Choose meal'),el('small','',r?legacyMacros201(r,s[2],log()).map((v,j)=>v==null?'?':fmt(v)).map((v,j)=>[v+' calories','P '+v+'g','Fi '+v+'g','C '+v+'g','F '+v+'g'][j]).join(' · '):'Not logged'));const example={breakfastChoice:'r4-food0.jpg',lunchChoice:'r4-food1.jpg',am:photoAssets[15],pm:photoAssets[15],extra:photoAssets[15],shakeChoice:'r4-food2.jpg',dinner:'tacos.webp'}[s[1]];
+function pickMeal(slot,suggested){const {d,a}=dialog(slot[0]);const l=log(),sel=el('select');sel.add(new Option('Choose food / not consumed',''));slot[3].forEach((r,i)=>sel.add(new Option(r[0]+' · '+(r[2]??'—')+' calories',i+slot[4])));const n=suggested??smartIndex(slot,l);sel.value=n>=0?String(n+slot[4]):'';const photo=el('div','nx-meal-preview');function previewMeal(){photo.replaceChildren();let r=sel.value===''?null:slot[3][Number(sel.value)-slot[4]];const im=mealPicture(slot,r);if(im)photo.append(im,el('small','','Illustrative photo · use the written portions'));if(r)photo.append(el('p','',r[1]))}sel.onchange=previewMeal;previewMeal();const when=mealClockInput('Meal time',slot[0],value=>{const name=slot[0].split(' · ').at(-1);(S.times11??={})[slot[1]]=value+' · '+name;save()}).group;a.append(when,el('small','','Choose a consumed meal; planned meals are tracked separately.'),sel,photo,btn('Save consumed meal',()=>{if(sel.value===''){l[slot[2]]=false}else{const changed=smartIndex(slot,l)!==+sel.value-slot[4];l[slot[1]]=+sel.value;l[slot[2]]=true;if(changed)for(let i=0;i<5;i++)delete l['override_'+slot[2]+'_'+i]}save();d.remove();render()}),btn('More foods, servings & nutrition labels',()=>{d.remove();legacy('nutritionlog')}),
+ btn('Remove from today’s schedule',()=>{
+  const old=l.hiddenMealSlots;
+  l.hiddenMealSlots=[...new Set([...(old||[]),slot[1]])];
+  if(!save()){l.hiddenMealSlots=old;return}
+  d.remove();render();
+ }));}
+function mealField(form, name, control) {
+ const label=el('label','',name);
+ control.setAttribute('aria-label',name);label.append(control);form.append(label);
+ return control;
+}
+function nutritionActions() {
+ const row=el('div','nutrition-actions');
+ row.append(btn('Custom meal',()=>customMeal()),btn(S.fasting?.start?'Fasting · in progress':'Fasting',fastingEditor));
+ return row;
+}
+function customMeal(mode='log',day=S.day) {
+ const planning=mode==='plan', {a,d}=dialog(planning?'Add meal to plan':'Custom meal');
+ const form=el('form','meal-editor'), library=el('select'), recipes=recipesFor201();
+ library.add(new Option('Create a custom meal',''));
+ recipes.forEach((recipe,i)=>library.add(new Option(recipe.name,i)));
+ mealField(form,'Meal library',library);
+ const name=mealField(form,'Meal name',el('input'));name.required=true;name.maxLength=120;
+ const portion=mealField(form,'Portion per serving',el('input'));portion.placeholder='e.g. 1 bowl';
+ const inputs={},fields=el('div','meal-nutrients');form.append(fields);
+ for(const key of ['c','p','carb','fat','f']) {
+  const labels={c:'Calories',p:'Protein (g)',carb:'Carbs (g)',fat:'Fat (g)',f:'Fiber (g)'};
+  const input=el('input');input.type='number';input.min='0';input.step='any';input.placeholder='—';
+  inputs[key]=mealField(fields,labels[key],input);
+ }
+ const servings=el('input');servings.type='number';servings.min='0.01';servings.step='any';servings.value='1';servings.required=true;
+ mealField(form,'Servings',servings);
+ const clock=mealClockInput('Meal time');form.append(clock.group);
+ const remember=el('input');remember.type='checkbox';remember.checked=true;
+ const rememberLabel=el('label','meal-remember');rememberLabel.append(remember,document.createTextNode(' Save to my meal library'));form.append(rememberLabel);
+ library.onchange=()=>{
+  const selected=library.value===''?null:recipes[+library.value];
+  name.value=selected?.name||'';portion.value=selected?.portion||'';
+  for(const key of Object.keys(inputs))inputs[key].value=selected?.[key]??'';
+  remember.checked=!selected;
+ };
+ const status=el('p');status.setAttribute('role','status');
+ const logButton=el('button','rb-gold',planning?'Add to plan':'Log meal');
+ logButton.type='submit';logButton.value=mode;
+ form.append(status,logButton);
+ if(!planning){const planButton=el('button','','Add to plan');planButton.type='submit';planButton.value='plan';form.append(planButton)}
+ a.append(form);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!name.value.trim()){name.focus();return}
+  if(!Object.values(inputs).some(i=>i.value!=='')){status.textContent='Enter at least one nutrition value per serving.';return}
+  const selected=library.value===''?null:recipes[+library.value];
+  const id=crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+  const recipe={...selected,id,parts201:selected?recipeParts201(selected):undefined,name:name.value.trim(),portion:portion.value.trim()||'1 serving',slot:selected?.slot||'any'};
+  for(const [key,input] of Object.entries(inputs))recipe[key]=input.value===''?null:input.valueAsNumber;
+  const count=servings.valueAsNumber, time=clock.read(), dest=S.week+'-'+day;
+  const previousLibrary=S.meals11, previousPlans=S.weekPlans201, previousLog=S.logs[dest];
+  if(remember.checked)S.meals11=[...(S.meals11||[]),recipe];
+  if((e.submitter?.value||mode)==='plan'){
+   const plan={...createPlan201(recipe,day,count),time};
+   S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
+  }else{
+   const food={id,name:recipe.name,portion:count+' × '+recipe.portion,time};
+   for(const key of nutrientKeys201)food[key]=recipe[key]==null?null:round201(recipe[key]*count);
+   S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
+  }
+  if(!save()){
+   S.meals11=previousLibrary;S.weekPlans201=previousPlans;
+   if(previousLog)S.logs[dest]=previousLog;else delete S.logs[dest];
+   status.textContent='Unable to save on this device. Your meal is still here.';return;
+  }
+  d.remove();render();
+ };
+}
+function fastingEditor() {
+ const {a,d}=dialog('Fasting'), state=S.fasting||{}, history=state.history||[];
+ const stamp=t=>new Date(t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+ const duration=(start,end)=>{
+  const minutes=Math.max(0,Math.floor((end-start)/60000));
+  return Math.floor(minutes/60)+'h '+(minutes%60)+'m';
+ };
+ const status=el('p');status.setAttribute('role','status');
+ function commit(next){
+  const before=S.fasting;S.fasting=next;
+  if(!save()){S.fasting=before;status.textContent='Unable to save this fast. Try again.';return}
+  d.remove();render();fastingEditor();
+ }
+ if(state.start){
+  const timer=el('strong','fast-elapsed'), start=state.start;
+  function tick(){if(!timer.isConnected)return;timer.textContent=duration(start,Date.now());setTimeout(tick,30000)}
+  a.append(el('p','','Started '+stamp(start)),timer,btn('End fast',()=>{
+   const now=Date.now();
+   if(now<start){status.textContent='The current time is before the start of this fast.';return}
+   commit({history:[...history,{start,end:now}]});
+  },'rb-gold'));
+  tick();
+ }else{
+  const form=el('form','meal-editor'),today=new Date(),date=el('input');date.type='date';date.required=true;
+  date.value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+  date.max=date.value;mealField(form,'Start date',date);
+  const clock=mealClockInput('Start time');form.append(clock.group);
+  const submit=el('button','rb-gold','Start fast');submit.type='submit';form.append(submit);a.append(form);
+  form.onsubmit=e=>{
+   e.preventDefault();const minute=new Date(date.value+'T'+clock.read()).getTime(),now=Date.now();
+   const start=Math.floor(minute/60000)===Math.floor(now/60000)?now:minute;
+   if(!Number.isFinite(start)||start>Date.now()){status.textContent='Choose a start time in the past or right now.';return}
+   if(history.some(f=>f.end>start)){status.textContent='Choose a time after your previous fast ended.';return}
+   commit({history,start});
+  };
+ }
+ a.append(status);
+ if(history.length){
+  const list=el('details','fast-history');list.append(el('summary','','Past fasts ('+history.length+')'));
+  for(const fast of [...history].reverse())list.append(el('p','',stamp(fast.start)+' – '+stamp(fast.end)+' · '+duration(fast.start,fast.end)));
+  a.append(list);
+ }
+}
+function removePlannedMeal(plan) {
+ const {a,d}=dialog('Remove planned meal'),status=el('p');status.setAttribute('role','status');
+ a.append(el('p','','Remove '+plan.name+' from '+days[plan.day]+'’s plan?'),
+  btn('Remove from plan',()=>{
+   const old=S.weekPlans201;S.weekPlans201={...old,[S.week]:currentPlans201().filter(p=>p.id!==plan.id)};
+   if(!save()){S.weekPlans201=old;status.textContent='Unable to save on this device.';return}
+   d.remove();render();
+  }),btn('Cancel',()=>d.remove()),status);
+}
+let planSelection=null;
+function selectedMealDay(){return planSelection?.context===key()?planSelection.day:S.day}
+function scheduledMeals(day,edit) {
+ const c=card('Planned meals',true), plans=currentPlans201().filter(p=>Number(p.day)===day);
+ c.append(el('h2','plate-title',edit?'Meal plan':'Planned meals'));
+ if(edit){
+  const dropdown=el('select');days.forEach((name,i)=>dropdown.add(new Option(name,i)));dropdown.value=day;
+  dropdown.onchange=()=>{planSelection={context:key(),day:+dropdown.value};draw()};
+  mealField(c,'Plan day',dropdown);
+ }
+ c.append(btn('Add meal',()=>customMeal('plan',day)));
+ const record=S.logs[S.week+'-'+day]||{};
+ for(const p of plans){
+  const row=el('div','planned-meal-row'), title=el('strong','',p.name), count=el('small','',p.servings+' × serving'+(p.time?' · '+mealClockLabel(p.time):''));
+  const detail=el('div');detail.append(title,count);row.append(detail);
+  const logged=!!record['custom_plan_'+p.id],logMeal=btn(logged?'Logged':'Log as eaten',()=>logPlan201(p));
+  logMeal.disabled=logged;row.append(logMeal);
+  const remove=btn('Remove',()=>removePlannedMeal(p));remove.setAttribute('aria-label','Remove '+p.name+' from plan');row.append(remove);c.append(row);
+ }
+ if(!plans.length)c.append(el('p','','No meals planned for '+days[day]+'.'));
+ if(edit){
+  const totals=el('div','plan-macros');totals.setAttribute('aria-label','Planned daily macros');
+  for(const [i,label] of ['Calories','Protein','Fiber','Carbs','Fat'].entries()){
+   let value=0,missing=false;
+   for(const meal of plans){const per=meal.nutrition?.[i];if(per==null||per==='')missing=true;else value+=Number(per)*meal.servings}
+   const suffix=i?' g':'';
+   totals.append(el('span','',label+' '+round201(value)+suffix+(missing?' + unrecorded':'')));
+  }
+  c.append(el('h3','','Planned daily macros'),totals);
+ }
+ return c;
+}
+function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,mealClockParts(x.time)?mealClockLabel(x.time):'',(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions(),foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title);const hidden=log().hiddenMealSlots||[];for(const s of trackerSlots()){if(hidden.includes(s[1]))continue;const r=s[3][smartIndex(s,log())];const row=el('div','rb-foodrow');let icon=el('span','rb-foodglyph',/shake/i.test(s[0])?'🥤':/snack/i.test(s[0])?'🍎':/breakfast/i.test(s[0])?'🍳':'🍽');let text=el('div');text.append(el('strong','',s[0]),el('small','',r?r[0]:'Choose meal'),el('small','',r?legacyMacros201(r,s[2],log()).map((v,j)=>v==null?'?':fmt(v)).map((v,j)=>[v+' calories','P '+v+'g','Fi '+v+'g','C '+v+'g','F '+v+'g'][j]).join(' · '):'Not logged'));const example={breakfastChoice:'r4-food0.jpg',lunchChoice:'r4-food1.jpg',am:photoAssets[15],pm:photoAssets[15],extra:photoAssets[15],shakeChoice:'r4-food2.jpg',dinner:'tacos.webp'}[s[1]];
  let photo=mealPicture(s,r);
  if(!r&&example){photo=el('img','nx-mealpic');photo.src=example;photo.alt=''}
- row.append(photo||icon,text,el('span','',r?'✓':'›'));row.onclick=()=>pickMeal(s);row.tabIndex=0;row.setAttribute('role','button');row.onkeydown=e=>{if(e.key==='Enter')row.click()};meals.append(row)}for(const x of log().customFoods||[])if(log()['custom_'+x.id]){let r=el('div','rb-shoprow');r.append(el('span','',x.name),el('b','',(x.c??'—')+' calories'));meals.append(r)}shell.append(meals);const supplement=card('Creatine'),tick=el('input');tick.type='checkbox';tick.checked=!!log().creatine;tick.onchange=()=>set('creatine',tick.checked,true);const creatine=el('label');creatine.append(tick,document.createTextNode('  Creatine · 3 g taken'));supplement.append(creatine);shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
+ row.append(photo||icon,text,el('span','',r?'✓':'›'));row.onclick=()=>pickMeal(s);row.tabIndex=0;row.setAttribute('role','button');row.onkeydown=e=>{if(e.key==='Enter')row.click()};meals.append(row)}for(const x of log().customFoods||[])if(log()['custom_'+x.id]){let r=el('div','rb-shoprow');r.append(el('span','',[x.name,mealClockParts(x.time)?mealClockLabel(x.time):''].filter(Boolean).join(' · ')),el('b','',(x.c??'—')+' calories'));meals.append(r)}if(hidden.length){
+ const restore=el('details');restore.append(el('summary','','Removed meal slots'));
+ for(const slot of trackerSlots().filter(s=>hidden.includes(s[1])))restore.append(btn('Restore '+slot[0],()=>{
+  log().hiddenMealSlots=hidden.filter(k=>k!==slot[1]);if(!save()){log().hiddenMealSlots=hidden;return}render();
+ }));
+ meals.append(restore);
+}shell.append(meals);if(currentPlans201().some(p=>Number(p.day)===S.day))shell.append(scheduledMeals(S.day,false));const supplement=card('Creatine'),tick=el('input');tick.type='checkbox';tick.checked=!!log().creatine;tick.onchange=()=>set('creatine',tick.checked,true);const creatine=el('label');creatine.append(tick,document.createTextNode('  Creatine · 3 g taken'));supplement.append(creatine);shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
 function pantryView(){
  const c=card('Pantry inventory',true),recipes=recipesFor201(),parts=new Map();
  for(const r of recipes)for(const p of recipeParts201(r))parts.set(ingredientId201(p),p);
@@ -681,11 +1036,19 @@ function exercisePicture(name){
  const demo = el('exercise-demo'); demo.setAttribute('name', name); return demo;
 }
 function mealPicture(slot,r){if(!r)return null;let idx=-1;const name=String(r[0]||'').toLowerCase();if(slot[1]==='shakeChoice'){idx=12+Math.max(0,Math.min(2,slot[3].indexOf(r)))}else if(/snack|extra/i.test(slot[0])&&/snack mix/i.test(name))idx=15;else{idx=D.names.findIndex(n=>String(n).toLowerCase()===name);if(idx<0)idx=D.names.findIndex(n=>name.includes(String(n).toLowerCase())&&String(n).length>7)}let src=/hard.shell beef tacos/i.test(name)?'art/tacos.webp':idx>=0?photoAssets[idx]:null;if(!src){if(/breakfast/i.test(slot[0])&&/egg/i.test(name))src='r4-food0.jpg';else if(/chicken/i.test(name)&&/potato/i.test(name))src='r4-food1.jpg';else if(/steak/i.test(name))src='r4-food3.jpg'}if(!src)return null;let im=el('img','nx-mealpic');im.src=artURL(src);im.alt='Illustrative serving: '+r[0];return im}
+function openProfileSettings(){
+ q('.hero .asc-settings')?.click();
+ const modal=q('.hud-settings');
+ if(modal&&!q('.launch-settings-shortcut',modal)){
+   const button=btn('Loading screens',()=>{modal.hidden=true;document.body.style.overflow='';effectSettings()},'launch-settings-shortcut');
+   q('header',modal)?.after(button);
+ }
+}
 function effectSettings(){const {a,d}=dialog('Screen effects & sound');window.ChamberLaunch.settings(a);a.append(el('p','rb-note','Volume applies to the entry cue and tab effects. Choose Saved navigation effect to use your fighter’s sound on the bottom tabs.'));for(const [id,label] of [['power-work','Workout fighter'],['power-mode','Workout effect'],['power-nav','Navigation fighter'],['power-navmode','Navigation effect'],['power-volume','Volume'],['power-visual','Visual energy aura']]){const orig=document.getElementById(id);if(!orig)continue;const field=orig.cloneNode(true);field.removeAttribute('id');field.value=orig.value;field.checked=orig.checked;const lab=el('label','',label);lab.append(field);field.onchange=()=>{orig.value=field.value;orig.checked=field.checked;orig.dispatchEvent(new Event('change',{bubbles:true}))};a.append(lab)}a.append(btn('Preview workout effect',()=>window.ascAchievement?.('preview',a)),btn('Preview navigation effect',()=>ChamberLaunch.navigation(a)),btn('Advanced audio & imported clips',()=>{d.remove();legacy(pageMap[page]);q('.asc-settings')?.click()}))}
 function previousSets(name){let entries=Object.entries(S.logs||{}).sort((a,b)=>{const [w,d]=a[0].split('-').map(Number),[x,y]=b[0].split('-').map(Number);return x-w||y-d});for(const [k,l] of entries){const [w,d]=k.split('-').map(Number);if(w>S.week||(w===S.week&&d>=S.day))continue;let i=dayRoutine(d,w).findIndex(r=>r[0]===name);if(i<0)continue;let sets=(l['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r));if(sets.length)return sets;const match=String(l['lift'+i]||'').match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+)/i);if(match)return [{w:+match[1],r:+match[2]}]}return []}
-function guidedWorkout(){const k=key(),routine=dayRoutine(S.day).map(r=>[...r]),record=log(),sessions=S.nxSessions??={};let st=sessions[k];if(!st||st.status==='finished'||!Array.isArray(st.names)||st.names.join('|')!==routine.map(r=>r[0]).join('|'))st=sessions[k]={status:'active',names:routine.map(r=>r[0]),index:Math.max(0,routine.findIndex((_,i)=>!record['done'+i])),elapsed:0,started:Date.now(),restEnd:0,restSeconds:90};if(st.status==='paused'){st.status='active';st.started=Date.now();st.restEnd=Date.now()+(st.restLeft||0)}save();const {a,d}=dialog('Active training · '+dayName(S.day));d.classList.add('nx-session');const close=q('button',a);close.setAttribute('aria-label','Pause and close workout');st.drafts??={};let body=el('div','nx-session-body');a.append(body);let timer=0;const unit=()=>S.liftUnit19==='kg'?'kg':'lb',factor=()=>unit()==='kg'?.45359237:1,sec=()=>Math.floor((st.elapsed||0)+(st.status==='active'?(Date.now()-st.started)/1000:0)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;function pause(){if(st.status==='active'){st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());st.restEnd=0;st.elapsed=sec();st.status='paused';st.started=0;save()}clearInterval(timer);d.remove();render()}close.onclick=pause;let elapsed,rest,progress,selection,controls;
+function guidedWorkout(){const k=key(),routine=dayRoutine(S.day).map(r=>[...r]),record=log(),sessions=S.nxSessions??={};let st=sessions[k];if(!st||st.status==='finished'||!Array.isArray(st.names)||st.names.join('|')!==routine.map(r=>r[0]).join('|'))st=sessions[k]={status:'active',names:routine.map(r=>r[0]),index:Math.max(0,routine.findIndex((_,i)=>!record['done'+i])),elapsed:0,started:Date.now(),restEnd:0,restSeconds:90};if(st.status==='paused'){st.status='active';st.started=Date.now();st.restEnd=Date.now()+(st.restLeft||0)}save();const {a,d}=dialog('Active training · '+dayName(S.day));d.classList.add('nx-session');const close=q('button',a);close.setAttribute('aria-label','Pause and close workout');st.drafts??={};let body=el('div','nx-session-body');a.append(body);let timer=0;const unit=preferredLiftUnit,factor=()=>unit()==='kg'?.45359237:1,sec=()=>Math.floor((st.elapsed||0)+(st.status==='active'?(Date.now()-st.started)/1000:0)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;function pause(){if(st.status==='active'){st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());st.restEnd=0;st.elapsed=sec();st.status='paused';st.started=0;save()}clearInterval(timer);d.remove();render()}close.onclick=pause;let elapsed,rest,progress,selection,controls;
 function required(i){return Math.max(1,Math.min(20,parseInt(routine[i][1])||3))}function sets(i){return (record['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r)&&+x.r>0)}function nextIncomplete(i){for(let j=1;j<=routine.length;j++){let x=(i+j)%routine.length;if(!record['done'+x])return x}return (i+1)%routine.length}function updateClock(){if(!d.isConnected){clearInterval(timer);return}if(elapsed)elapsed.textContent=clock(sec());if(rest){let n=Math.max(0,Math.ceil(((st.restEnd||0)-Date.now())/1000));rest.textContent=n?'Rest · '+clock(n):'Ready for next set'}}
-function drawSession(){body.replaceChildren();let top=el('div','session-clock');elapsed=el('strong','','0:00');rest=el('span','');top.append(elapsed,rest);const units=el('select');units.setAttribute('aria-label','Weight unit');units.add(new Option('Pounds','lb'));units.add(new Option('Kilograms','kg'));units.value=unit();units.onchange=()=>{S.liftUnit19=units.value;save();drawSession()};top.append(units);body.append(top);let done=routine.filter((_,i)=>record['done'+i]).length;body.append(el('small','',done+' / '+routine.length+' exercises complete'),bar(done,routine.length,'green'));selection=el('div','nx-exselect');routine.forEach((r,i)=>{let b=btn('',()=>{st.index=i;save();drawSession()},i===st.index?'nx-current':'');b.append(muscleDiagram(r[0]),(()=>{let t=el('div');t.append(el('b','',r[0]),el('small','',muscleGroups(r[0]).join(' · ')),el('small','',sets(i).length+' / '+required(i)+' sets · '+r[1]));return t})(),el('span','',record['done'+i]?'✓':i===st.index?'▶':'○'));selection.append(b)});const queue=el('details','session-queue');queue.append(el('summary','','Exercises · '+routine.length),selection);body.append(queue);let i=st.index,r=routine[i],logged=sets(i),prior=previousSets(r[0]),j=logged.length,reference=prior[Math.min(j,prior.length-1)],last=logged.at(-1)||reference;let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=required(i)?'Extra set '+(j-required(i)+1):'Set '+(j+1)+' of '+required(i))),el('small','',r[1]+' · Target '+r[2]));let media=el('div','nx-motion');media.append(exercisePicture(r[0]),muscleDiagram(r[0]));let tips=el('a','','Movement reference & instructions');tips.href='https://www.google.com/search?q='+encodeURIComponent(r[0]+' proper exercise form');tips.target='_blank';tips.rel='noopener noreferrer';media.append(tips);panel.append(media,el('p','movement-cue',movement(r[0])));if(reference)panel.append(el('small','','Previous session: '+fmt(reference.w*factor())+' '+unit()+' × '+reference.r+' reps'));let inputs=el('div','nx-set-inputs');let w=el('input'),rep=el('input');for(let x of [w,rep]){x.type='number';x.min='0';x.inputMode='decimal'}w.step='any';rep.min='1';rep.step='1';rep.inputMode='numeric';const guessed=String(r[2]).match(/\d+(?:\.\d+)?/);w.value=last?+(last.w*factor()).toFixed(2):guessed?+(+guessed[0]*factor()).toFixed(2):'';const repTarget=String(r[1]).match(/[x×]\s*(\d+)/i);rep.value=last?.r??(repTarget?+repTarget[1]:'');if(st.drafts[i]){w.value=st.drafts[i].w==null?'':+(st.drafts[i].w*factor()).toFixed(2);rep.value=st.drafts[i].r??''}w.oninput=rep.oninput=()=>{st.drafts[i]={w:w.value===''?null:+w.value/factor(),r:rep.value};save()};for(const [label,x] of [['Weight ('+unit()+')',w],['Reps',rep]]){let l=el('label','',label);l.append(x);inputs.append(l)}panel.append(inputs);let message=el('small','nx-message','');panel.append(message);let complete=btn('✓ COMPLETE SET',()=>{if(w.value===''||rep.value===''||!Number.isFinite(+w.value)||+w.value<0||!Number.isInteger(+rep.value)||+rep.value<1){message.textContent='Enter a valid weight and positive whole reps.';return}delete st.drafts[i];const entry={w:+w.value/factor(),r:+rep.value};const list=[...sets(i),entry];record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`;if(list.length>=required(i))record['done'+i]=true;st.restEnd=Date.now()+1000*st.restSeconds;save();drawSession();window.ascAchievement?.('set',q('.nx-active-set',a))},'nx-gold');panel.append(complete);if(logged.length){const history=el('details');history.append(el('summary','','Logged sets ('+logged.length+')'));logged.forEach((x,k)=>{let line=el('div','rb-row rb-between');line.append(el('span','',`Set ${k+1} · ${fmt(x.w*factor())} ${unit()} × ${x.r}`),btn('Edit',()=>{line.replaceChildren();const weight=el('input'),reps=el('input');Object.assign(weight,{type:'number',step:'any',min:'0',value:+(x.w*factor()).toFixed(2)});Object.assign(reps,{type:'number',min:'1',step:'1',value:x.r});weight.setAttribute('aria-label','Edit set weight');reps.setAttribute('aria-label','Edit set repetitions');line.append(weight,reps,btn('Save edit',()=>{if(weight.value===''||!weight.checkValidity()||!reps.value||!reps.checkValidity())return;const list=sets(i);list[k]={w:+weight.value/factor(),r:+reps.value};record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=best.w+' x '+best.r+' x '+list.length;save();drawSession()}),btn('Cancel',drawSession));weight.focus()}),btn('Remove',()=>{if(!confirm('Remove this logged set?'))return;let list=sets(i);list.splice(k,1);record['sets19_'+i]=list;if(list.length){const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`}else delete record['lift'+i];record['done'+i]=list.length>=required(i);save();drawSession()}));history.append(line)});panel.append(history)}body.append(panel);let restRow=el('div','rb-row rb-between');const restSelect=el('select');for(const n of [30,60,90,120,180])restSelect.add(new Option(n+' sec rest',n));restSelect.value=st.restSeconds;restSelect.onchange=()=>{st.restSeconds=+restSelect.value;save()};restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=0;save();updateClock()}));body.append(restRow);let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Pause / save',pause),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;st.elapsed=sec();st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));body.append(nav);updateClock()}
+function drawSession(){body.replaceChildren();let top=el('div','session-clock');elapsed=el('strong','','0:00');rest=el('span','');top.append(elapsed,rest);const units=el('select');units.setAttribute('aria-label','Weight unit');units.add(new Option('Pounds','lb'));units.add(new Option('Kilograms','kg'));units.value=unit();units.onchange=()=>{S.liftUnit19=units.value;save();drawSession()};top.append(units);body.append(top);let done=routine.filter((_,i)=>record['done'+i]).length;body.append(el('small','',done+' / '+routine.length+' exercises complete'),bar(done,routine.length,'green'));selection=el('div','nx-exselect');routine.forEach((r,i)=>{let b=btn('',()=>{st.index=i;save();drawSession()},i===st.index?'nx-current':'');b.append(muscleDiagram(r[0]),(()=>{let t=el('div');t.append(el('b','',r[0]),el('small','',muscleGroups(r[0]).join(' · ')),el('small','',sets(i).length+' / '+required(i)+' sets · '+r[1]));return t})(),el('span','',record['done'+i]?'✓':i===st.index?'▶':'○'));selection.append(b)});const queue=el('details','session-queue');queue.append(el('summary','','Exercises · '+routine.length),selection);body.append(queue);let i=st.index,r=routine[i],logged=sets(i),prior=previousSets(r[0]),j=logged.length,reference=prior[Math.min(j,prior.length-1)],last=logged.at(-1)||reference;let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=required(i)?'Extra set '+(j-required(i)+1):'Set '+(j+1)+' of '+required(i))),el('small','',r[1]+' · Target '+r[2]));let media=el('div','nx-motion');media.append(exercisePicture(r[0]),muscleDiagram(r[0]));let tips=el('a','','Movement reference & instructions');tips.href='https://www.google.com/search?q='+encodeURIComponent(r[0]+' proper exercise form');tips.target='_blank';tips.rel='noopener noreferrer';media.append(tips);panel.append(media,el('p','movement-cue',movement(r[0])));if(reference)panel.append(el('small','','Previous session: '+fmt(reference.w*factor())+' '+unit()+' × '+reference.r+' reps'));let inputs=el('div','nx-set-inputs');let w=el('input'),rep=el('input');for(let x of [w,rep]){x.type='number';x.min='0';x.inputMode='decimal'}w.step='any';rep.min='1';rep.step='1';rep.inputMode='numeric';const guessed=String(r[2]).match(/\d+(?:\.\d+)?/);w.value=last?+(last.w*factor()).toFixed(2):guessed?+(startingPounds(r[2])*factor()).toFixed(2):'';const repTarget=String(r[1]).match(/[x×]\s*(\d+)/i);rep.value=last?.r??(repTarget?+repTarget[1]:'');if(st.drafts[i]){w.value=st.drafts[i].w==null?'':+(st.drafts[i].w*factor()).toFixed(2);rep.value=st.drafts[i].r??''}w.oninput=rep.oninput=()=>{st.drafts[i]={w:w.value===''?null:+w.value/factor(),r:rep.value};save()};for(const [label,x] of [['Weight ('+unit()+')',w],['Reps',rep]]){let l=el('label','',label);l.append(x);inputs.append(l)}panel.append(inputs);let message=el('small','nx-message','');panel.append(message);let complete=btn('✓ COMPLETE SET',()=>{if(w.value===''||rep.value===''||!Number.isFinite(+w.value)||+w.value<0||!Number.isInteger(+rep.value)||+rep.value<1){message.textContent='Enter a valid weight and positive whole reps.';return}delete st.drafts[i];const entry={w:+w.value/factor(),r:+rep.value};const list=[...sets(i),entry];record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`;if(list.length>=required(i))record['done'+i]=true;st.restEnd=Date.now()+1000*st.restSeconds;save();drawSession();window.ascAchievement?.('set',q('.nx-active-set',a))},'nx-gold');panel.append(complete);if(logged.length){const history=el('details');history.append(el('summary','','Logged sets ('+logged.length+')'));logged.forEach((x,k)=>{let line=el('div','rb-row rb-between');line.append(el('span','',`Set ${k+1} · ${fmt(x.w*factor())} ${unit()} × ${x.r}`),btn('Edit',()=>{line.replaceChildren();const weight=el('input'),reps=el('input');Object.assign(weight,{type:'number',step:'any',min:'0',value:+(x.w*factor()).toFixed(2)});Object.assign(reps,{type:'number',min:'1',step:'1',value:x.r});weight.setAttribute('aria-label','Edit set weight');reps.setAttribute('aria-label','Edit set repetitions');line.append(weight,reps,btn('Save edit',()=>{if(weight.value===''||!weight.checkValidity()||!reps.value||!reps.checkValidity())return;const list=sets(i);list[k]={w:+weight.value/factor(),r:+reps.value};record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=best.w+' x '+best.r+' x '+list.length;save();drawSession()}),btn('Cancel',drawSession));weight.focus()}),btn('Remove',()=>{if(!confirm('Remove this logged set?'))return;let list=sets(i);list.splice(k,1);record['sets19_'+i]=list;if(list.length){const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`}else delete record['lift'+i];record['done'+i]=list.length>=required(i);save();drawSession()}));history.append(line)});panel.append(history)}body.append(panel);let restRow=el('div','rb-row rb-between');const restSelect=el('select');for(const n of [30,60,90,120,180])restSelect.add(new Option(n+' sec rest',n));restSelect.value=st.restSeconds;restSelect.onchange=()=>{st.restSeconds=+restSelect.value;save()};restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=0;save();updateClock()}));body.append(restRow);let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Pause / save',pause),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;st.elapsed=sec();st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));body.append(nav);updateClock()}
 drawSession();timer=setInterval(updateClock,500);window.ascAchievement?.('start',a)}
 function elements(){
  const theme=draft||pageTheme(page);
@@ -759,6 +1122,18 @@ function usedArtwork(themes,presets){
 const borderFinishes=[
  ['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['red','Red'],['white','White'],['green','Green']
 ];
+const auraColors=[
+ ['gold','Gold'],['red','Red'],['blue','Blue'],['green','Green'],['violet','Violet'],['rose','Rose'],['silver','Silver']
+];
+function auraSwatches(current,choose) {
+ const group=el('div','aura-swatches');
+ group.setAttribute('role','group');group.setAttribute('aria-label','Aura color');
+ for(const [key,label] of auraColors){
+   const b=btn('',()=>choose(key));b.dataset.aura=key;b.title=label+' aura';
+   b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(key===current));group.append(b);
+ }
+ return group;
+}
 const quickBorders=[
  ...borderFinishes.map(([value,label])=>[label,value,'none']),
  ['SSJ2 lightning','','lightning'],['Golden aura','','aura'],['Aura + lightning','','charged']
@@ -797,17 +1172,26 @@ function quickPanel(panel) {
  }
  function choose(file) {
    settings.fill='art';settings.picture=file;
-   delete settings.pictureZoom;delete settings.pictureX;delete settings.pictureY;
+   Object.assign(settings,{pictureZoom:1,pictureX:50,pictureY:50,picturePanX:0,picturePanY:0,pictureFit:'cover'});
    status.textContent='';preview();drawOptions();
  }
  function drawOptions(){
    choices.replaceChildren();
    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===section));
    const effective={...inherited,...settings};
-   if(section==='Borders'){
+   if(section==='Position'){
+     if(effective.fill==='art'&&effective.picture){
+       const rect=panel.getBoundingClientRect();
+       choices.append(framePanelArtwork(settings,inherited,rect.width/rect.height,()=>{
+         const media=panel.querySelector(':scope > .surface-art .panel-picture');
+         if(media)positionPanelMedia(media,{...inherited,...settings});
+         else preview();
+       }));
+     }else choices.append(el('p','','Choose a clip or photo to position.'));
+   }else if(section==='Borders'){
      for(const [label,border,rim] of quickBorders){
        const swatch=el('span','quick-rim-sample rb-panel rb-frame');
-       applyStyle(swatch,{border:border||effective.border,rim,rimAnimated:false});
+       applyStyle(swatch,{border:border||effective.border,rim,rimColor:effective.rimColor,rimAnimated:false});
        const b=btn('',()=>{
          if(border)settings.border=border;else settings.rim=effective.rim===rim?'none':rim;
          preview();drawOptions();
@@ -815,6 +1199,11 @@ function quickPanel(panel) {
        b.setAttribute('aria-pressed',String(border?border===(effective.border||'original'):(effective.rim||'none')===rim));
        b.append(swatch,el('span','',label));choices.append(b);
      }
+     const colors=el('div','quick-aura-colors');colors.append(el('span','','Aura color'),auraSwatches(effective.rimColor||'gold',color=>{
+       settings.rimColor=color;
+       if(effective.rim!=='aura'&&effective.rim!=='charged')settings.rim=effective.rim==='lightning'?'charged':'aura';
+       preview();drawOptions();
+     }));choices.append(colors);
    }else{
      for(const [label,file] of (section==='Clips'?ChamberArt.clips:quickPhotos)){
        const b=btn('',()=>choose(file)),img=el('img');
@@ -825,7 +1214,7 @@ function quickPanel(panel) {
    }
    upload.hidden=section==='Borders';
  }
- for(const name of ['Clips','Photos','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
+ for(const name of ['Clips','Photos','Position','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
  function setBusy(value){busy=value;apply.disabled=value;upload.disabled=value;choices.inert=value;tabs.inert=value}
  input.onchange=async()=>{
    const file=input.files[0];if(!file)return;
@@ -859,8 +1248,8 @@ function quickPanel(panel) {
    }
  }
  const reset=btn('Page style',()=>{
-   if(section==='Borders'){delete settings.rim;delete settings.rimAnimated;delete settings.border}
-   else for(const key of ['picture','fill','background','end','pictureZoom','pictureX','pictureY'])delete settings[key];
+   if(section==='Borders'){delete settings.rim;delete settings.rimColor;delete settings.rimAnimated;delete settings.border}
+   else for(const key of ['picture','fill','background','end','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit'])delete settings[key];
    preview();drawOptions();
  },'quick-reset');
  const leave=()=>dialog.close();
@@ -898,7 +1287,7 @@ function enablePanelHold() {
  function begin(target,x,y,id){
    blockClick=false;stop();
    if(!target||blocked())return;
-   const timer=setTimeout(()=>open(target),3000);
+   const timer=setTimeout(()=>open(target),2000);
    press={id,x,y,target,timer};target.classList.add('panel-holding');
  }
  function moved(x,y){if(press&&Math.hypot(x-press.x,y-press.y)>16)stop();}
@@ -1220,6 +1609,7 @@ function studio() {
    const cropControls={};
    function beginPortraitEdit() {
      if(!q('.framed-portrait,.separate-portrait,.reunion-scene',shell))return;
+     if(q('.training-portrait-fit',shell))draft.trainingPortraitFit=true;
      keepBackground(draft);draft.panOrigin??={x:draft.x??sceneX(draft),y:draft.y??sceneY(draft)};
    }
    function range(label,key,min,max,step,object,initial,parent,update) {
@@ -1258,6 +1648,12 @@ function studio() {
      }
      cfg.append(swatches);
      property('Border effect','rim',[['none','None'],['lightning','SSJ2 lightning'],['aura','Golden aura'],['charged','Golden aura + lightning']],'none');
+     const effectiveStyle=target==='all'?style:styleFor(target);
+     if(['aura','charged'].includes(effectiveStyle.rim)){
+       cfg.append(el('span','aura-caption','Aura color'),auraSwatches(effectiveStyle.rimColor||'gold',color=>{
+         style.rimColor=color;refresh();fields();
+       }));
+     }
      if(style.rim&&style.rim!=='none'){
        const toggle=el('input');toggle.type='checkbox';toggle.checked=style.rimAnimated!==false;
        toggle.onchange=()=>{style.rimAnimated=toggle.checked;refresh()};
@@ -1278,8 +1674,14 @@ function studio() {
      const pickClip=file=>{uploadVersion++;busy=false;apply.disabled=false;style.picture=file;style.fill='art';refresh();fields()};
      cfg.append(photoGallery('Panel clips',ChamberArt.clips,pickClip,()=>style.fill==='art'?style.picture:null,true));
      upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh();fields()});
-     if(style.fill==='art'&&style.picture){
-       range('Artwork zoom','pictureZoom',1,4,.05,style,1,cfg,refresh);
+     if(effectiveStyle.fill==='art'&&effectiveStyle.picture){
+       const targetNode=qa('[data-card],[data-element]',shell).find(n=>(n.dataset.card||n.dataset.element)===target);
+       const bounds=targetNode?.getBoundingClientRect();
+       cfg.append(framePanelArtwork(style,effectiveStyle,bounds?.height?bounds.width/bounds.height:3,()=>{
+         refresh();for(const [label,key] of [['Artwork horizontal position','pictureX'],['Artwork vertical position','pictureY']]){
+           const slider=cfg.querySelector('[aria-label="'+label+'"]');if(slider)slider.value=style[key]??50;
+         }
+       }));
        range('Artwork horizontal position','pictureX',0,100,1,style,50,cfg,refresh);
        range('Artwork vertical position','pictureY',0,100,1,style,50,cfg,refresh);
      }
@@ -1302,6 +1704,7 @@ function studio() {
    function refresh() {
      draw();
      const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
+     clone.style.setProperty('--preview-page-ink',getComputedStyle(shell).color);
      const frame=q('.framed-portrait,.separate-portrait,.reunion-scene',clone);
      cropPreview.dataset.world=String(!!(frame||draft.background)&&shell.dataset.world==='true');
      cropPreview.dataset.widthFit=q('.environment',clone).dataset.widthFit;

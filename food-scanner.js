@@ -30,7 +30,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <div class="scan-match" hidden aria-live="polite">
         <strong data-food-title></strong><div data-macro-strip></div>
       </div>
-      <label>Serving grams<input type="number" min="0.1" max="10000" step="any" value="100" data-grams19></label>
+      <label>Serving unit<select data-portion-unit><option value="g">Grams</option><option value="oz">Ounces</option></select></label>
+      <label><span data-portion-label>Serving grams</span><input type="number" min="0.1" max="10000" step="any" value="100" data-grams19></label>
       <small data-source>Enter nutrition for the portion you ate.</small>
       <details class="scan-edit" open><summary>Edit food and nutrients</summary>
       <label>Food / portion<input name="name" required></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
@@ -39,7 +40,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         <label>Program week<input name="week" type="number" min="1" value="${S.week}" required></label>
         <label>Day<select name="day">${days.map((d,i)=>`<option value="${i}" ${i===S.day?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
         <label>Meal time<select name="time">${trackerSlots().map(x=>`<option value="${esc(x[2])}">${esc(x[0])}</option>`).join('')}<option value="custom">Custom time</option></select></label>
-        <label data-custom hidden>Custom time<input name="custom" type="time"></label>
+        <div data-custom hidden></div>
         <label><input type="checkbox" name="replace"> Replace previously logged food in this time slot</label>
         <label><input type="checkbox" name="library"> Save to food library</label>
       </details><button type="submit">Confirm and log meal</button><p role="status" data-save-status></p>
@@ -47,6 +48,16 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   dialog.classList.add('food-scanner');
   const find = selector => dialog.querySelector(selector);
   const form = find('form'), fields = form.elements, grams = find('[data-grams19]');
+  const massUnit=find('[data-portion-unit]');
+  massUnit.value=S.units16?.portion==='oz'?'oz':'g';
+  const multiplier=()=>massUnit.value==='oz'?28.349523125:1;
+  let servingMass=100;
+  function displayPortion(){
+    const f=multiplier();grams.min=.1/f;grams.max=10000/f;
+    grams.value=Number.isFinite(servingMass)?Number((servingMass/f).toFixed(5)):'';
+    find('[data-portion-label]').textContent=massUnit.value==='oz'?'Serving ounces':'Serving grams';
+  }
+  displayPortion();
   const status = find('[data-status]'), results = find('[data-results]');
   let selected, photo, previewURL, request, mode;
   const camera = barcodeCamera14(find('[data-barcode-video]'),find('[data-camera19]'),find('[data-camera-status]'),value=>{
@@ -123,19 +134,20 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   }
   function portion() {
     if (!selected) return;
-    const amount = grams.valueAsNumber;
+    const amount = servingMass;
     const values=scannerValues14(selected,amount);
     for (const key of Object.keys(nutrients)) fields[key].value = grams.validity.valid ? values[key]??'' : '';
     summary();
   }
   function choose(food) {
-    selected = food; fields.name.value = food.name; grams.value=food.servingGrams||100; portion();
+    selected = food; fields.name.value = food.name; servingMass=food.servingGrams||100;displayPortion();portion();
     results.replaceChildren();
     status.textContent='';find('.scan-edit').open=false;
     const basis=food.servingGrams ? 'Label serving · '+food.servingGrams+' g' : 'Estimate per 100 g · adjust for your portion';
     find('[data-source]').textContent=food.source+' · '+basis;
   }
-  grams.oninput = portion;
+  grams.oninput=()=>{servingMass=grams.valueAsNumber*multiplier();portion();};
+  massUnit.onchange=()=>{(S.units16??={water:'L',length:'in',weight:'lb'}).portion=massUnit.value;save();displayPortion();if(selected)portion();};
   fields.name.oninput = () => {
     selected = null;
     find('[data-source]').textContent = 'Enter nutrition for the portion you ate.';summary();
@@ -223,7 +235,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   form.addEventListener('input',event=>{if(selected&&event.target.name in nutrients)summary();if(request){cancel();status.textContent='Review your entry before logging.';}});
   method(options.food?'search':'photo');
   if(options.food)choose(options.food);
-  fields.time.onchange=()=>{find('[data-custom]').hidden=fields.time.value!=='custom';fields.custom.required=fields.time.value==='custom';};
+  const customClock=mealClockInput('Custom time');
+  find('[data-custom]').append(customClock.group);
+  fields.time.onchange=()=>{find('[data-custom]').hidden=fields.time.value!=='custom';};
   const onVisibility=()=>{if(document.hidden)camera.stop();};
   const cleanup=()=>{cancel();camera.stop();releasePhoto();observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('pagehide',cleanup);};
   const observer=new MutationObserver(()=>{if(!dialog.isConnected)cleanup();});
@@ -238,10 +252,10 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if (!Object.values(nutrientValues).some(v=>v!==null)) {saveStatus.textContent='Enter nutrition values first.';return;}
     if (selected && (!grams.value || !grams.validity.valid)) {grams.focus();return;}
     const id=uid(), destination=fields.week.value+'-'+fields.day.value, slot=fields.time.value;
-    const food={id,name:fields.name.value.trim(),slot17:slot,portion:grams.value?grams.value+' g':'1 meal',
-      time:slot==='custom'?fields.custom.value:fields.time.selectedOptions[0].textContent,...nutrientValues};
+    const food={id,name:fields.name.value.trim(),slot17:slot,portion:grams.value?grams.value+' '+massUnit.value:'1 meal',
+      time:slot==='custom'?mealClockLabel(customClock.read()):fields.time.selectedOptions[0].textContent,...nutrientValues};
     if(!food.name){fields.name.focus();return;}
-    if(selected)food.scannerSource={name:selected.source,id:selected.id,grams:grams.valueAsNumber};
+    if(selected)food.scannerSource={name:selected.source,id:selected.id,grams:servingMass};
     const replace=fields.replace.checked, library=fields.library.checked;
     form.dataset.busy='1'; form.querySelector('[type=submit]').disabled=true;
     find('[data-close17]').disabled=true; cancel();

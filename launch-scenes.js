@@ -3,7 +3,8 @@ window.ChamberLaunch = (() => {
   const fighters = {
     goku: 'Goku · Kaioken to Super Saiyan',
     vegeta: 'Majin Vegeta · Super Saiyan',
-    gohan: 'Teen Gohan · Super Saiyan to Super Saiyan 2'
+    gohan: 'Teen Gohan · Super Saiyan to Super Saiyan 2',
+    trunks: 'Future Trunks · Base to Super Saiyan'
   };
   const native = window.ChamberNative;
   const choice = value => Object.hasOwn(fighters, value) ? value : 'rotate';
@@ -105,7 +106,7 @@ window.ChamberLaunch = (() => {
     function visibility() { if (document.hidden) finish(); }
     close.onclick = finish;
     sheet.addEventListener('cancel', e => { e.preventDefault(); finish(); });
-    player.onended = player.onerror = finish;
+    player.onended = finish;
     controls.append(unmute, close);
     sheet.append(player, controls);
     document.body.append(sheet);
@@ -113,14 +114,28 @@ window.ChamberLaunch = (() => {
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', finish, {once:true});
     if (still) { timer = setTimeout(finish, 800); return; }
-    player.src = prefix + '.mp4';
-    timer = setTimeout(finish, 14500);
-    player.play().catch(async () => {
-      if (!sheet.open) return;
-      player.muted = true;
-      unmute.hidden = !sound;
-      try { await player.play(); } catch { finish(); }
-    });
+    let hd = Math.max(window.innerWidth,window.innerHeight)*(window.devicePixelRatio||1)<=1080, retried=false;
+    function watch(){clearTimeout(timer);timer=setTimeout(finish,14500);}
+    player.ontimeupdate=player.onplaying=watch;
+    function fallback() {
+      if (finished) return;
+      if (retried) { finish(); return; }
+      retried=true;hd=!hd;watch();
+      startMovie();
+    }
+    function startMovie() {
+      const file = prefix + (hd ? '-hd.mp4' : '.mp4');
+      player.src = file;
+      player.play().catch(async error => {
+        if (finished || player.getAttribute('src') !== file || error.name === 'AbortError') return;
+        if (error.name !== 'NotAllowedError') return; // Media errors use the fallback handler.
+        player.muted = true;
+        unmute.hidden = !sound;
+        try { await player.play(); } catch { if (!player.error) finish(); }
+      });
+    }
+    player.onerror = fallback;
+    watch();startMovie();
     unmute.onclick = () => { player.muted = false; unmute.hidden = true; player.play().catch(finish); };
   }
   function settings(parent) {
@@ -128,20 +143,24 @@ window.ChamberLaunch = (() => {
     const label = document.createElement('label'), select = document.createElement('select');
     select.setAttribute('aria-label', 'Loading screen');
     label.append('Loading screen', select);
-    select.add(new Option('Rotate all three', 'rotate'));
+    select.add(new Option('Rotate all fighters', 'rotate'));
     for (const [id,title] of Object.entries(fighters)) select.add(new Option(title, id));
     select.value = current.fighter;
     const soundLabel = document.createElement('label'), sound = document.createElement('input');
     sound.type = 'checkbox'; sound.checked = current.sound;
     soundLabel.append(sound, ' Loading screen audio');
     const preview = document.createElement('button');
-    preview.type = 'button'; preview.textContent = 'Preview loading screen';
+    preview.type = 'button'; preview.className='loading-scene-preview';
+    const thumb=document.createElement('img');thumb.alt='';
+    const updatePreview=()=>{thumb.src='motion-art/launch-'+selectFighter(select.value,false)+'.webp';};
+    preview.append(thumb,document.createTextNode('Preview loading screen'));updatePreview();
     preview.onclick = () => play(selectFighter(select.value, false), sound.checked);
     function save() {
       if (native?.setLaunchOptions) native.setLaunchOptions(select.value, sound.checked);
       else chamberStorage.setItem('launch-options', JSON.stringify({fighter:select.value,sound:sound.checked}));
     }
-    select.onchange = sound.onchange = save;
+    select.onchange=()=>{save();updatePreview();};
+    sound.onchange=save;
     const dockLabel = document.createElement('label'), dock = document.createElement('select');
     dockLabel.append('Bottom tab sound', dock);
     for (const [key,title] of [['transmission','Instant Transmission'],['saved','Saved navigation effect'],['off','Off']]) {
