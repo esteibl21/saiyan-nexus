@@ -840,6 +840,28 @@ function mealField(form, name, control) {
  control.setAttribute('aria-label',name);label.append(control);form.append(label);
  return control;
 }
+window.editCreatineAmount = function() {
+ const dayKey=key(), {a,d}=dialog('Creatine amount');
+ const form=el('form','meal-editor'), input=el('input');
+ input.type='number';input.inputMode='decimal';input.min='0';input.step='any';input.required=true;
+ input.value=creatineGrams(log());mealField(form,'Amount (g)',input);
+ const defaultBox=el('input');defaultBox.type='checkbox';
+ const label=el('label','meal-remember');label.append(defaultBox,document.createTextNode(' Use as my default amount'));
+ const saveButton=el('button','rb-gold','Save amount');saveButton.type='submit';
+ const status=el('p');status.setAttribute('role','status');
+ form.append(label,saveButton,status);a.append(form);
+ input.oninput=()=>input.setCustomValidity('');
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!(input.valueAsNumber>0) || !Number.isFinite(input.valueAsNumber)){
+   input.setCustomValidity('Enter an amount greater than zero.');input.reportValidity();return;
+  }
+  if(!saveCreatineEntry(dayKey,input.valueAsNumber,!!S.logs[dayKey]?.creatine,defaultBox.checked)){
+   status.textContent='Unable to save the amount on this device.';return;
+  }
+  d.remove();render();
+ };
+};
 function nutritionActions() {
  const row=el('div','nutrition-actions');
  row.append(btn('Custom meal',()=>customMeal()),btn(S.fasting?.start?'Fasting · in progress':'Fasting',fastingEditor));
@@ -996,7 +1018,7 @@ function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'
   log().hiddenMealSlots=hidden.filter(k=>k!==slot[1]);if(!save()){log().hiddenMealSlots=hidden;return}render();
  }));
  meals.append(restore);
-}shell.append(meals);if(currentPlans201().some(p=>Number(p.day)===S.day))shell.append(scheduledMeals(S.day,false));const supplement=card('Creatine'),tick=el('input');tick.type='checkbox';tick.checked=!!log().creatine;tick.onchange=()=>set('creatine',tick.checked,true);const creatine=el('label');creatine.append(tick,document.createTextNode('  Creatine · 3 g taken'));supplement.append(creatine);shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
+}shell.append(meals);if(currentPlans201().some(p=>Number(p.day)===S.day))shell.append(scheduledMeals(S.day,false));const supplement=card('Creatine');supplement.innerHTML=creatineTracker();shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
 function pantryView(){
  const c=card('Pantry inventory',true),recipes=recipesFor201(),parts=new Map();
  for(const r of recipes)for(const p of recipeParts201(r))parts.set(ingredientId201(p),p);

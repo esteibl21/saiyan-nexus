@@ -191,3 +191,28 @@ function mealClockInput(name, label, onChange) {
  if(onChange)group.onchange=()=>onChange(read());
  return {group,read};
 }
+
+// Before amounts were stored, every checked creatine entry represented 3 grams.
+function creatineGrams(record) {
+ const amount = record.creatineGrams ?? (record.creatine ? 3 : S.creatineDefaultGrams);
+ return Number.isFinite(amount) && amount > 0 ? amount : 3;
+}
+function saveCreatineEntry(dayKey, grams, taken, useAsDefault = false) {
+ const previous = S.logs[dayKey], previousDefault = S.creatineDefaultGrams;
+ S.logs[dayKey] = {...previous, creatineGrams:grams, creatine:taken};
+ if(useAsDefault) S.creatineDefaultGrams = grams;
+ if(save()) return true;
+ if(previous) S.logs[dayKey] = previous;
+ else delete S.logs[dayKey];
+ if(previousDefault === undefined) delete S.creatineDefaultGrams;
+ else S.creatineDefaultGrams = previousDefault;
+ return false;
+}
+function creatineTracker() {
+ const entry = log();
+ return `<div class="creatine-tracker"><label><input type="checkbox" ${entry.creatine?'checked':''} onchange="toggleCreatine(this)"> Creatine · ${creatineGrams(entry)} g taken</label><button type="button" onclick="editCreatineAmount()">Edit amount</button></div>`;
+}
+function toggleCreatine(input) {
+ if(!saveCreatineEntry(key(),creatineGrams(log()),input.checked)) input.checked = !input.checked;
+ render();
+}

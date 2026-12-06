@@ -75,6 +75,7 @@ window.ChamberLaunch = (() => {
     if (document.querySelector('.launch-cinema')) return;
     const sheet = document.createElement('dialog');
     sheet.className = 'launch-cinema';
+    sheet.dataset.fighter = id;
     sheet.setAttribute('aria-label', fighters[id]);
     const player = document.createElement('video'), close = document.createElement('button');
     const unmute = document.createElement('button'), controls = document.createElement('div');

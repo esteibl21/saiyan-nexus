@@ -31,6 +31,7 @@ final class LaunchScene extends FrameLayout {
     private final String path;
     private final ImageView poster;
     private final boolean sound;
+    private final boolean frameTrunks;
     private MediaPlayer player;
     private Surface surface;
     private AudioFocusRequest focus;
@@ -53,6 +54,7 @@ final class LaunchScene extends FrameLayout {
             fighter=FIGHTERS[next];
             prefs.edit().putInt("next",(next+1)%FIGHTERS.length).apply();
         }
+        frameTrunks="trunks".equals(fighter);
         path="www/motion-art/launch-"+fighter;
         sound=prefs.getBoolean("sound",true);
         setBackgroundColor(Color.BLACK);
@@ -61,7 +63,10 @@ final class LaunchScene extends FrameLayout {
         LayoutParams bounds=new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT);
         boolean animate=ValueAnimator.areAnimatorsEnabled();
         poster=new ImageView(context);
-        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setScaleType(frameTrunks ? ImageView.ScaleType.MATRIX : ImageView.ScaleType.CENTER_CROP);
+        if(frameTrunks){
+            poster.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->framePoster(r-l,b-t));
+        }
         try(InputStream in=context.getAssets().open(path+(animate?"-start.webp":".webp"))){
             poster.setImageBitmap(BitmapFactory.decodeStream(in));
         }catch(IOException ignored){poster.setImageResource(context.getApplicationInfo().icon);}
@@ -83,12 +88,32 @@ final class LaunchScene extends FrameLayout {
         });
         postDelayed(timeout,14500);
     }
+    // The bright aura and sword stay inside the central 864 pixels of the 3840 × 1600 master.
+    private float trunksHeight(int width,int height){
+        float availableHeight=width<height?Math.max(1,height-dp(72)):height;
+        return Math.min(availableHeight,width*1600f/864f);
+    }
+    private void framePoster(int width,int height){
+        if(width<=0||height<=0||poster.getDrawable()==null)return;
+        int sourceWidth=poster.getDrawable().getIntrinsicWidth(),sourceHeight=poster.getDrawable().getIntrinsicHeight();
+        if(sourceWidth<=0||sourceHeight<=0)return;
+        float imageHeight=trunksHeight(width,height),scale=imageHeight/sourceHeight;
+        Matrix matrix=new Matrix();
+        matrix.setScale(scale,scale);
+        matrix.postTranslate((width-sourceWidth*scale)/2f,(height-imageHeight)/2f);
+        poster.setImageMatrix(matrix);
+    }
     private void fillScreen(TextureView movie,int width,int height){
         if(width==0||height==0)return;
         // Center-crop only the peripheral aura. Both orientations share one uninterrupted soundtrack.
         float ratio=(3840f/1600f)*height/width;
         Matrix transform=new Matrix();
-        transform.setScale(Math.max(1,ratio),Math.max(1,1/ratio),width/2f,height/2f);
+        if(frameTrunks){
+            float imageHeight=trunksHeight(width,height);
+            transform.setScale(2.4f*imageHeight/width,imageHeight/height,width/2f,height/2f);
+        }else{
+            transform.setScale(Math.max(1,ratio),Math.max(1,1/ratio),width/2f,height/2f);
+        }
         movie.setTransform(transform);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}

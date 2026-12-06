@@ -112,6 +112,72 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("JSON.parse(chamberStorage.getItem('launch-options'))"), {"fighter":"gohan","sound":False})
         expect(self.page.locator("#rb-screen")).to_have_attribute("data-page","training")
 
+    def test_trunks_phone_framing(self):
+        self.open("home")
+        p=self.page
+        p.emulate_media(reduced_motion="no-preference")
+        p.get_by_role("button",name="Menu",exact=True).click()
+        p.get_by_role("button",name="Screen effects & sound",exact=True).click()
+        p.get_by_label("Loading screen",exact=True).select_option("trunks")
+        p.get_by_role("button",name="Preview loading screen").click()
+        video=p.locator(".launch-cinema video")
+        p.wait_for_function("document.querySelector('.launch-cinema video')?.currentTime > 0")
+        video.evaluate("v=>v.pause()")
+        for w,h in [(320,740),(360,640),(393,852),(852,393),(1024,768)]:
+            p.set_viewport_size({"width":w,"height":h})
+            bounds=video.bounding_box()
+            scale=max(bounds["width"]/3840,bounds["height"]/1600)
+            x=bounds["x"]+bounds["width"]/2
+            y=bounds["y"]+bounds["height"]/2
+            self.assertGreaterEqual(x-432*scale,-1)
+            self.assertLessEqual(x+432*scale,w+1)
+            self.assertGreaterEqual(y-800*scale,-1)
+            self.assertLessEqual(y+800*scale,h+1)
+            if w<h:
+                skip=p.get_by_role("button",name="Skip",exact=True).bounding_box()
+                self.assertLess(y+(1464-800)*scale,skip["y"])
+        p.get_by_role("button",name="Skip",exact=True).click()
+
+    def test_creatine_amount_per_day_and_default(self):
+        self.open("nutrition")
+        p=self.page
+        p.evaluate("S.day=0;log().creatine=true;save();render()")
+        card=p.locator('#rb-screen [data-card="Creatine"]')
+        def edit(grams,default=False):
+            card.get_by_role("button",name="Edit amount").click()
+            dialog=p.get_by_role("dialog",name="Creatine amount")
+            dialog.get_by_label("Amount (g)").fill(grams)
+            if default:dialog.get_by_label("Use as my default amount").check()
+            dialog.get_by_role("button",name="Save amount").click()
+        expect(card.get_by_role("checkbox",name="Creatine · 3 g taken")).to_be_checked()
+        p.evaluate("S.day=1;save();render()")
+        edit("4.5",True)
+        expect(card.get_by_role("checkbox",name="Creatine · 4.5 g taken")).not_to_be_checked()
+        card.get_by_role("checkbox").check()
+        p.reload()
+        expect(card.get_by_role("checkbox",name="Creatine · 4.5 g taken")).to_be_checked()
+        p.evaluate("S.day=2;save();render()")
+        expect(card.get_by_role("checkbox",name="Creatine · 4.5 g taken")).not_to_be_checked()
+        edit("2.25")
+        self.assertEqual(p.evaluate("S.creatineDefaultGrams"),4.5)
+        edit("0")
+        expect(p.get_by_role("dialog",name="Creatine amount")).to_be_visible()
+        self.assertEqual(p.evaluate("log().creatineGrams"),2.25)
+        p.get_by_role("dialog",name="Creatine amount").get_by_label("Close",exact=True).click()
+        p.evaluate("S.day=0;save();render()")
+        expect(card.get_by_role("checkbox",name="Creatine · 3 g taken")).to_be_checked()
+        p.goto(self.url+"#nutrition/tools/nutritionlog")
+        legacy=p.locator(".creatine-tracker:visible").first
+        expect(legacy.get_by_role("checkbox",name="Creatine · 3 g taken")).to_be_checked()
+        legacy.get_by_role("button",name="Edit amount").click()
+        p.get_by_label("Amount (g)",exact=True).fill("3.75")
+        p.get_by_role("button",name="Save amount",exact=True).click()
+        p.goto(self.url+"#nutrition")
+        expect(card.get_by_role("checkbox",name="Creatine · 3.75 g taken")).to_be_checked()
+        card.get_by_role("checkbox").uncheck()
+        p.reload()
+        expect(card.get_by_role("checkbox",name="Creatine · 3.75 g taken")).not_to_be_checked()
+
     def test_entry_and_bottom_tab_sounds(self):
         p = self.page
         p.emulate_media(reduced_motion="no-preference")

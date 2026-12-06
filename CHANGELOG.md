@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.14
+
+- In **Nutrition → Today → Creatine → Edit amount**, enter grams for the selected day. **Use as my default amount** applies that amount to unlogged days. Previously checked entries retain their recorded dose.
+- Future Trunks keeps his sword, hair and feet in view through his Super Saiyan transformation. The Android intro and Settings preview use the same framing, and his pose changes on the original audio cue. [Phone-size frames](review/1.4.14-trunks.jpg)
+
 ## Android 1.4.13
 
 - **Nutrition → Today** now opens Custom meal and Fasting directly. Enter nutrition per serving, save a reusable meal, log it as eaten, or add it to the plan. Start a fast now or enter an earlier start. An active fast survives closing the app, and completed fasts appear in history.

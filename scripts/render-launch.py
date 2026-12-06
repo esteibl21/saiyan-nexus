@@ -32,10 +32,10 @@ def energy_track(movie, count):
     return np.convolve(np.pad(power, (2, 2), mode="edge"), [.09, .22, .38, .22, .09], mode="valid")
 
 
-def sprite(atlas, index, transformed, color):
+def sprite(atlas, index, transformed, color, max_width):
     pose = atlas.crop((index*768, 0, (index+1)*768, 1024))
     pose = pose.crop(pose.getchannel("A").getbbox())
-    fit = min(HEIGHT*(.80 if transformed else .72)/pose.height, HEIGHT*.42/pose.width)
+    fit = min(HEIGHT*(.80 if transformed else .72)/pose.height, HEIGHT*max_width/pose.width)
     pose = pose.resize((round(pose.width*fit),round(pose.height*fit)),Image.Resampling.LANCZOS)
     mask = Image.new("L",(880,1440))
     offset = ((880-pose.width)//2,1370-pose.height)
@@ -125,7 +125,8 @@ def render(who, audio, out):
         raise ValueError("Use a separate output directory")
     atlas = Image.open(Path(__file__).with_name("launch-poses.webp"))
     base_color = {"goku": RED, "trunks": np.array([167, 115, 242])}.get(who, GOLD)
-    poses = [sprite(atlas, first, False, base_color), sprite(atlas, last, True, GOLD)]
+    max_width = .365 if who == "trunks" else .42
+    poses = [sprite(atlas, first, False, base_color, max_width), sprite(atlas, last, True, GOLD, max_width)]
     power = energy_track(source, count)
     encoder = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "pipe:0", "-i", str(source), "-map", "0:v:0",
@@ -148,6 +149,8 @@ def render(who, audio, out):
         pose_top = pose_tops[0]*(1-morph) + pose_tops[1]*morph
         plume = aura.image(t, color, level, elapsed, pose_top, who in ("gohan","vegeta") and morph > .5)
         plume_width = round(plume.width * HEIGHT / plume.height)
+        if who == "trunks":
+            plume_width = round(plume_width * .72)
         frame = Image.new("RGB", (WIDTH, HEIGHT))
         frame.paste(plume.resize((plume_width, HEIGHT), Image.Resampling.BILINEAR),
                     ((WIDTH-plume_width)//2, 0))
@@ -157,7 +160,11 @@ def render(who, audio, out):
             xx = (px+.008*math.sin(t+py*17))*WIDTH
             yy = h*HEIGHT
             draw.line((xx,yy,xx+2,yy-4-11*size),fill=tuple((color*(.24+.41*size)*math.sin(math.pi*h)).astype(int)),width=2)
-        pose = poses[0] if morph==0 else poses[1] if morph==1 else Image.blend(*poses,morph)
+        if who == "trunks":
+            # Cut on the recorded accent so the two differently positioned heads never overlap.
+            pose = poses[int(n >= cue)]
+        else:
+            pose = poses[0] if morph==0 else poses[1] if morph==1 else Image.blend(*poses,morph)
         # A slight crouch anticipates the reveal. The feet stay planted during the recoil.
         anticipation = max(0, 1-abs(elapsed+.24)/.63) if elapsed<0 else 0
         recoil = math.exp(-max(0,elapsed)*4.8)*math.sin(max(0,elapsed)*16)
