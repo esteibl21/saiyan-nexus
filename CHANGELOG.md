@@ -2,6 +2,8 @@
 
 ## Android review build
 
+- Android 1.4.11 adds a three-second hold on panels. A compact picker shows clip, photo and border thumbnails on the current page. Preview a choice on the panel, then apply or cancel. Local images, GIFs and videos can also be selected from the picker.
+
 - Android 1.4.10 adds six offline panel video backgrounds in Theme Studio: Goku, Buu, Masenko, Fei, Pico and Teste. Choose a clip for one panel or all panels, or upload a video, GIF or still image as panel, character or background artwork. Set the crop and opacity in the live preview. Uploaded animations are stored on the device and included in progress backups.
 - Friends now groups the portrait picker by character, with photo tiles for their forms. Tap a portrait or the group illustration’s expand button to zoom from 100% to 400% and pan. The name and level in each roster row still open training progress.
 - Border effects add branching blue-white SSJ2 lightning, a golden aura and a combined aura with lightning. Each can be animated or still. Videos play muted and loop while visible. Reduced motion and the app’s motion setting also apply to the new artwork and borders.

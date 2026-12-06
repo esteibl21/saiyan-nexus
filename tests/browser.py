@@ -658,6 +658,65 @@ class MobileTests(unittest.TestCase):
         expect(panel.locator("video")).to_be_visible()
         p.wait_for_function("document.querySelector('#rb-screen .panel-picture').shadowRoot.querySelector('video').currentTime>0")
 
+    def test_hold_panel_inline_picker(self):
+        self.open()
+        p=self.page
+        panel=p.locator('#rb-screen [data-card="Today’s workout"]')
+        picker=p.locator("dialog.quick-panel-picker")
+        box=panel.bounding_box();x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
+        p.mouse.move(x,y);p.mouse.down()
+        p.wait_for_timeout(2450)
+        expect(picker).to_have_count(0)
+        expect(picker).to_be_visible(timeout=1700)
+        p.mouse.up()
+        expect(picker.get_by_role("heading")).to_have_text("Today’s workout")
+        expect(p.locator(".studio")).to_have_count(0)
+        self.assertTrue(p.url.endswith("#home"))
+        picker.get_by_role("button",name="Buu",exact=True).click()
+        expect(panel.locator(".panel-picture")).to_have_attribute("data-source","motion-art/buu.webm")
+        self.assertFalse(p.evaluate("Boolean(S.rbThemes.home?.cards?.['Today’s workout']?.picture)"))
+        picker.get_by_role("button",name="Borders",exact=True).click()
+        picker.get_by_role("button",name="Aura + lightning",exact=True).click()
+        expect(panel).to_have_attribute("data-rim","charged")
+        if os.getenv("NEXUS_SCREENSHOTS"):
+            self.capture("55-panel-hold-borders")
+        picker.get_by_role("button",name="Cancel",exact=True).click()
+        expect(panel.locator(".ki-rim,.panel-picture")).to_have_count(0)
+        # Hold a real touchscreen contact. The release must leave the picker open.
+        cdp=self.context.new_cdp_session(p)
+        def touch(kind,points):cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":points})
+        touch("touchStart",[{"x":x,"y":y}])
+        expect(picker).to_be_visible(timeout=4500)
+        touch("touchEnd",[])
+        expect(picker).to_be_visible()
+        picker.get_by_role("button",name="Goku",exact=True).click()
+        if os.getenv("NEXUS_SCREENSHOTS"):
+            self.capture("54-panel-hold-clips")
+        picker.get_by_role("button",name="Photos",exact=True).click()
+        picker.get_by_role("button",name="Capsule Corp",exact=True).click()
+        picker.get_by_role("button",name="Apply",exact=True).click()
+        expect(picker).to_have_count(0)
+        expect(panel.locator(".panel-picture")).to_have_attribute("src","capsule-lab.webp")
+        p.reload()
+        expect(panel.locator(".panel-picture")).to_have_attribute("src","capsule-lab.webp")
+        # Moving before the three-second threshold cancels the hold.
+        p.mouse.move(x,y);p.mouse.down();p.mouse.move(x+29,y+5,steps=3)
+        p.wait_for_timeout(3100);expect(picker).to_have_count(0);p.mouse.up()
+        panel.get_by_role("button",name="Change training week and day").click()
+        expect(p.get_by_role("dialog",name="Training week & day")).to_be_visible()
+        p.get_by_label("Close",exact=True).click()
+        self.main_tab("Nutrition")
+        # A keyboard context request on a panel control opens the same compact picker.
+        panel=p.locator('#rb-screen [data-card]').filter(has=p.get_by_role("button",name="Add or edit food")).first
+        p.get_by_role("button",name="Add or edit food").focus()
+        p.keyboard.press("Shift+F10")
+        expect(picker).to_be_visible()
+        picker.get_by_role("button",name="Borders",exact=True).click()
+        picker.get_by_role("button",name="Golden aura",exact=True).click()
+        picker.get_by_role("button",name="Apply",exact=True).click()
+        expect(panel).to_have_attribute("data-rim","aura")
+        self.assertTrue(p.url.endswith("#nutrition"))
+
     def test_friends_portrait_families_and_zoom(self):
         p=self.page
         p.add_init_script("window.ChamberNative={friendsProof:()=>''}")

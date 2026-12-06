@@ -1,5 +1,9 @@
 # V1.4 review
 
+## Android 1.4.11
+
+Hold a panel for three seconds to open a small thumbnail picker on the current screen. Choose **Clips**, **Photos** or **Borders**. Tap a thumbnail to preview it on that panel, then **Apply** or **Cancel**. **Upload artwork** accepts a local image, GIF or video. [The inline picker](1.4.11-panel-picker.jpg) · [All six screens](1.4.11-mobile.jpg)
+
 ## Android 1.4.10
 
 Open **Themes → Customize** and choose the panel under **Element**. Tap one of the six **Panel clips**, or use **Card artwork** for a local image, animated GIF or video. **Border effect** offers SSJ2 lightning, Golden aura, or Golden aura + lightning. **Animate border** switches the selected effect between moving and still. **Apply theme** saves it.

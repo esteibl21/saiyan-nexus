@@ -1,5 +1,13 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.11
+- All 28 Chromium mobile regression tests and all three Android package tests passed.
+- Verified the picker stays closed at 2.45 seconds and opens after a three-second pointer hold. Touch release leaves it open. Movement cancels the pending hold, a short tap still opens the normal workout control and Shift+F10 opens the same picker from a panel control.
+- Held a panel on each of the six destinations. Clip, photo and border thumbnails previewed on that panel. Cancel restored its original artwork and border, and Apply persisted the selected photo after reload. The current page stayed open throughout.
+- Uploaded a local video through the compact picker, simulated a storage write failure, retried, and confirmed the saved upload on reload. Only the selected panel received the override.
+- Verified all three signed 14011 packages against the prior 14010 edition, including stable package IDs, signers, approval certificates and empty backup seeds. Tested changing a panel in each signed bundle with the matching older version’s workout, theme, friend and onboarding storage.
+- Matched each complete private download to the signed APK’s SHA-256 hash. Local and hosted anonymous download requests required authorization. Mobile interactions were tested with Chromium touch emulation. A physical handset was unavailable.
+
 Android 1.4.10
 - Passed all 27 mobile tests and all three signed Android package tests. Visually reviewed all six destinations with the supplied clips applied to real panels.
 - Played Goku, Buu, Masenko, Fei, Pico and Teste in the Studio panel preview. Also played the original uploaded Goku MP4. Verified muted looping, crop position, offline reload, moving and reduced-motion artwork, both still and animated border assets, and cancellation without changing the saved theme.

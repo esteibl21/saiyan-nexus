@@ -739,6 +739,177 @@ function drawDock(){
  });
 }
 
+function internArtwork(object,key,assets){
+ const image=object?.[key];
+ if(typeof image!=='string'||!image.startsWith('data:image/'))return;
+ let id=Object.keys(assets).find(k=>assets[k]===image);
+ if(!id){id='nx-art:'+(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));assets[id]=image}
+ object[key]=id;
+}
+function usedArtwork(themes,presets){
+ const used=new Set();
+ for(const theme of [...Object.values(themes||{}),...(presets||[]).map(p=>p.theme)]){
+   used.add(theme?.art);used.add(theme?.background?.art);
+   for(const style of [theme?.all,...Object.values(theme?.cards||{})])used.add(style?.picture);
+ }
+ return used;
+}
+
+const quickBorders=[
+ ['Page metal','original','none'],['Gold alloy','gold','none'],['Blue steel','blue','none'],
+ ['SSJ2 lightning','','lightning'],['Golden aura','','aura'],['Aura + lightning','','charged']
+];
+const quickPhotos=[
+ ['Highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],['Korin’s tower','korin-sanctuary.webp'],
+ ['Capsule Corp','capsule-lab.webp'],['The Lookout','lookout-terrace.webp'],['Z Fighters',reunionArt]
+];
+function quickPanel(panel) {
+ const dest=page,id=panel.dataset.card||panel.dataset.element,theme=pageTheme(dest);
+ const inherited=panel.dataset.card?theme.all:{},original=theme.cards?.[id]||{},settings={...original};
+ const dialog=el('dialog','quick-panel-picker'),title=el('h2','',id.split(' / ').at(-1));
+ title.id='panel-picker-title';dialog.setAttribute('aria-labelledby',title.id);
+ const previous=document.activeElement, tabs=el('div','quick-panel-tabs'),choices=el('div','quick-panel-options');
+ const actions=el('footer'),status=el('p','quick-panel-status');status.setAttribute('role','status');
+ const initialAttrs=new Map(['style','class','data-rim','data-rim-motion','data-border'].map(key=>[key,panel.getAttribute(key)]));
+ const originalLayers=[...panel.children].filter(n=>n.matches('.surface-art,.ki-rim'));
+ const input=el('input');input.type='file';input.accept='image/*,video/*';input.hidden=true;
+ const uploads=new Set();
+ let section='Clips',seq=0,saved=false,busy=false;
+ const close=btn('Cancel',()=>dialog.close()),apply=btn('Apply',commit,'quick-apply');
+ const upload=btn('Upload artwork',()=>input.click(),'quick-upload');
+ function restore() {
+   for(const layer of panel.querySelectorAll(':scope > .surface-art,:scope > .ki-rim'))layer.remove();
+   for(const [key,value] of initialAttrs){if(value===null)panel.removeAttribute(key);else panel.setAttribute(key,value)}
+   for(const layer of originalLayers){if(layer.matches('.surface-art'))panel.prepend(layer);else panel.append(layer)}
+ }
+ function preview(){
+   if(!panel.isConnected||dest!==page){dialog.close();return}
+   restore();
+   for(const layer of originalLayers)layer.remove();
+   panel.classList.remove('with-art');delete panel.dataset.rim;delete panel.dataset.rimMotion;delete panel.dataset.border;
+   if(original.fill||inherited?.fill)panel.style.removeProperty('background');
+   if(panel.dataset.element)panel.classList.add('styled-element');
+   applyStyle(panel,{...inherited,...settings});
+ }
+ function choose(file) {
+   settings.fill='art';settings.picture=file;
+   delete settings.pictureZoom;delete settings.pictureX;delete settings.pictureY;
+   status.textContent='';preview();drawOptions();
+ }
+ function drawOptions(){
+   choices.replaceChildren();
+   for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===section));
+   const effective={...inherited,...settings};
+   if(section==='Borders'){
+     for(const [label,border,rim] of quickBorders){
+       const swatch=el('span','quick-rim-sample rb-panel rb-frame');
+       applyStyle(swatch,{border:border||effective.border,rim,rimAnimated:false});
+       const b=btn('',()=>{
+         if(border)settings.border=border;settings.rim=rim;
+         preview();drawOptions();
+       });
+       b.setAttribute('aria-pressed',String((effective.rim||'none')===rim&&(!border||border===(effective.border||'original'))));
+       b.append(swatch,el('span','',label));choices.append(b);
+     }
+   }else{
+     for(const [label,file] of (section==='Clips'?ChamberArt.clips:quickPhotos)){
+       const b=btn('',()=>choose(file)),img=el('img');
+       img.alt='';img.src=section==='Clips'?file.replace(/\.webm$/,'.webp'):file;
+       b.setAttribute('aria-pressed',String(effective.fill==='art'&&effective.picture===file));
+       b.append(img,el('span','',label));choices.append(b);
+     }
+   }
+   upload.hidden=section==='Borders';
+ }
+ for(const name of ['Clips','Photos','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
+ function setBusy(value){busy=value;apply.disabled=value;upload.disabled=value;choices.inert=value;tabs.inert=value}
+ input.onchange=async()=>{
+   const file=input.files[0];if(!file)return;
+   const version=++seq;setBusy(true);status.textContent='Reading artwork…';
+   try{
+     const type=ChamberArt.kind(file),key=type?await ChamberArt.prepare(file,type):await compactPhoto201(file,800);
+     if(version!==seq||!dialog.open){if(type)ChamberArt.discard(key);return}
+     if(type)uploads.add(key);choose(key);
+   }catch(error){if(version===seq)status.textContent=error.message}
+   finally{if(version===seq){setBusy(false);input.value=''}}
+ };
+ async function commit(){
+   if(busy)return;setBusy(true);
+   const oldIds=ChamberArt.ids(S),required=new Set(settings.picture?[settings.picture]:[]);
+   try{
+     await ChamberArt.store(required);
+     if(!dialog.open||dest!==page)return;
+     const current=pageTheme(dest),oldThemes=S.rbThemes,oldArt=S.nexusArtwork14,assets={...oldArt};
+     const selected={...settings};internArtwork(selected,'picture',assets);
+     S.rbThemes={...oldThemes,[dest]:{...current,cards:{...current.cards,[id]:selected}}};
+     const used=usedArtwork(S.rbThemes,S.nexusPresets);
+     S.nexusArtwork14=Object.fromEntries(Object.entries(assets).filter(([k])=>used.has(k)));
+     if(!save()){S.rbThemes=oldThemes;S.nexusArtwork14=oldArt;throw Error('Could not save. Check device storage and try again.')}
+     saved=true;dialog.close();
+     const currentIds=ChamberArt.ids(S);
+     ChamberArt.remove([...oldIds].filter(k=>!currentIds.has(k))).catch(()=>{});
+   }catch(error){status.textContent=error.message||'Could not save the panel.'}
+   finally{
+     if(!saved)ChamberArt.remove([...required].filter(key=>uploads.has(key)&&!ChamberArt.ids(S).has(key))).catch(()=>{});
+     setBusy(false);
+   }
+ }
+ const reset=btn('Page style',()=>{
+   if(section==='Borders'){delete settings.rim;delete settings.rimAnimated;delete settings.border}
+   else for(const key of ['picture','fill','background','end','pictureZoom','pictureX','pictureY'])delete settings[key];
+   preview();drawOptions();
+ },'quick-reset');
+ const leave=()=>dialog.close();
+ dialog.onclose=()=>{
+   seq++;if(!saved)restore();
+   for(const key of uploads)ChamberArt.discard(key);
+   window.removeEventListener('hashchange',leave);dialog.remove();
+   if(previous?.isConnected)previous.focus({preventScroll:true});
+ };
+ const rect=panel.getBoundingClientRect();
+ dialog.dataset.side=rect.top+rect.height/2>innerHeight/2?'top':'bottom';
+ const head=el('header');head.append(title,reset);
+ actions.append(upload,close,apply);dialog.append(head,tabs,choices,input,status,actions);
+ drawOptions();document.body.append(dialog);dialog.showModal();
+ window.addEventListener('hashchange',leave);
+}
+
+function enablePanelHold() {
+ const selector='[data-card],.tiles button[data-element],.action-plate[data-element]';
+ let press=null,blockClick=false;
+ function stop(){
+   if(!press)return;
+   clearTimeout(press.timer);press.target.classList.remove('panel-holding');press=null;
+ }
+ const blocked=()=>draft||q('#rb-dialog,dialog[open],.asc11-dialog');
+ document.addEventListener('pointerdown',e=>{
+   blockClick=false;
+   if(press){stop();return}
+   if(!e.isPrimary||e.button!==0||blocked()||!shell.contains(e.target)||e.target.closest('input,textarea,select,a,[contenteditable=true]'))return;
+   const target=e.target.closest(selector);if(!target)return;
+   const timer=setTimeout(()=>{
+     if(!target.isConnected||blocked()||document.hidden){stop();return}
+     stop();blockClick=true;quickPanel(target);
+   },3000);
+   press={pointer:e.pointerId,x:e.clientX,y:e.clientY,target,timer};
+   target.classList.add('panel-holding');
+ },true);
+ document.addEventListener('pointermove',e=>{
+   if(press?.pointer===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)stop();
+ },{capture:true,passive:true});
+ for(const event of ['pointerup','pointercancel','dragstart'])document.addEventListener(event,stop,true);
+ window.addEventListener('scroll',stop,{capture:true,passive:true});
+ window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);
+ shell.addEventListener('contextmenu',e=>{if(press||blockClick)e.preventDefault()});
+ document.addEventListener('click',e=>{
+   if(blockClick&&e.detail){blockClick=false;e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ shell.addEventListener('keydown',e=>{
+   if(blocked()||!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')))return;
+   const target=e.target.closest(selector);if(target){e.preventDefault();quickPanel(target)}
+ });
+}
+
 function studio() {
  const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={}, uploads=new Set();
  tools=false;document.body.classList.remove('rb-tools');
@@ -788,15 +959,8 @@ function studio() {
    const assets = {...oldArt};
    function pack(theme) {
      const saved = copy(theme);
-     function intern(object, key) {
-       const image = object?.[key];
-       if (typeof image !== 'string' || !image.startsWith('data:image/')) return;
-       let id = Object.keys(assets).find(key => assets[key] === image);
-       if (!id) {id = 'nx-art:' + (crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)); assets[id] = image}
-       object[key] = id;
-     }
-     intern(saved,'art');intern(saved.background,'art');
-     for (const style of [saved.all,...Object.values(saved.cards || {})]) intern(style,'picture');
+     internArtwork(saved,'art',assets);internArtwork(saved.background,'art',assets);
+     for (const style of [saved.all,...Object.values(saved.cards || {})]) internArtwork(style,'picture',assets);
      return saved;
    }
    if (presetName) S.nexusPresets = [...(oldPresets || []), {name:presetName,theme:pack(draft),actionSymbols:{...studioSymbols}}];
@@ -806,11 +970,7 @@ function studio() {
      S.rbThemes = {...oldThemes};
      for (const [key,theme] of Object.entries(edits)) S.rbThemes[key] = pack(theme);
    }
-   const used = new Set();
-   for (const t of [...Object.values(S.rbThemes || {}), ...(S.nexusPresets || []).map(p => p.theme)]) {
-     used.add(t?.art);used.add(t?.background?.art);
-     for (const style of [t?.all,...Object.values(t?.cards || {})]) used.add(style?.picture);
-   }
+   const used=usedArtwork(S.rbThemes,S.nexusPresets);
    S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
    if (save()) {
      const current=ChamberArt.ids(S);
@@ -1207,7 +1367,7 @@ ChamberFriends.init({
 });
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
 render=function(){if(rendering)return;rendering=true;try{if(page!=='friends'||tools)prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
-readRoute();
+enablePanelHold();readRoute();
 window.addEventListener('hashchange', () => {
  const open = q('#rb-dialog');
  if (open) (q('.studio-head .gear', open) || q('button', open))?.click();
