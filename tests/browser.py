@@ -94,6 +94,11 @@ class MobileTests(unittest.TestCase):
         p.wait_for_selector(".hero", state="attached")
         expect(p.locator(".hero").first).to_be_hidden()
         expect(p.locator("#main")).to_be_hidden()
+        launch_art = "getComputedStyle(document.documentElement, '::before').backgroundImage"
+        p.emulate_media(reduced_motion="no-preference")
+        self.assertIn("chamber-power-up.webp", p.evaluate(launch_art))
+        p.emulate_media(reduced_motion="reduce")
+        self.assertIn("chamber-power-up-still.webp", p.evaluate(launch_art))
         p.wait_for_selector("#chamber-layout", state="attached")
         for _ in range(100):
             if held: break

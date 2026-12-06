@@ -6,6 +6,9 @@ Android 1.4.6
 - Android 15 emulator accepted in-place updates from 14005 to 14006 for all three package IDs, preserving first-install timestamps. Matching signing and approval certificates verified.
 - Tested each edition’s APK web assets with the same browser storage across the previous and updated release. Workout sets, nutrition, theme and setup persisted. Both fresh recipient editions opened Step 1.
 - Verified separate owner update, seeded owner fresh install and two clean recipient installers. Package name, signing, ZIP alignment, asset integrity, bundled classifier and seed isolation passed.
+- Confirmed the default animated artwork and the reduced-motion still while the current mobile interface was loading.
+- Removed 28 obsolete startup render calls. Across three Chromium runs per build at a 390 × 844 viewport and 4× CPU throttling, median DOMContentLoaded time fell from 5,678 ms to 2,854 ms. The complete 21-test mobile suite and all three signed-package tests passed after the change.
+- On Android 15 both signed recipient builds reached “Activate this phone” and “Share device request”. The personal build displayed the transformation, then its WebView renderer stopped on the software emulator. The native recovery button appeared and accepted a retry. A successful cold launch to the personal dashboard on a physical Android phone remains unverified.
 
 
 Chromium 156.0.8078.79
