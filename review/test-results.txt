@@ -1,5 +1,14 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.7
+- Reviewed the four original design references, the full Friends roster screenshot, and all six mobile destinations. At 320, 393 and 430 CSS pixels the artwork retained its 3:2 ratio and the title and buttons sat below it.
+- The Chromium mobile suite passed 22 tests. Friends opened from the Potara dock and the Home shortcut, kept its own active state, supported reload and Back/Forward, and redirected the 1.4.6 Progress/Friends link. Theme Studio previewed the page and the group artwork could also be selected on Home.
+- Verified the SHA-256 signing certificate, package IDs, APK alignment and approval certificate for each update against 1.4.6. Native classes were byte-identical. All three distributed updates used an empty backup seed.
+- Loaded the 1.4.6 and 1.4.7 assets from each matching signed APK with the same browser storage. Workouts, hydration, onboarding, theme settings and friend credentials persisted. A saved friend’s rank and XP opened offline through the old link.
+- The three Android package tests passed, including clean recipient setup, model and seed isolation and recognition of the sample snack package and meal. A separate synthetic personal fresh-install fixture was used for comparison.
+- The local Friends service tests passed for device proof, enrollment, consent, privacy, invite redemption, progress updates and removal.
+- The Android 15 software emulator did not complete an in-place installation check for all three editions. The UI and stored-data checks ran in Chromium with the signed APK assets. A physical Android device was unavailable.
+
 Android 1.4.6
 - Reproduced the legacy header and #main painting before the current renderer in the signed 1.4.5 personal APK assets. Slowed the renderer in 1.4.6 and verified that both stay hidden, the requested route opens, and a missing renderer offers a working retry.
 - Chromium 156 mobile suite: 21 passed, including workout/meal storage and migration, offline launch, onboarding, per-action emblems, Studio cancel/apply and the one-tap Friends dock at 320 px.
