@@ -1,5 +1,11 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.9
+- Reproduced a 29 CSS pixel strip on the custom Gohan Home portrait and the Friends illustration in 1.4.8 with a 36-pixel Android camera inset. In 1.4.9 both images begin at y=0. The menu and theme controls clear the inset.
+- Checked all six main screens at 320 × 740, 393 × 852 and 430 × 932, with simulated top insets of 0, 36 and 52 CSS pixels. At each width, the first 64 pixels of the Friends image matched the zero-inset rendering, and the illustration retained its 3:2 ratio. The saved Home theme was identical before and after navigation.
+- All 24 Chromium mobile tests and three Android package tests passed. Compared the actual 1.4.8 and 1.4.9 assets of each signed edition using the same browser storage. Workout sets, hydration, onboarding, theme settings, friend credentials and the cached friend profile persisted. Both clean recipient editions completed setup.
+- Verified Android version code 14009 for all three package IDs, matching signing and approval certificates, byte-identical native code, empty backup seeds, bundled asset integrity and ZIP alignment. Camera inset tests used Chromium. A physical handset was unavailable.
+
 Android 1.4.8
 - All 23 mobile regressions and three signed-package tests passed.
 - Two isolated mobile profiles completed invitation sharing, a prefilled request, acceptance, mutual roster updates, viewing progress and reload against the real Friends worker running locally with disposable test credentials. The hosted Friends health endpoint returned HTTP 200.

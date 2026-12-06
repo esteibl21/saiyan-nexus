@@ -1,5 +1,11 @@
 # V1.4 review
 
+## Android 1.4.9
+
+Home and Friends now draw their artwork from the top edge on Android phones with a camera cutout. The comparison shows the same Gohan portrait and Friends illustration at 393 × 852 with a simulated 36-pixel inset. The menu and theme buttons keep their clearance. Friends displays the full group illustration at its original 3:2 ratio.
+
+[Before and after](1.4.9-header-comparison.jpg) · [All six screens](1.4.9-mobile.jpg)
+
 ## Android 1.4.8
 
 Tap **Invite a friend** to share an invitation. The other person can share the message to Training Chamber or use **Add friend → Paste**. Both paths open a request for review. The inviting person accepts it in Friends. [Mobile invitation screens](1.4.8-invitations.jpg)

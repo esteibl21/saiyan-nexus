@@ -2,6 +2,8 @@
 
 ## Android review build
 
+- Android 1.4.9 restores edge-to-edge header artwork on phones with camera cutouts. Custom Home portraits and the Friends group illustration reach the top of the screen. Header buttons and titles keep their cutout clearance, and Friends keeps its full group portrait above the title.
+
 - Android 1.4.8 brings **Invite a friend** and **Add friend** to the top of Friends. Invite opens the Android share sheet in one tap. Add friend accepts a full invitation message or a code. Sharing a message directly to Training Chamber opens a prefilled request after activation and profile setup. The recipient reviews it before sending, and the inviting friend still accepts the request.
 
 - Android 1.4.7 gives Friends its own screen in the personal edition and both recipient editions. The Potara tab opens your roster directly. Existing links to Friends under Progress redirect to the new page.

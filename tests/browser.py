@@ -588,6 +588,48 @@ class MobileTests(unittest.TestCase):
         p.get_by_role("button",name="Cancel",exact=True).click()
         self.assertEqual(posted,[code,code])
 
+    def test_android_edge_to_edge_artwork(self):
+        self.context.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        p=self.page
+        p.evaluate("""() => {
+            document.documentElement.dataset.android='';
+            S.rbThemes={...S.rbThemes,home:{art:'gohan-ssj2.jpg',x:65,y:18,zoom:1,
+                background:{art:'highlands-scenery.webp',fit:'width'}}};
+            save();render();
+        }""")
+        saved=p.evaluate("JSON.stringify(S.rbThemes)")
+        scene=p.locator("#rb-screen > .scene")
+        for width,height in [(320,740),(393,852),(430,932)]:
+            p.set_viewport_size({"width":width,"height":height})
+            for name in ["Home","Training","Nutrition","Groceries","Progress","Friends"]:
+                self.main_tab(name)
+                p.evaluate("document.documentElement.style.setProperty('--chamber-cutout-top','0px')")
+                p.evaluate("document.fonts.ready")
+                image=scene.locator(".scene-art")
+                image.evaluate("img=>img.decode()")
+                if name=="Friends":
+                    strip={"x":0,"y":0,"width":width,"height":64}
+                    expected=p.screenshot(clip=strip)
+                for inset in [36,52]:
+                    with self.subTest(screen=name,width=width,inset=inset):
+                        p.evaluate("n=>document.documentElement.style.setProperty('--chamber-cutout-top',n+'px')",inset)
+                        self.assertEqual(scene.bounding_box()["y"],0)
+                        self.assertGreaterEqual(scene.locator(".gear").bounding_box()["y"],inset)
+                        if name=="Home":
+                            self.assertEqual(image.bounding_box()["y"],0)
+                            expect(image).to_have_attribute("src","gohan-ssj2.jpg")
+                        elif name=="Friends":
+                            art=scene.locator(".reunion-art").bounding_box()
+                            self.assertEqual(art["y"],0)
+                            self.assertAlmostEqual(art["width"]/art["height"],1.5,places=2)
+                            self.assertEqual(p.screenshot(clip=strip),expected)
+                        else:
+                            self.assertEqual(p.locator("#rb-screen > .environment").bounding_box()["y"],0)
+                        if width==393 and inset==36:
+                            self.capture("49-edge-"+name.lower())
+        self.assertEqual(p.evaluate("JSON.stringify(S.rbThemes)"),saved)
+
     def test_android_header_clearance(self):
         self.open()
         page = self.page
