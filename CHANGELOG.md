@@ -2,6 +2,9 @@
 
 ## Android review build
 
+- Android 1.4.7 gives Friends its own screen in the personal edition and both recipient editions. The Potara tab opens your roster directly. Existing links to Friends under Progress redirect to the new page.
+- A new Z Fighters group illustration puts Goku, Vegeta and Trunks front and center. A separate title strip keeps the artwork clear of controls. The Friends page has its own Theme Studio settings and uses the existing profiles, approvals and invitations.
+
 - Android 1.4.6 opens with a black-screen Goku silhouette, a red Kaio-ken aura and a gold Super Saiyan transformation. The current dashboard, first-run setup or activation screen appears when ready. Reduced motion uses a still image.
 - Startup now skips the old dashboard layouts while loading the workout and meal tools. The requested screen renders after those tools are ready.
 - Friends now has a dedicated Potara earrings tab in the Android dock. Theme Studio → Button icons lets you set separate symbols for Scan Food and Start/Resume Workout across pages. Choices include Goku’s 悟, Kame’s 亀, the Majin mark and a Goku portrait.

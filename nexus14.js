@@ -4,10 +4,11 @@ const artURL=path=> typeof path==='string' && path.startsWith('nx-art:') ? S.nex
 const nexus=document.documentElement.dataset.edition==='nexus',brand=nexus?'Saiyan Training Chamber':'Ascension X',q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],el=(tag,cl,txt)=>{const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;return n},btn=(txt,fn,cl='')=>{let b=el('button',cl,txt);b.type='button';b.onclick=fn;return b},num=n=>Number.isFinite(+n)?Math.round(+n*10)/10:0,fmt=n=>num(n).toLocaleString(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),pageMap={home:'home',training:'daily',nutrition:'nutritionlog',groceries:'shop',progress:'progress'},titles={home:'SAIYAN TRAINING',training:'GRAVITY CHAMBER',nutrition:'SENZU BEAN STATION',groceries:'CAPSULE CORP',progress:'TRAINING PROGRESS'};
 const shell=el('div');shell.id='rb-screen';shell.classList.add('console');if(nexus)shell.classList.add('rb-nexus');document.body.append(shell);const dock=el('div','rb-footer');dock.id='rb-dock';document.body.append(dock);const back=el('div');back.id='rb-back';const engineAnchor=document.createComment('Fitness editor');main.before(engineAnchor);document.body.classList.add('rb-mode');
 let page='home',sub={home:'Overview',training:'Today',nutrition:'Today',groceries:'Shopping List',progress:'Overview'},tools=false,draft=null,rendering=false;
+if(window.ChamberNative)pageMap.friends='friends';
 const prior=render;
 const sections = {
  home:['Overview','Tools'], training:['Today','Week','Exercises','Tools'], nutrition:['Today','Plan','Consumed','Tools'],
- groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends',...(window.ChamberNative?['Friends']:[]),'Tools']
+ groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Tools']
 };
 const toolPages={
  daily:'training',weekly:'training',training:'training',guide:'training',exercises:'training',exercise:'training',
@@ -44,6 +45,11 @@ function legacy(v,selector,push=true){
 }
 function readRoute(){
  const [p,section,tool]=location.hash.slice(1).split('/');
+ if(p==='progress' && section==='friends' && pageMap.friends){
+   history.replaceState(null,'','#friends');
+   go('friends',false);
+   return;
+ }
  if(section==='tools' && toolPages[tool]===p){legacy(tool,null,false);return}
  if(Object.hasOwn(sections,p))sub[p]=sections[p].find(key=>slug(key)===section)||sections[p][0];
  go(p,false);
@@ -142,6 +148,8 @@ const scenes={
  groceries:['Capsule','Corp','Supply division','capsule-lab.webp','capsule-lab.webp','#66c9ff'],
  progress:['Training','Progress','The Lookout','lookout-terrace.webp','lookout-terrace.webp','#97e1ff']
 };
+const reunionArt='friends-reunion.webp';
+if(pageMap.friends)scenes.friends=['Friends','','Z Fighters',reunionArt,reunionArt,'#edb765'];
 const characters=[
  ['Broly','broly.webp',72],['Beerus','beerus.webp',72],['Whis','whis.webp',74],['Vegeta','vegeta.jpg'],
  ['Goku','goku.jpg'],['Gohan · SSJ2','gohan-ssj2.jpg'],['Piccolo','piccolo.jpg'],['Trunks','trunks.jpg'],
@@ -226,7 +234,7 @@ const characterScenes={
 const originalScenes=[
  ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
  ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
- ['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
+ ['Z Fighters reunion',reunionArt],['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
  ['Tower garden','tower-garden.webp'],['Capsule hangar','capsule-hangar.webp'],
  ['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],['Gravity chamber','theme-red.jpg'],
  ['Chamber portrait','chamber-vegeta.webp'],['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],
@@ -239,6 +247,7 @@ const pagePortraits=[['Goku · Highlands','goku-header.webp'],['Vegeta · Gravit
  ['Korin · Tower','korin-header.webp'],['Bulma · Capsule Corp','bulma-header.webp']];
 function sceneBackground(t){
  const src=artURL(t.art||defaultArt()),frame=characterScene(t);
+ if(page==='friends' && src===reunionArt && !t.background?.art)return 'highlands-scenery.webp';
  return artURL(t.background?.art)||(frame?frame[1]:src);
 }
 function keepBackground(t){
@@ -302,12 +311,15 @@ function header(){
  const src=artURL(t.art||defaultArt());
  if(src==='gravity-room.webp')h.classList.add('chamber-scene');
  if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
- const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]),el('strong','',scene[1]));
+ const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]));if(scene[1])logo.append(el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
- if(t.background && !t.plain && !t.pageEnergy && t.art && !worldArt.has(src))h.classList.add('separate-portrait');
+ if(t.background && !t.plain && !t.pageEnergy && t.art && (!worldArt.has(src)||src===reunionArt))h.classList.add('separate-portrait');
  if(frame||src.startsWith('portraits/')||pagePortraits.some(([,file])=>file===src)){
    h.classList.add('framed-portrait');
    const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
+ }else if(page==='friends' && src===reunionArt){
+   h.classList.add('reunion-scene');
+   const panorama=el('div','reunion-art');panorama.append(im);h.append(panorama);
  }else h.append(im);
  h.append(logo,menuButton);
  const shortcuts = {
@@ -315,12 +327,14 @@ function header(){
    training: ['Weekly training plan', '▦', () => {openSection('Week')}],
    nutrition: ['Planned meals', '▦', () => {openSection('Plan')}],
    groceries: ['Plan meals', '+', () => {openSection('Meal Plan')}],
-   progress: ['Progress photos', '▣', () => {openSection('Photos')}]
+   progress: ['Progress photos', '▣', () => {openSection('Photos')}],
+   friends: ['Theme Studio', '✦', studio]
  };
  const [label, icon, action] = shortcuts[page];
  const shortcut = btn(icon, action, 'scene-shortcut');
  shortcut.setAttribute('aria-label', label);
- h.append(shortcut,power());
+ h.append(shortcut);
+ if(page!=='friends')h.append(power());
  if(page==='training'){
    const routine=dayRoutine(S.day),logged=routine.filter((_,i)=>log()['done'+i]).length;
    const stats=el('div','chamber-readouts');
@@ -440,7 +454,7 @@ function programDay(){
  };
  form.append(weekLabel,dayLabel,preview,apply);a.append(form);
 }
-function openFriends(){sub.progress='Friends';go('progress');}
+function openFriends(){go('friends')}
 function home(){
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
  const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
@@ -641,7 +655,12 @@ function measurementValue(key,value) {
 }
 function trend(k='weight'){const title=k==='weight'?'Body weight':'Body fat';let c=card(title+' trend',true);c.append(el('h2','',title+' trend'));let data=recent(k).slice(0,12).reverse().map(x=>({...x,value:measurementValue(k,x.value)}));if(data.length<2){c.append(el('p','rb-note','Record two measurements to see your trend.'));return c}const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('class','rb-trend');svg.setAttribute('viewBox','0 0 320 115');let lo=Math.min(...data.map(x=>x.value))-1,hi=Math.max(...data.map(x=>x.value))+1;function add(tag,a,t){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);if(t)e.textContent=t;svg.append(e)}for(let i=0;i<3;i++){let y=12+i*40;add('line',{x1:28,x2:309,y1:y,y2:y,stroke:'#345674'});add('text',{x:0,y:y+3,fill:'#d2e0ee','font-size':10},(hi-i*(hi-lo)/2).toFixed(0))}let pts=data.map((x,i)=>[30+i*275/(data.length-1),12+(hi-x.value)*80/(hi-lo)]);add('polygon',{points:'30,92 '+pts.map(p=>p.join(',')).join(' ')+' 305,92',fill:'#8066e3','fill-opacity':'.25'});add('polyline',{points:pts.map(p=>p.join(',')).join(' '),stroke:'#b79bff','stroke-width':2.5,fill:'none'});const readout=el('small','');pts.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:6,fill:'#54d5ef',stroke:'#eee0ff'});const dot=svg.lastChild;dot.setAttribute('tabindex','0');const label=data[i].key+' · '+fmt(data[i].value)+' '+measurementUnit(k);dot.setAttribute('aria-label',label);dot.onclick=dot.onfocus=()=>readout.textContent=label});c.append(svg,readout);return c}
 function galleryCard(){let c=card('Progress photos',true),r=el('div','rb-row rb-between');r.append(el('h2','','Transformation'),btn('View all ›',()=>gallery19(),'rb-link'));c.append(r);let grid=el('div','rb-photos');for(const label of ['Front','Side','Back'])grid.append(btn('＋\n'+label,()=>gallery19()));c.append(grid);try{const req=chamberDatabase(nexus?'saiyanNexusPhotos17':'ascensionXPhotos17',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos',{keyPath:'id'});req.onsuccess=()=>{const db=req.result,tx=db.transaction('photos','readonly'),get=tx.objectStore('photos').getAll();get.onsuccess=()=>{const photos=get.result.sort((a,b)=>b.date.localeCompare(a.date));if(!grid.isConnected)return;for(const [i,pose] of ['Front','Side','Back'].entries()){const photo=photos.find(x=>x.pose===pose);if(photo&&/^data:image\//.test(photo.data)){const image=el('img');image.src=artURL(photo.data);image.alt=pose+' · '+photo.date;image.onclick=()=>gallery19();const button=grid.children[i];button.replaceChildren(image);button.setAttribute('aria-label','Open '+pose+' progress photo')}}};tx.oncomplete=()=>db.close()}}catch(e){}return c}
-function progress(){tabs(['Overview','Photos','Trends',...(window.ChamberNative?['Friends']:[])]);if(sub.progress==='Friends'){const panel=card('Friends',true);shell.append(panel);ChamberFriends.mount(panel);return;}if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+function friends(){
+ const panel=card('Friends',true);
+ shell.append(panel);
+ ChamberFriends.mount(panel,{preview:!!draft});
+}
+function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){
@@ -671,20 +690,22 @@ function draw(){
  const t=draft||pageTheme(page);shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';
  backdrop();header();
  if(tools){
-   const entry=toolGroups[page].find(([,route])=>route===view);
+   const entry=toolGroups[page]?.find(([,route])=>route===view);
    // The engine adds shared reference panels before its destination-specific guide.
    const guide=main.querySelector(':scope > section.guide');
    if(guide)main.prepend(guide);
    back.replaceChildren(btn('‹ '+page[0].toUpperCase()+page.slice(1),()=>go(page)),el('h2','plate-title',entry?.[0]||'Exercise library'));
    shell.append(back,main);
  }else if(sub[page]==='Tools')featurePage();
- else ({home,training,nutrition,groceries,progress})[page]();
- elements();drawDock();ChamberFriends.trainChanged();
+ else ({home,training,nutrition,groceries,progress,friends})[page]();
+ elements();drawDock();if(!draft)ChamberFriends.trainChanged();
+}
+function navArtwork(destination,index){
+ return destination==='friends'?'friends-potara.webp':artURL('nav'+index+'.jpg');
 }
 function drawDock(){
  const entries=Object.keys(pageMap);
- if(window.ChamberNative)entries.push('friends');
- const active=page==='progress'&&!tools&&sub.progress==='Friends'?'friends':page;
+ const active=page;
  dock.classList.toggle('with-friends',entries.includes('friends'));
  dock.replaceChildren();
  entries.forEach((destination,i)=>{
@@ -693,12 +714,11 @@ function drawDock(){
      if(modal?.matches('.nx-session,.studio-dialog'))(q('.studio-head .gear',modal)||q('button',modal))?.click();
      if(modal?.isConnected)modal.remove();
      if(active!==destination)window.ascShortcut?.(b);
-     if(destination==='friends'){openFriends();return}
-     if(sub[destination]==='Tools'||(destination==='progress'&&sub.progress==='Friends'))sub[destination]=sections[destination][0];
+     if(sub[destination]==='Tools')sub[destination]=sections[destination][0];
      go(destination);
    },destination===active?'rb-selected':'');
    const icon=el('img','rb-nav-art');
-   icon.src=destination==='friends'?'friends-potara.webp':artURL('nav'+i+'.jpg');
+   icon.src=navArtwork(destination,i);
    icon.alt='';icon.draggable=false;
    b.append(icon,el('span','',destination[0].toUpperCase()+destination.slice(1)));
    b.setAttribute('aria-current',destination===active?'page':'false');
@@ -739,7 +759,7 @@ function studio() {
    target = 'all';
    rebuild();
  }
- // Store uploaded images once, including when a theme is applied to all five screens.
+ // Store uploaded images once, including when a theme is applied to all screens.
  function persist(presetName) {
    const oldThemes = S.rbThemes, oldPresets = S.nexusPresets, oldArt = S.nexusArtwork14;
    const oldSymbols = S.actionSymbols;
@@ -902,8 +922,9 @@ function studio() {
    gallery.append(familyPage);list.before(gallery);
    a.append(el('small','kicker','Themed navigation preview'));
    const nav = el('div','studio-nav');
+   nav.classList.toggle('with-friends',!!pageMap.friends);
    Object.keys(scenes).forEach((p,i) => {
-     const b=btn('',()=>switchPage(p)); const icon=el('img'); icon.src='nav'+i+'.jpg'; icon.alt='';
+     const b=btn('',()=>switchPage(p)); const icon=el('img'); icon.src=navArtwork(p,i); icon.alt='';
      b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1))); b.setAttribute('aria-pressed',String(page===p)); nav.append(b);
    });
    a.append(nav);
@@ -979,7 +1000,7 @@ function studio() {
    art.append(cropPreview,el('small','','Drag the scene to position it. Pinch or use Zoom to crop.'));
    const cropControls={};
    function beginPortraitEdit() {
-     if(!q('.framed-portrait,.separate-portrait',shell))return;
+     if(!q('.framed-portrait,.separate-portrait,.reunion-scene',shell))return;
      keepBackground(draft);draft.panOrigin??={x:draft.x??sceneX(draft),y:draft.y??sceneY(draft)};
    }
    function range(label,key,min,max,step,object,initial,parent,update) {
@@ -1023,13 +1044,13 @@ function studio() {
        layoutPortrait(img,draft);
        if(bg)applyBackdropCrop(bg,draft);
      }
-     cropControls.y.min=q('.framed-portrait,.separate-portrait',shell)?-100:0;
+     cropControls.y.min=q('.framed-portrait,.separate-portrait,.reunion-scene',shell)?-100:0;
      for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:worldArt.has(artURL(draft.art||defaultArt()))?100:67}))cropControls[key].value=draft[key]??value;
    }
    function refresh() {
      draw();
      const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
-     const frame=q('.framed-portrait,.separate-portrait',clone);
+     const frame=q('.framed-portrait,.separate-portrait,.reunion-scene',clone);
      cropPreview.dataset.world=String(!!(frame||draft.background)&&shell.dataset.world==='true');
      cropPreview.dataset.widthFit=q('.environment',clone).dataset.widthFit;
      cropPreview.dataset.worldCrop=String(!frame&&shell.dataset.world==='true');
@@ -1135,7 +1156,7 @@ ChamberFriends.init({
    workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
 });
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
-render=function(){if(rendering)return;rendering=true;try{prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
+render=function(){if(rendering)return;rendering=true;try{if(page!=='friends'||tools)prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
 readRoute();
 window.addEventListener('hashchange', () => {
  const open = q('#rb-dialog');

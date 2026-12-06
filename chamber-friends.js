@@ -130,8 +130,7 @@ window.ChamberFriends = (() => {
       pages.replaceChildren(prev,node('span','',(page+1)+' / '+count),next);pages.hidden=count===1;
     }
     search.oninput=()=>{page=0;choices();};picker.append(search,grid,pages);choices();
-    box.append(node('h3','',local.enabled?'Edit friend profile':'Your friend profile'),
-      labelField('Nickname',name),picker,
+    box.append(labelField('Nickname',name),picker,
       node('p','friend-note','Accepted friends can see your Saiyan form, XP, program week and completed workout counts.'));
     const submit=node('button','friend-primary',local.enabled?'Save profile':'Enable Friends');submit.type='submit';box.append(submit);
     const choose=button('Choose owner key',()=>window.ChamberNative?.friendsOwnerKey(),'friends-key');
@@ -199,7 +198,8 @@ window.ChamberFriends = (() => {
   function render(){
     if(!host)return;
     host.replaceChildren();host.classList.add('friends-panel');
-    const title=node('h2','','Friends');host.append(title);
+    const heading=edit?'Edit friend profile':local.enabled?'Training partners':'Your friend profile';
+    host.append(node('h2','plate-title',heading));
     if(!window.ChamberNative?.friendsProof){host.append(node('p','','Open your Android edition to connect with friends.'));return;}
     if(!local.enabled||edit)host.append(editProfile());
     else{
@@ -215,7 +215,7 @@ window.ChamberFriends = (() => {
     }
     const status=node('p','friends-status',statusText);status.setAttribute('role','status');host.append(status);
   }
-  function mount(element){host=element;edit=false;details='';render();schedule(true);}
+  function mount(element,{preview=false}={}){host=element;edit=false;details='';render();if(!preview)schedule(true);}
   function init(config){options=config;setInterval(()=>{if(local.enabled&&!document.hidden)schedule(true);},60000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}

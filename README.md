@@ -16,7 +16,7 @@ For a local APK build, install the Android 35 platform and Build Tools 35.0.0, a
 
 ## Friends on Android
 
-Tap **Friends** in the Android bottom navigation, choose a nickname and character portrait, then tap **Enable Friends**. The personal edition uses your existing owner key. A recipient uses their activated installation.
+Tap the Potara earrings labeled **Friends** in the Android bottom navigation. This opens the Z Fighters group portrait and your training partners. The star beside the Friends title opens Theme Studio for that page. On your first visit, choose a nickname and character portrait, then tap **Enable Friends**. The personal edition uses your existing owner key. A recipient uses their activated installation.
 
 One person chooses **Invites & sharing → Create friend invite → Share invite**. Their partner pastes the code into **Add with invite code** and taps **Send request**. The person who made the invite taps **Accept** under Requests. Each invite is valid for one request and expires after seven days.
 

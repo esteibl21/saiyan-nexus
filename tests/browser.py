@@ -158,7 +158,7 @@ class MobileTests(unittest.TestCase):
         self.main_tab("Friends")
         expect(p.locator(".friends-panel")).to_be_visible()
         expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
-        self.assertTrue(p.url.endswith("#progress/friends"))
+        self.assertTrue(p.url.endswith("#friends"))
         self.assertTrue(p.locator("#rb-dock button").evaluate_all("buttons=>buttons.length===6 && buttons.every(b=>b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().height>=44)"))
         self.capture("37-friends-tab")
         self.main_tab("Progress")
@@ -166,6 +166,46 @@ class MobileTests(unittest.TestCase):
         expect(p.locator(".friends-panel")).to_have_count(0)
         p.go_back()
         expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
+        p.go_forward()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page","progress")
+
+    def test_friends_destination_and_theme(self):
+        p = self.page
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open("progress/friends")
+        expect(p).to_have_url(re.compile(r"#friends$"))
+        screen = p.locator("#rb-screen")
+        for width in [320,393,430]:
+            p.set_viewport_size({"width":width,"height":839})
+            expect(screen).to_have_attribute("data-page","friends")
+            expect(screen.get_by_role("heading",level=1)).to_have_text("Friends")
+            expect(screen.get_by_role("button",name="Enable Friends")).to_be_visible()
+            expect(screen.get_by_role("button",name="Trends",exact=True)).to_have_count(0)
+            image = screen.locator(".reunion-art img")
+            self.assertEqual(image.evaluate("async img=>{await img.decode();return img.naturalWidth}"),1536)
+            self.assertTrue(screen.evaluate("""s=>{
+                const rect=q=>s.querySelector(q).getBoundingClientRect();
+                const art=rect('.reunion-art');
+                return Math.abs(art.width/art.height-1.5)<.02 && art.bottom<=rect('.wordmark').top
+                    && art.bottom<=rect('.gear').top && art.bottom<=rect('.scene-shortcut').top
+            }"""))
+            self.fit()
+        screen.get_by_role("button",name="Theme Studio").click()
+        expect(p.locator(".studio-nav [aria-pressed=true]")).to_have_text("Friends")
+        expect(p.locator(".mini-page .reunion-art img")).to_be_visible()
+        p.get_by_label("Close Theme Studio").click()
+        p.reload()
+        expect(screen).to_have_attribute("data-page","friends")
+        self.main_tab("Progress")
+        expect(screen.get_by_role("button",name="Trends",exact=True)).to_be_visible()
+        expect(screen.locator(".friends-panel")).to_have_count(0)
+        expect(screen.get_by_role("button",name="Friends",exact=True)).to_have_count(0)
+        p.evaluate("S.rbThemes={...S.rbThemes,home:{art:'friends-reunion.webp'}};save()")
+        self.main_tab("Home")
+        expect(screen.locator(".environment")).to_have_css("background-image",re.compile("friends-reunion"))
+        p.evaluate("S.rbThemes.home.background={art:'highlands-scenery.webp'};save();render()")
+        expect(screen.locator(".scene-art")).to_have_css("opacity","1")
+        expect(screen.locator(".scene-art")).to_have_attribute("src","friends-reunion.webp")
 
     def test_dashboard_and_navigation(self):
         self.open()
@@ -705,6 +745,7 @@ class MobileTests(unittest.TestCase):
         self.assertTrue(p.evaluate("S.setup13"))
 
     def test_mobile_screens(self):
+        self.page.add_init_script("window.ChamberNative={friendsProof:()=>''}")
         self.open()
         p=self.page
         # Representative saved fitness records, confined to this test browser.
