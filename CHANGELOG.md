@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.15
+
+- Repaired the transparency in Future Trunks’s trousers in the charging and Super Saiyan poses. The dark folds now stay opaque as the aura moves behind him.
+- The Creatine panel now uses the Nutrition frame and keeps its background artwork and border effect when you log a dose or edit the amount. [Trunks and Creatine screenshots](review/1.4.15-fixes.jpg)
+- Home has one-tap **Profile** and **Settings** shortcuts beneath the character artwork. Both are also at the top of Menu. On Android, Profile opens your nickname and portrait, with a link to your training goals. Settings opens directly to the loading-screen shortcut. [Home screenshot](review/1.4.15-shortcuts.jpg)
+
 ## Android 1.4.14
 
 - In **Nutrition → Today → Creatine → Edit amount**, enter grams for the selected day. **Use as my default amount** applies that amount to unlogged days. Previously checked entries retain their recorded dose.

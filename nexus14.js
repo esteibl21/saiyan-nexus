@@ -84,6 +84,16 @@ function restoreField(onChoose) {
  input.type='file';input.accept='application/json,.json';
  input.onchange=e=>{if(input.files.length){onChoose?.();restore(e)}};label.append(input);return label;
 }
+function accountShortcuts(onChoose) {
+ const row=el('div','account-shortcuts');
+ row.setAttribute('role','group');row.setAttribute('aria-label','Account shortcuts');
+ for(const [label,mark,action] of [['Profile','◎',openMyProfile],['Settings','⚙︎',openProfileSettings]]){
+   const button=btn(label,()=>{onChoose?.();action()});
+   const icon=el('span','',mark);icon.setAttribute('aria-hidden','true');button.prepend(icon);
+   row.append(button);
+ }
+ return row;
+}
 function menu(){
  const {d,a}=dialog(brand+' · V1.4'),grid=el('div','rb-menu-grid');
  for(const [group,items] of Object.entries(toolGroups)){
@@ -97,7 +107,7 @@ function menu(){
    }
  }
  grid.prepend(btn('Customize a panel',()=>{d.remove();pickPanelByName()}));
- a.append(grid,restoreField(()=>d.remove()));
+ a.append(accountShortcuts(()=>d.remove()),grid,restoreField(()=>d.remove()));
 }
 function featurePage(){
  tabs(sections[page]);
@@ -532,6 +542,7 @@ function programDay(){
 }
 function openFriends(){go('friends')}
 function home(){
+ shell.append(accountShortcuts());
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
  const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
  summary.append(date,el('h2','',days[S.day]+' · '+dayName(S.day)),bar(routine.filter((_,i)=>log()['done'+i]).length,routine.length));
@@ -1018,7 +1029,7 @@ function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'
   log().hiddenMealSlots=hidden.filter(k=>k!==slot[1]);if(!save()){log().hiddenMealSlots=hidden;return}render();
  }));
  meals.append(restore);
-}shell.append(meals);if(currentPlans201().some(p=>Number(p.day)===S.day))shell.append(scheduledMeals(S.day,false));const supplement=card('Creatine');supplement.innerHTML=creatineTracker();shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
+}shell.append(meals);if(currentPlans201().some(p=>Number(p.day)===S.day))shell.append(scheduledMeals(S.day,false));const supplement=card('Creatine',true);supplement.insertAdjacentHTML('beforeend',creatineTracker());shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
 function pantryView(){
  const c=card('Pantry inventory',true),recipes=recipesFor201(),parts=new Map();
  for(const r of recipes)for(const p of recipeParts201(r))parts.set(ingredientId201(p),p);
@@ -1058,13 +1069,24 @@ function exercisePicture(name){
  const demo = el('exercise-demo'); demo.setAttribute('name', name); return demo;
 }
 function mealPicture(slot,r){if(!r)return null;let idx=-1;const name=String(r[0]||'').toLowerCase();if(slot[1]==='shakeChoice'){idx=12+Math.max(0,Math.min(2,slot[3].indexOf(r)))}else if(/snack|extra/i.test(slot[0])&&/snack mix/i.test(name))idx=15;else{idx=D.names.findIndex(n=>String(n).toLowerCase()===name);if(idx<0)idx=D.names.findIndex(n=>name.includes(String(n).toLowerCase())&&String(n).length>7)}let src=/hard.shell beef tacos/i.test(name)?'art/tacos.webp':idx>=0?photoAssets[idx]:null;if(!src){if(/breakfast/i.test(slot[0])&&/egg/i.test(name))src='r4-food0.jpg';else if(/chicken/i.test(name)&&/potato/i.test(name))src='r4-food1.jpg';else if(/steak/i.test(name))src='r4-food3.jpg'}if(!src)return null;let im=el('img','nx-mealpic');im.src=artURL(src);im.alt='Illustrative serving: '+r[0];return im}
+function openMyProfile(){
+ if(!window.ChamberNative?.friendsProof){openTrainingGoals();return}
+ openFriends();ChamberFriends.editSelf();
+}
+function openTrainingGoals(){
+ const modal=openProfileSettings();
+ const goals=q('#personal11',modal).closest('details');
+ goals.open=true;goals.scrollIntoView({block:'start'});
+}
 function openProfileSettings(){
  q('.hero .asc-settings')?.click();
  const modal=q('.hud-settings');
  if(modal&&!q('.launch-settings-shortcut',modal)){
    const button=btn('Loading screens',()=>{modal.hidden=true;document.body.style.overflow='';effectSettings()},'launch-settings-shortcut');
-   q('header',modal)?.after(button);
+   modal.prepend(q('header',modal),button);
  }
+ modal.scrollTop=0;
+ return modal;
 }
 function effectSettings(){const {a,d}=dialog('Screen effects & sound');window.ChamberLaunch.settings(a);a.append(el('p','rb-note','Volume applies to the entry cue and tab effects. Choose Saved navigation effect to use your fighter’s sound on the bottom tabs.'));for(const [id,label] of [['power-work','Workout fighter'],['power-mode','Workout effect'],['power-nav','Navigation fighter'],['power-navmode','Navigation effect'],['power-volume','Volume'],['power-visual','Visual energy aura']]){const orig=document.getElementById(id);if(!orig)continue;const field=orig.cloneNode(true);field.removeAttribute('id');field.value=orig.value;field.checked=orig.checked;const lab=el('label','',label);lab.append(field);field.onchange=()=>{orig.value=field.value;orig.checked=field.checked;orig.dispatchEvent(new Event('change',{bubbles:true}))};a.append(lab)}a.append(btn('Preview workout effect',()=>window.ascAchievement?.('preview',a)),btn('Preview navigation effect',()=>ChamberLaunch.navigation(a)),btn('Advanced audio & imported clips',()=>{d.remove();legacy(pageMap[page]);q('.asc-settings')?.click()}))}
 function previousSets(name){let entries=Object.entries(S.logs||{}).sort((a,b)=>{const [w,d]=a[0].split('-').map(Number),[x,y]=b[0].split('-').map(Number);return x-w||y-d});for(const [k,l] of entries){const [w,d]=k.split('-').map(Number);if(w>S.week||(w===S.week&&d>=S.day))continue;let i=dayRoutine(d,w).findIndex(r=>r[0]===name);if(i<0)continue;let sets=(l['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r));if(sets.length)return sets;const match=String(l['lift'+i]||'').match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+)/i);if(match)return [{w:+match[1],r:+match[2]}]}return []}
@@ -1831,7 +1853,7 @@ function studio() {
  rebuild();
 }
 ChamberFriends.init({
- openFriends,characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
+ openFriends,openTrainingGoals,characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
  summary:()=>{const rows=allStats(),completed=rows.filter(r=>r.complete);return {xp:scoreInfo(rows).xp,week:S.week,
    workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
 });

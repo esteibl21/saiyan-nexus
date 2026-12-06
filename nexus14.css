@@ -403,6 +403,14 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
 #rb-dialog .button-symbols button { display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:54px;padding:4px 1px; }
 #rb-dialog .button-symbols button[aria-pressed=true] { border-color:#ffcc60;background:#43301c; }
 .dashboard-links { display: flex; justify-content: center; gap: 18px; }
+.account-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.console > .account-shortcuts { position:relative; margin:4px 0 6px; }
+:is(.console,#rb-dialog) .account-shortcuts button {
+  display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px;
+  padding:5px 10px; font-size:14px; font-weight:700; color:#fff0d5;
+  background:linear-gradient(165deg,#203346,#0a1523); border:1px solid #758494; border-radius:7px 2px;
+}
+.account-shortcuts button span { color:#ffcf75; font:20px/1 system-ui; }
 .console .dashboard-links button { padding: 3px 8px; border: 0; color: #e0cead; font-size: 12px; background: #08142799; }
 .console [data-card="Exercise list"],.console [data-card="Meals today"] {
   padding: 7px 8px 9px; margin-block: 5px; --frame-width: 7px; --surface: #0b1627;
@@ -980,5 +988,7 @@ dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-ro
 .fast-elapsed{display:block;font-size:1.6rem;color:#ffd87b;font-variant-numeric:tabular-nums}
 .fast-history summary{cursor:pointer}
 
+[data-card="Creatine"] > .surface-art{background-color:#0c182a}
+[data-card="Creatine"].with-art .creatine-tracker label{text-shadow:0 1px 3px #000,0 0 6px #06101e}
 .creatine-tracker{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
 .creatine-tracker label{display:inline-flex;align-items:center;gap:.45rem}

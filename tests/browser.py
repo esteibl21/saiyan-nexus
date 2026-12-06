@@ -138,6 +138,21 @@ class MobileTests(unittest.TestCase):
                 self.assertLess(y+(1464-800)*scale,skip["y"])
         p.get_by_role("button",name="Skip",exact=True).click()
 
+    def test_creatine_theme_background_survives_render(self):
+        self.open("nutrition")
+        p=self.page
+        card=p.locator('#rb-screen [data-card="Creatine"]')
+        self.assertNotEqual(card.evaluate("c=>getComputedStyle(c).backgroundImage"),"none")
+        p.evaluate("""S.rbThemes={nutrition:{all:{fill:'art',picture:'motion-art/masenko.webm',rim:'charged'}}};save();render()""")
+        for _ in range(2):
+            expect(card.locator(":scope > .surface-art > .panel-picture")).to_have_count(1)
+            expect(card.locator(":scope > .ki-rim")).to_have_count(1)
+            card.get_by_role("checkbox").click()
+        p.reload()
+        expect(card.get_by_role("button",name="Edit amount")).to_be_visible()
+        expect(card.locator(".surface-art")).to_have_count(1)
+        self.assertEqual(card.locator(".surface-art").evaluate("n=>getComputedStyle(n).backgroundColor"),"rgb(12, 24, 42)")
+
     def test_creatine_amount_per_day_and_default(self):
         self.open("nutrition")
         p=self.page
@@ -338,6 +353,41 @@ class MobileTests(unittest.TestCase):
         p.evaluate("S.rbThemes.home.background={art:'highlands-scenery.webp'};save();render()")
         expect(screen.locator(".scene-art")).to_have_css("opacity","1")
         expect(screen.locator(".scene-art")).to_have_attribute("src","friends-reunion.webp")
+
+    def test_account_shortcuts(self):
+        p=self.page
+        self.open()
+        shortcuts=p.get_by_role("group",name="Account shortcuts")
+        for width in (320,393,430):
+            p.set_viewport_size({"width":width,"height":760})
+            for label in ("Profile","Settings"):
+                button=shortcuts.get_by_role("button",name=label,exact=True)
+                expect(button).to_be_in_viewport()
+                self.assertGreaterEqual(button.bounding_box()["height"],44)
+            self.assertGreaterEqual(shortcuts.bounding_box()["y"],
+                                    p.locator("#rb-screen .wordmark").bounding_box()["y"]+
+                                    p.locator("#rb-screen .wordmark").bounding_box()["height"])
+        shortcuts.get_by_role("button",name="Profile",exact=True).click()
+        expect(p.locator("#personal11").get_by_label("Fitness goal")).to_be_in_viewport()
+        shortcuts_settings=p.locator(".hud-settings")
+        p.locator("#hudClose").click()
+        shortcuts.get_by_role("button",name="Settings",exact=True).click()
+        loading=shortcuts_settings.get_by_role("button",name="Loading screens")
+        expect(loading).to_be_in_viewport()
+        loading.click()
+        expect(p.get_by_label("Loading screen",exact=True)).to_be_visible()
+        p.get_by_role("button",name="Close",exact=True).click()
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        p.reload()
+        shortcuts.get_by_role("button",name="Profile",exact=True).click()
+        expect(p.locator(".friend-editor").get_by_label("Nickname")).to_be_in_viewport()
+        p.get_by_role("button",name="Training goals",exact=True).click()
+        expect(p.locator("#personal11")).to_be_in_viewport()
+        p.locator("#hudClose").click()
+        self.main_tab("Training")
+        p.locator("#rb-screen").get_by_role("button",name="Menu",exact=True).click()
+        p.get_by_role("dialog").get_by_role("button",name="Settings",exact=True).click()
+        expect(loading).to_be_in_viewport()
 
     def test_dashboard_and_navigation(self):
         self.open()

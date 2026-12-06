@@ -273,6 +273,7 @@ window.ChamberFriends = (() => {
     const choose=button('Choose owner key',()=>window.ChamberNative?.friendsOwnerKey(),'friends-key');
     choose.hidden=true;box.append(choose);
     if(local.enabled)box.append(button('Cancel',()=>{edit=false;render();}));
+    box.append(button('Training goals',options.openTrainingGoals));
     box.onsubmit=async e=>{
       e.preventDefault();if(!name.value.trim())return name.focus();submit.disabled=true;
       const settings={name:name.value.trim(),icon:selected,crop};
@@ -411,10 +412,14 @@ window.ChamberFriends = (() => {
       }));host.append(manage,button('Refresh',actionCall(sync)));
     }
   }
+  function editSelf(){
+    edit=!!local.enabled;render();
+    host?.scrollIntoView({block:'start'});
+  }
   function mount(element,{preview=false}={}){host=element;edit=false;details='';render();if(!preview)schedule(true);}
   function init(config){options=config;setInterval(()=>{if(local.enabled&&!document.hidden)schedule(true);},60000);
     window.addEventListener('chamberfriendinvite',receiveInvite);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}
-  return {rank,badge,init,mount,trainChanged,characterFamilies,viewArt};
+  return {rank,badge,init,mount,editSelf,trainChanged,characterFamilies,viewArt};
 })();
