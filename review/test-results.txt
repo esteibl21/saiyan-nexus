@@ -1,0 +1,109 @@
+Saiyan Training Chamber V1.4 · Android review
+
+Android 1.4.9
+- Reproduced a 29 CSS pixel strip on the custom Gohan Home portrait and the Friends illustration in 1.4.8 with a 36-pixel Android camera inset. In 1.4.9 both images begin at y=0. The menu and theme controls clear the inset.
+- Checked all six main screens at 320 × 740, 393 × 852 and 430 × 932, with simulated top insets of 0, 36 and 52 CSS pixels. At each width, the first 64 pixels of the Friends image matched the zero-inset rendering, and the illustration retained its 3:2 ratio. The saved Home theme was identical before and after navigation.
+- All 24 Chromium mobile tests and three Android package tests passed. Compared the actual 1.4.8 and 1.4.9 assets of each signed edition using the same browser storage. Workout sets, hydration, onboarding, theme settings, friend credentials and the cached friend profile persisted. Both clean recipient editions completed setup.
+- Verified Android version code 14009 for all three package IDs, matching signing and approval certificates, byte-identical native code, empty backup seeds, bundled asset integrity and ZIP alignment. Camera inset tests used Chromium. A physical handset was unavailable.
+
+Android 1.4.8
+- All 23 mobile regressions and three signed-package tests passed.
+- Two isolated mobile profiles completed invitation sharing, a prefilled request, acceptance, mutual roster updates, viewing progress and reload against the real Friends worker running locally with disposable test credentials. The hosted Friends health endpoint returned HTTP 200.
+- The Android parser passed eight cases for bare codes, complete messages, lowercase text, repeated or ambiguous codes and malformed input. Android sharing and manual or clipboard paste each require explicit request submission.
+- Verified each signed APK's package ID, signing and approval certificates, share-target manifest and empty private seed. The bundled mobile UI retained the 1.4.7 fitness profile, theme, onboarding and cached friend list. A pending invitation survived new-recipient setup in the bundled UI.
+- Verified exact SHA-256 hashes for all three private downloads. The anonymous public-facing check required owner sign-in for each file.
+- Android 15 installed all three signed updates over 1.4.6 and retained the original first-install timestamps. Android resolved shared text invitations to each edition. The messaging handoff on a physical phone remains untested.
+
+Android 1.4.7
+- Reviewed the four original design references, the full Friends roster screenshot, and all six mobile destinations. At 320, 393 and 430 CSS pixels the artwork retained its 3:2 ratio and the title and buttons sat below it.
+- The Chromium mobile suite passed 22 tests. Friends opened from the Potara dock and the Home shortcut, kept its own active state, supported reload and Back/Forward, and redirected the 1.4.6 Progress/Friends link. Theme Studio previewed the page and the group artwork could also be selected on Home.
+- Verified the SHA-256 signing certificate, package IDs, APK alignment and approval certificate for each update against 1.4.6. Native classes were byte-identical. All three distributed updates used an empty backup seed.
+- Loaded the 1.4.6 and 1.4.7 assets from each matching signed APK with the same browser storage. Workouts, hydration, onboarding, theme settings and friend credentials persisted. A saved friend’s rank and XP opened offline through the old link.
+- The three Android package tests passed, including clean recipient setup, model and seed isolation and recognition of the sample snack package and meal. A separate synthetic personal fresh-install fixture was used for comparison.
+- The local Friends service tests passed for device proof, enrollment, consent, privacy, invite redemption, progress updates and removal.
+- The Android 15 software emulator did not complete an in-place installation check for all three editions. The UI and stored-data checks ran in Chromium with the signed APK assets. A physical Android device was unavailable.
+
+Android 1.4.6
+- Reproduced the legacy header and #main painting before the current renderer in the signed 1.4.5 personal APK assets. Slowed the renderer in 1.4.6 and verified that both stay hidden, the requested route opens, and a missing renderer offers a working retry.
+- Chromium 156 mobile suite: 21 passed, including workout/meal storage and migration, offline launch, onboarding, per-action emblems, Studio cancel/apply and the one-tap Friends dock at 320 px.
+- Android 15 emulator accepted in-place updates from 14005 to 14006 for all three package IDs, preserving first-install timestamps. Matching signing and approval certificates verified.
+- Tested each edition’s APK web assets with the same browser storage across the previous and updated release. Workout sets, nutrition, theme and setup persisted. Both fresh recipient editions opened Step 1.
+- Verified separate owner update, seeded owner fresh install and two clean recipient installers. Package name, signing, ZIP alignment, asset integrity, bundled classifier and seed isolation passed.
+- Confirmed the default animated artwork and the reduced-motion still while the current mobile interface was loading.
+- Removed 28 obsolete startup render calls. Across three Chromium runs per build at a 390 × 844 viewport and 4× CPU throttling, median DOMContentLoaded time fell from 5,678 ms to 2,854 ms. The complete 21-test mobile suite and all three signed-package tests passed after the change.
+- Android 15 showed the transformation and both recipient activation screens. On the software emulator the personal build stopped inside Android System WebView before Home. The 124.0 renderer also stopped on an independent single-heading test page, before its first script. The app offered a working retry after the renderer exit. A signed WebView 133 update and an alternate virtual CPU reproduced a native WebView stop. A physical Android cold launch to Home remains the outstanding release check.
+
+
+Chromium 156.0.8078.79
+test_add_remove_restore_today (__main__.MobileTests.test_add_remove_restore_today) ... ok
+test_background_artwork (__main__.MobileTests.test_background_artwork) ... ok
+test_character_framing (__main__.MobileTests.test_character_framing) ... ok
+test_character_roster_and_scan_actions (__main__.MobileTests.test_character_roster_and_scan_actions) ... ok
+test_dashboard_and_navigation (__main__.MobileTests.test_dashboard_and_navigation) ... ok
+test_gallery_measurements_and_settings (__main__.MobileTests.test_gallery_measurements_and_settings) ... ok
+test_guided_training (__main__.MobileTests.test_guided_training) ... ok
+test_library_custom_video_and_backups (__main__.MobileTests.test_library_custom_video_and_backups) ... ok
+test_meals_shopping_and_pantry (__main__.MobileTests.test_meals_shopping_and_pantry) ... ok
+test_mobile_screens (__main__.MobileTests.test_mobile_screens) ... ok
+test_new_user_setup_and_preview (__main__.MobileTests.test_new_user_setup_and_preview) ... ok
+test_offline_asset_inventory (__main__.MobileTests.test_offline_asset_inventory) ... ok
+test_studio (__main__.MobileTests.test_studio) ... ok
+test_studio_gestures_presets_and_storage_failure (__main__.MobileTests.test_studio_gestures_presets_and_storage_failure) ... ok
+test_v131_upgrade_offline (__main__.MobileTests.test_v131_upgrade_offline) ... ok
+test_v14_update_with_open_workout (__main__.MobileTests.test_v14_update_with_open_workout) ... ok
+test_worlds_and_feature_navigation (__main__.MobileTests.test_worlds_and_feature_navigation) ... ok
+Ran 17 tests in 157.187s
+OK
+
+test_api_validation_and_manual_search (__main__.ScannerTests.test_api_validation_and_manual_search) ... ok
+test_camera_denied_and_upstream_failure (__main__.ScannerTests.test_camera_denied_and_upstream_failure) ... ok
+test_expanded_meal_library (__main__.ScannerTests.test_expanded_meal_library) ... ok
+test_lays_tilted_barcode_and_label (__main__.ScannerTests.test_lays_tilted_barcode_and_label) ... ok
+test_live_barcode_camera_reads_and_stops (__main__.ScannerTests.test_live_barcode_camera_reads_and_stops) ... ok
+test_meal_photo_to_logged_portion (__main__.ScannerTests.test_meal_photo_to_logged_portion) ... ok
+test_package_photo_automatically_fills_label_macros (__main__.ScannerTests.test_package_photo_automatically_fills_label_macros) ... ok
+test_switch_tab_while_camera_permission_is_pending (__main__.ScannerTests.test_switch_tab_while_camera_permission_is_pending) ... ok
+Ran 8 tests in 60.637s
+OK
+
+test_first_install_backup_and_clean_profile (__main__.EditionTests.test_first_install_backup_and_clean_profile) ... ok
+Ran 1 test in 37.538s
+OK
+
+test_clean_install_and_real_meal_recognition (__main__.PortableReviewTests.test_clean_install_and_real_meal_recognition) ... doritos-flamin-hot-limon.jpg Doritos · Flamin' Hot Limon Flavored Tortilla Chips  ['Doritos · Flamin Hot Limon Tortilla Chips · 28 g', "Doritos · Flamin' Hot Tortilla Chips · 28 g", "Doritos · Flamin' Hot Nacho Flavored Tortilla Chips · 28 g"]
+Ran 1 test in 53.974s
+OK
+
+test_data_free_update_uses_installed_personal_profile (__main__.AndroidPackages.test_data_free_update_uses_installed_personal_profile) ... ok
+test_recipient_bundled_ui_first_launch (__main__.AndroidPackages.test_recipient_bundled_ui_first_launch) ... ok
+test_signed_contents_and_profile_isolation (__main__.AndroidPackages.test_signed_contents_and_profile_isolation) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 26.316s
+
+OK
+
+The workout and character-gallery tests also passed after checking a paused session with its final exercise removed and restored.
+
+Android 15 emulator (API 35)
+Both signed release APKs installed successfully. The isolated Android instrumentation test passed: fresh installs start locked, the Android Keystore imports the test owner key, the approved device activates and stays activated, a second approval is refused, and a forwarded code fails after changing the device key. A separate Android runtime check rejected a code signed by the wrong issuer. All activation tests used disposable keys.
+
+Android 1.4.2 immersive display on API 35
+WindowManager reported hidden status and navigation bars on the personal dashboard, on return to the dashboard from the launcher, on recipient activation and after dismissing the approval-code keyboard. These observations used an emulator.
+
+Recipient walkthrough at 393 × 852
+The private download page returned the signed recipient package. All five setup pictures loaded, fit the viewport and linked to their full-size versions. Previous, Next and the step selector reached the expected screens.
+
+Android 1.4.3 header update
+Reproduced the original overlap with a 393-pixel viewport and a 36-pixel simulated camera cutout. The original shortcut extended 21 CSS pixels into the title block. The updated layout leaves a 7-pixel gap.
+Header layout passed on Home, Training, Nutrition, Groceries and Progress at 320, 360, 393 and 430 CSS pixels, with simulated insets of 0, 36 and 48 pixels. The Themes shortcut opened Theme Studio. Existing character-framing and mobile-screen regression tests passed.
+All three Android package tests passed, including signing, recipient isolation, onboarding, package photo recognition and the data-free personal update. Android 15 installed the personal update and recipient APK directly over 1.4.2 and retained both original installation timestamps. The signed downloads matched the tested files byte for byte.
+
+Android 1.4.4 second recipient
+The signed second APK has its own Android package ID and a clean profile. Package checks passed for the two recipients and the personal APK. A browser using the second APK's actual web assets completed onboarding and recognized both food fixtures. The personal update carries forward the same approval authority and web assets as 1.4.3.
+Android 15 installed the personal update over 1.4.3 and installed the second recipient alongside the first. Android Keystore instrumentation with a disposable owner key verified independent approvals, retained the first recipient's legacy record, rejected additional phones for each edition, and rejected codes copied between editions or installations.
+
+Android 1.4.5 Friends
+The hosted Friends service with disposable profiles passed owner and recipient enrollment, signature validation, mutual consent, cross-profile updates, single-use invite concurrency, unrelated-profile isolation, unfriend and profile deletion. Verification used a temporary test authority before public access. The live deployment uses the app’s approval authority. The public endpoint denied unauthorized reads and the Android WebView origin completed CORS preflight.
+Android 15 instrumentation verified enrollment signatures from the Android Keystore for the personal and both recipient identities and rejected an unapproved installation. All three editions installed over their previous versions without changing their original installation timestamps.
+Mobile tests covered character search and selection, friend details, refreshing XP, invite creation, saved roster reload and rank thresholds from Base Saiyan through Mastered Ultra Instinct. Package checks covered the two clean recipient profiles, shared signing authority, and recipient onboarding and food recognition. No private fitness data was used in the Friends screenshots.

@@ -1,0 +1,1168 @@
+'use strict';
+(()=>{
+const artURL=path=> typeof path==='string' && path.startsWith('nx-art:') ? S.nexusArtwork14?.[path] || '' : nexusAsset(path);
+const nexus=document.documentElement.dataset.edition==='nexus',brand=nexus?'Saiyan Training Chamber':'Ascension X',q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],el=(tag,cl,txt)=>{const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;return n},btn=(txt,fn,cl='')=>{let b=el('button',cl,txt);b.type='button';b.onclick=fn;return b},num=n=>Number.isFinite(+n)?Math.round(+n*10)/10:0,fmt=n=>num(n).toLocaleString(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),pageMap={home:'home',training:'daily',nutrition:'nutritionlog',groceries:'shop',progress:'progress'},titles={home:'SAIYAN TRAINING',training:'GRAVITY CHAMBER',nutrition:'SENZU BEAN STATION',groceries:'CAPSULE CORP',progress:'TRAINING PROGRESS'};
+const shell=el('div');shell.id='rb-screen';shell.classList.add('console');if(nexus)shell.classList.add('rb-nexus');document.body.append(shell);const dock=el('div','rb-footer');dock.id='rb-dock';document.body.append(dock);const back=el('div');back.id='rb-back';const engineAnchor=document.createComment('Fitness editor');main.before(engineAnchor);document.body.classList.add('rb-mode');
+let page='home',sub={home:'Overview',training:'Today',nutrition:'Today',groceries:'Shopping List',progress:'Overview'},tools=false,draft=null,rendering=false;
+if(window.ChamberNative)pageMap.friends='friends';
+const prior=render;
+const sections = {
+ home:['Overview','Tools'], training:['Today','Week','Exercises','Tools'], nutrition:['Today','Plan','Consumed','Tools'],
+ groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Tools']
+};
+const toolPages={
+ daily:'training',weekly:'training',training:'training',guide:'training',exercises:'training',exercise:'training',
+ nutritionlog:'nutrition',daymeals:'nutrition',shakes:'nutrition',snacks:'nutrition',dinners:'nutrition',routine:'nutrition',
+ shop:'groceries',meals:'groceries',progress:'progress'
+};
+const slug=value=>value.toLowerCase().replaceAll(' ','-');
+function writeRoute(route) {
+ if(location.hash!=='#'+route)history.pushState(null,'','#'+route);
+}
+function pageRoute(p) {
+ return sections[p] && sub[p]!==sections[p][0]?p+'/'+slug(sub[p]):p;
+}
+function go(p,push=true){
+ if(!Object.hasOwn(pageMap,p))p='home';
+ if(push)writeRoute(pageRoute(p));
+ page=p;tools=false;document.body.classList.remove('rb-tools');
+ view=pageMap[p];render();window.scrollTo(0,0);
+}
+function openSection(section) {
+ sub[page]=section;
+ if(tools){go(page);return}
+ writeRoute(pageRoute(page));draw();window.scrollTo(0,0);
+}
+function legacy(v,selector,push=true){
+ tools=true;page=toolPages[v]||page;
+ if(push)writeRoute(page+'/tools/'+v);
+ document.body.classList.add('rb-tools');view=v;render();window.scrollTo(0,0);
+ if(selector){
+   if(selector==='[data-stock]')q('[data-xkey=pantry]',main)?.click();
+   const target=q(selector,main);
+   if(target){if(target.tagName==='DETAILS')target.open=true;target.scrollIntoView({block:'start'})}
+ }
+}
+function readRoute(){
+ const [p,section,tool]=location.hash.slice(1).split('/');
+ if(p==='progress' && section==='friends' && pageMap.friends){
+   history.replaceState(null,'','#friends');
+   go('friends',false);
+   return;
+ }
+ if(section==='tools' && toolPages[tool]===p){legacy(tool,null,false);return}
+ if(Object.hasOwn(sections,p))sub[p]=sections[p].find(key=>slug(key)===section)||sections[p][0];
+ go(p,false);
+}
+function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dialog';const a=el('div','rb-dialogbox');a.setAttribute('role','dialog');a.setAttribute('aria-label',title);const row=el('div','rb-row rb-between');row.append(el('h2','',title),btn('×',()=>d.remove(),'close-dialog'));q('button',row).setAttribute('aria-label','Close');
+ d.addEventListener('keydown', e => {
+   if(e.key==='Escape') (q('.studio-head .gear',d)||q('button',d))?.click();
+ });
+ a.append(row);d.append(a);document.body.append(d);return {d,a}}
+const toolGroups={
+ home:[
+   ...(window.ChamberNative?[['Friends',openFriends]]:[]),['Theme Studio',()=>studio()],['Personal plan setup',()=>window.nexusProfileSetup()],['Preview new-user setup',()=>window.nexusSetupPreview()],...(window.ChamberNative&&chamberEdition==='personal'?[['Approve a recipient',()=>ChamberNative.approveDevice()]]:[]),
+   ['Training week & day',programDay],['Profile & settings',()=>q('.hero .asc-settings').click()],['Screen effects & sound',()=>effectSettings()],
+   ...(chamberInstalled()?[]:[['Install app',installChamber]]),['Transfer saved plans',()=>x2Transfer()],['Export backup',()=>backup()]
+ ],
+ training:[
+   ['Full workout tools','daily'],['Weekly routines','weekly'],['Exercise library',()=>showLibrary17('exercise')],
+   ['Exercise guide','training'],['Full training plan','guide']
+ ],
+ nutrition:[
+   ['Full nutrition tools','nutritionlog'],['Meal recommendations','daymeals'],['Food & meal library',()=>showLibrary17('food')],
+   ['Shakes','shakes'],['Snack guide','snacks'],['Dinner portions','dinners'],['Nutrition timing','routine']
+ ],
+ groceries:[['Plan meals',planWeek],['Pantry inventory',()=>openSection('Pantry')],['Meal rotation','meals'],['Full grocery tools','shop']],
+ progress:[['Body measurements',()=>measurements19()],['Progress gallery',()=>gallery19()],['Full progress tools','progress']]
+};
+function featureButton(name,action) {
+ const b=btn(name,typeof action==='string'?()=>legacy(action):action);b.setAttribute('aria-label',name);return b;
+}
+function restoreField(onChoose) {
+ const label=el('label','restore-field','Restore JSON backup'),input=el('input');
+ input.type='file';input.accept='application/json,.json';
+ input.onchange=e=>{if(input.files.length){onChoose?.();restore(e)}};label.append(input);return label;
+}
+function menu(){
+ const {d,a}=dialog(brand+' · V1.4'),grid=el('div','rb-menu-grid');
+ for(const [group,items] of Object.entries(toolGroups)){
+   for(const [name,action] of items){
+     const b=btn(name,()=>{
+       d.remove();
+       if(typeof action==='string')legacy(action);
+       else {if(group==='groceries'&&page!=='groceries')go('groceries');action()}
+     });
+     grid.append(b);
+   }
+ }
+ a.append(grid,restoreField(()=>d.remove()));
+}
+function featurePage(){
+ tabs(sections[page]);
+ const panel=card('Tools',true);panel.classList.add('feature-directory');
+ const heading={home:'My plan & settings',training:'Training tools',nutrition:'Nutrition tools',groceries:'Grocery planning',progress:'Progress tools'};
+ panel.append(el('h2','plate-title',heading[page]));
+ for(const [name,action] of toolGroups[page])panel.append(featureButton(name,action));
+ if(page==='home')panel.append(restoreField());
+ shell.append(panel);
+}
+function themes(){return S.rbThemes??={}}
+function pageTheme(p){
+ if(themes()[p])return themes()[p];
+ const prior=S.themes19?.[p]||S.themes18?.[p];if(!prior)return {};
+ return {art:prior.art||null,x:prior.x??prior.pos??50,y:prior.y??50,zoom:clamp((prior.zoom??100)/100,1,4),opacity:prior.opacity??100,all:{background:prior.color,end:prior.second,fill:prior.style==='solid'?'solid':'gradient'}}
+}function styleFor(id){const t=draft||pageTheme(page);return {...t.all,...t.cards?.[id]}}
+const palette={final:'#ffcc35',disc:'#ff9e21',none:'transparent',gold:'#ffbf38',blue:'#46bdff',storm:'#a8d5ff',violet:'#b45aff',red:'#ff4755',green:'#7afc45'};
+function card(id,frame=false){
+ const c=el('div','rb-panel'+(frame?' rb-frame':''));c.dataset.card=id;applyStyle(c,styleFor(id));return c
+}
+function applyStyle(c,st){
+ const opacity = (st.alpha ?? 90) + '%';
+ const tint = color => 'color-mix(in srgb,' + color + ' ' + opacity + ',transparent)';
+ if(st.border)c.dataset.border=st.border;
+ if(st.alpha!=null)c.style.setProperty('--alpha',opacity);
+ if(st.thickness!=null){
+   c.style.borderWidth=st.thickness+'px';
+   c.style.setProperty('--frame-width',st.thickness*4+'px');
+ }
+ if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
+ if(st.fill==='solid'||(!st.fill&&st.background))c.style.background=tint(st.background||'#101a2d');
+ if(st.fill==='gradient')c.style.background='linear-gradient(125deg,'+tint(st.background||'#101a2d')+','+tint(st.end||'#394a68')+')';
+ if(st.fill==='art'&&st.picture){
+   const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
+   art.style.backgroundImage='url('+JSON.stringify(artURL(st.picture))+')';
+   art.style.opacity=(st.alpha??100)/100;c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
+ }
+ if(st.energy&&st.energy!=='none'){
+   c.dataset.energy=st.energy;c.dataset.animate=String(!!st.animate);
+   c.style.setProperty('--energy',palette[st.energy]||'#ffdc45');
+ }
+ return c
+}
+function bar(value,max,cls=''){const e=el('div','rb-bar '+cls),i=el('i');i.style.width=(max>0?clamp(value/max*100,0,100):0)+'%';e.append(i);return e}
+const scenes={
+ home:['Training','Chamber','Saiyan','saiyan-highlands.webp','saiyan-highlands.webp','#ffc453'],
+ training:['Gravity','Room','Saiyan Training','gravity-room.webp','gravity-room.webp','#ff7947'],
+ nutrition:['Senzu Bean','Station','Korin’s Tower','korin-sanctuary.webp','korin-sanctuary.webp','#a0e36b'],
+ groceries:['Capsule','Corp','Supply division','capsule-lab.webp','capsule-lab.webp','#66c9ff'],
+ progress:['Training','Progress','The Lookout','lookout-terrace.webp','lookout-terrace.webp','#97e1ff']
+};
+const reunionArt='friends-reunion.webp';
+if(pageMap.friends)scenes.friends=['Friends','','Z Fighters',reunionArt,reunionArt,'#edb765'];
+const characters=[
+ ['Broly','broly.webp',72],['Beerus','beerus.webp',72],['Whis','whis.webp',74],['Vegeta','vegeta.jpg'],
+ ['Goku','goku.jpg'],['Gohan · SSJ2','gohan-ssj2.jpg'],['Piccolo','piccolo.jpg'],['Trunks','trunks.jpg'],
+ ['Android 16','android-16.jpg'],['Android 17','android-17.jpg'],['Android 18','android-18.jpg'],
+ ['Bulma','bulma.jpg',84],['Chi-Chi','chi-chi.jpg'],['Frieza','frieza.jpg'],['Goten','goten.jpg'],
+ ['Korin','korin.jpg',83],['Krillin','krillin.jpg'],['Launch','launch.jpg'],['Majin Buu','majin-buu.jpg'],
+ ['Perfect Cell','perfect-cell.jpg'],['Videl','videl.jpg'],
+ ["Goku · Super Saiyan 2", "portraits/goku-super-saiyan-2.webp"],
+ ["Goku · Super Saiyan 3", "portraits/goku-super-saiyan-3.webp"],
+ ["Goku · Super Saiyan God", "portraits/goku-super-saiyan-god.webp"],
+ ["Goku · Super Saiyan Blue", "portraits/goku-super-saiyan-blue.webp"],
+ ["Goku · Mastered Ultra Instinct", "portraits/goku-mastered-ultra-instinct.webp"],
+ ["Future Trunks · Super Saiyan Rage", "portraits/future-trunks-super-saiyan-rage.webp"],
+ ["Vegeta · Super Saiyan", "portraits/vegeta-super-saiyan.webp"],
+ ["Majin Vegeta", "portraits/majin-vegeta.webp"],
+ ["Vegeta · Super Saiyan God", "portraits/vegeta-super-saiyan-god.webp"],
+ ["Vegeta · Blue Evolution", "portraits/vegeta-blue-evolution.webp"],
+ ["Vegeta · Ultra Ego", "portraits/vegeta-ultra-ego.webp"],
+ ["Future Trunks · Super Saiyan (Cell Saga)", "portraits/future-trunks-super-saiyan-cell-saga.webp"],
+ ["Vegito · Base", "portraits/vegito-base.webp"],
+ ["Super Vegito", "portraits/super-vegito.webp"],
+ ["Vegito Blue", "portraits/vegito-blue.webp"],
+ ["Gogeta · Base", "portraits/gogeta-base.webp"],
+ ["Super Gogeta", "portraits/super-gogeta.webp"],
+ ["Gogeta Blue", "portraits/gogeta-blue.webp"],
+ ["Goten · Super Saiyan", "portraits/goten-super-saiyan.webp"],
+ ["Teen Goten", "portraits/teen-goten.webp"],
+ ["Kid Trunks · Super Saiyan", "portraits/kid-trunks-super-saiyan.webp"],
+ ["Gotenks · Base", "portraits/gotenks-base.webp"],
+ ["Gotenks · Super Saiyan", "portraits/gotenks-super-saiyan.webp"],
+ ["Gotenks · Super Saiyan 3", "portraits/gotenks-super-saiyan-3.webp"],
+ ["Good Buu", "portraits/good-buu.webp"],
+ ["Super Buu", "portraits/super-buu.webp"],
+ ["Kid Buu", "portraits/kid-buu.webp"],
+ ["Buu · Gohan absorbed", "portraits/buu-gohan-absorbed.webp"],
+ ["Master Roshi", "portraits/master-roshi.webp"],
+ ["Master Roshi · Max Power", "portraits/master-roshi-max-power.webp"],
+ ["Future Gohan", "portraits/future-gohan.webp"],
+ ["Teen Gohan · Super Saiyan", "portraits/teen-gohan-super-saiyan.webp"],
+ ["Ultimate Gohan", "portraits/ultimate-gohan.webp"],
+ ["Beast Gohan", "portraits/beast-gohan.webp"],
+ ["Piccolo · Potential Unleashed", "portraits/piccolo-potential-unleashed.webp"],
+ ["Orange Piccolo", "portraits/orange-piccolo.webp"],
+ ["Kid Goku", "portraits/kid-goku.webp"],
+ ["Goku · Kaioken", "portraits/goku-kaioken.webp"],
+ ["Goku · Ultra Instinct Sign", "portraits/goku-ultra-instinct-sign.webp"],
+ ["Goku · Super Saiyan 4", "portraits/goku-super-saiyan-4.webp"],
+ ["Vegeta · Super Saiyan 4", "portraits/vegeta-super-saiyan-4.webp"],
+ ["Gogeta · Super Saiyan 4", "portraits/gogeta-super-saiyan-4.webp"],
+ ["Bardock", "portraits/bardock.webp"],
+ ["Raditz", "portraits/raditz.webp"],
+ ["Nappa", "portraits/nappa.webp"],
+ ["Broly · Wrathful", "portraits/broly-wrathful.webp"],
+ ["Broly · Full Power", "portraits/broly-full-power.webp"],
+ ["Broly · Legendary Super Saiyan (Z)", "portraits/broly-legendary-super-saiyan-z.webp"],
+ ["First Form Frieza", "portraits/first-form-frieza.webp"],
+ ["Golden Frieza", "portraits/golden-frieza.webp"],
+ ["Black Frieza", "portraits/black-frieza.webp"],
+ ["Cooler · Final Form", "portraits/cooler-final-form.webp"],
+ ["Imperfect Cell", "portraits/imperfect-cell.webp"],
+ ["Semi-Perfect Cell", "portraits/semi-perfect-cell.webp"],
+ ["Goku Black", "portraits/goku-black.webp"],
+ ["Goku Black · Super Saiyan Rosé", "portraits/goku-black-super-saiyan-rose.webp"],
+ ["Zamasu", "portraits/zamasu.webp"],
+ ["Fused Zamasu", "portraits/fused-zamasu.webp"],
+ ["Hit", "portraits/hit.webp"],
+ ["Jiren · Full Power", "portraits/jiren-full-power.webp"],
+ ["Caulifla · Super Saiyan 2", "portraits/caulifla-super-saiyan-2.webp"],
+ ["Kale · Berserk", "portraits/kale-berserk.webp"],
+ ["Kefla · Super Saiyan 2", "portraits/kefla-super-saiyan-2.webp"],
+ ["Cabba · Super Saiyan", "portraits/cabba-super-saiyan.webp"],
+ ["Evil Buu", "portraits/evil-buu.webp"],
+ ["Buu · Gotenks absorbed", "portraits/buu-gotenks-absorbed.webp"]
+];
+const defaultArt=()=>scenes[page][3];
+const characterScenes={
+ 'saiyan-highlands.webp':['goku-header.webp','highlands-scenery.webp'],
+ 'gravity-room.webp':['vegeta-header.webp','chamber-interior.webp'],
+ 'korin-sanctuary.webp':['korin-header.webp','tower-garden.webp'],
+ 'capsule-lab.webp':['bulma-header.webp','capsule-hangar.webp']
+};
+const originalScenes=[
+ ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
+ ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
+ ['Z Fighters reunion',reunionArt],['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
+ ['Tower garden','tower-garden.webp'],['Capsule hangar','capsule-hangar.webp'],
+ ['Battlefield','battlefield.webp'],['Super Saiyan Goku','theme-gold.jpg'],['Gravity chamber','theme-red.jpg'],
+ ['Chamber portrait','chamber-vegeta.webp'],['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],
+ ['Original Home','hero-v3.jpg'],['Home portrait','hero-home.jpg'],['Home scene','home-scene.jpg'],
+ ['Original Training','hero-training.jpg'],['Landscape','landscape.jpg'],['World','world.jpg'],['Blue chamber','theme-blue.jpg'],
+ ['Original Home','nexus-home.jpg'],['Original Training','nexus-training.jpg'],['Original Progress','nexus-progress.jpg'],
+ ...['home','training','nutrition','groceries','progress','world'].map(id=>['Classic '+id,'r4-'+id+'.jpg'])
+];
+const pagePortraits=[['Goku · Highlands','goku-header.webp'],['Vegeta · Gravity Room','vegeta-header.webp'],
+ ['Korin · Tower','korin-header.webp'],['Bulma · Capsule Corp','bulma-header.webp']];
+function sceneBackground(t){
+ const src=artURL(t.art||defaultArt()),frame=characterScene(t);
+ if(page==='friends' && src===reunionArt && !t.background?.art)return 'highlands-scenery.webp';
+ return artURL(t.background?.art)||(frame?frame[1]:src);
+}
+function keepBackground(t){
+ if(t.background)return;
+ const layer=q('.environment',shell);
+ t.background={art:sceneBackground(t),fit:layer?.dataset.widthFit==='true'?'width':'cover',zoom:t.zoom??1};
+}
+function layoutPortrait(img,t){
+ const pos=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';
+ img.style.objectPosition=img.style.transformOrigin=pos;
+ img.style.transform='scale('+(t.zoom??1)+')';
+ if(t.panOrigin)img.style.translate=((t.x??50)-t.panOrigin.x)+'% '+((t.y??sceneY(t))-t.panOrigin.y)+'%';
+}
+function applyBackdropCrop(layer,t){
+ const src=artURL(t.art||defaultArt()), bg=t.background;
+ const pos=(t.x??50)+'% '+(t.y??sceneY(t))+'%';
+ const standardLookout=src==='lookout-terrace.webp'&&(t.widthFit||((t.x??50)===50&&(t.y??0)===0&&(t.zoom??1)===1));
+ layer.dataset.widthFit=String(bg?bg.fit!=='cover':!!standardLookout);
+ if(bg){
+   layer.style.backgroundPosition='center top';
+   layer.style.transformOrigin='center top';
+   layer.style.transform='translate('+((bg.x??50)-50)+'%, '+(bg.y??0)+'%) scale('+(bg.zoom??1)+')';
+ }else{
+   layer.style.backgroundPosition=layer.style.transformOrigin=pos;
+   layer.style.transform='scale('+(t.zoom??1)+')';
+ }
+ layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??(bg||worldArt.has(src)?100:67))/100;
+}
+function characterScene(theme){
+ if(theme.plain||theme.pageEnergy)return null;
+ // Keep the original image coordinate system for previously customized crops.
+ const defaultCrop=(theme.x??50)===50&&(theme.y??0)===0&&(theme.zoom??1)===1;
+ return defaultCrop||theme.portraitLayout?characterScenes[artURL(theme.art||defaultArt())]:null;
+}
+function backdrop(){
+ const t=draft||pageTheme(page),scene=scenes[page];
+ shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
+ const src=artURL(t.art||scene[4]);
+ const picture='url('+JSON.stringify(sceneBackground(t))+')';
+ shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
+ shell.dataset.world=String((worldArt.has(src)||!!t.background)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
+ document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
+ const layer=el('div','environment');layer.style.backgroundImage=picture;
+ if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}
+ applyBackdropCrop(layer,t);shell.append(layer)
+}
+function scoreInfo(rows=allStats()){
+ const xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
+ return {xp,rank:ChamberFriends.rank(xp).name}
+}
+const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
+function sceneX(theme){return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
+function sceneY(theme){return worldArt.has(artURL(theme.art||defaultArt()))?0:50}
+function header(){
+ if(page==='home' && chamberEdition==='shared' && !chamberInstalled()){
+   const install=btn('Install app',installChamber,'chamber-install'); install.dataset.chamberInstall='';shell.append(install);
+ }
+ const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
+ const frame=characterScene(t);
+ im.src=frame?frame[0]:artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ const src=artURL(t.art||defaultArt());
+ if(src==='gravity-room.webp')h.classList.add('chamber-scene');
+ if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
+ const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]));if(scene[1])logo.append(el('strong','',scene[1]));
+ const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
+ if(t.background && !t.plain && !t.pageEnergy && t.art && (!worldArt.has(src)||src===reunionArt))h.classList.add('separate-portrait');
+ if(frame||src.startsWith('portraits/')||pagePortraits.some(([,file])=>file===src)){
+   h.classList.add('framed-portrait');
+   const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
+ }else if(page==='friends' && src===reunionArt){
+   h.classList.add('reunion-scene');
+   const panorama=el('div','reunion-art');panorama.append(im);h.append(panorama);
+ }else h.append(im);
+ h.append(logo,menuButton);
+ const shortcuts = {
+   home: ['Theme Studio', '✦ Themes', studio],
+   training: ['Weekly training plan', '▦', () => {openSection('Week')}],
+   nutrition: ['Planned meals', '▦', () => {openSection('Plan')}],
+   groceries: ['Plan meals', '+', () => {openSection('Meal Plan')}],
+   progress: ['Progress photos', '▣', () => {openSection('Photos')}],
+   friends: ['Theme Studio', '✦', studio]
+ };
+ const [label, icon, action] = shortcuts[page];
+ const shortcut = btn(icon, action, 'scene-shortcut');
+ shortcut.setAttribute('aria-label', label);
+ h.append(shortcut);
+ if(page!=='friends')h.append(power());
+ if(page==='training'){
+   const routine=dayRoutine(S.day),logged=routine.filter((_,i)=>log()['done'+i]).length;
+   const stats=el('div','chamber-readouts');
+   const readouts=routine.length?[['Exercises',routine.length],['Complete',logged+' / '+routine.length]]:[['Day type','Recovery'],['Week',S.week]];
+   for(const [label,value] of readouts){
+     const stat=el('div');stat.append(el('small','',label),el('b','',value));stats.append(stat);
+   }
+   h.append(stats);
+ }
+ shell.append(h)
+}
+function power(){const {xp,rank}=scoreInfo(),c=card('Power level',true),im=ChamberFriends.badge(xp),info=el('div');c.classList.add('power');info.append(el('small','kicker','Power level'),el('b','',fmt(xp)),el('small','rank',rank+' · Lv '+(Math.floor(xp/500)+1)),bar(xp%500,500),el('small','xp','XP '+xp%500+' / 500'));c.append(im,info);
+ {
+   const hit=btn('',()=>{
+     if(page!=='progress'){sub.progress='Overview';go('progress');return}
+     const {a}=dialog('Power level');
+     a.append(el('h3','',fmt(xp)+' XP · '+rank),
+       el('p','',fmt(500-xp%500)+' XP to level '+(Math.floor(xp/500)+2)+'.'),
+       el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
+   },'power-link');
+   hit.setAttribute('aria-label',page==='progress'?'View XP and rank details':'View power level and training progress');
+   c.append(hit);
+ }
+ return c}
+const trackerInfo = [
+ ['Calories','calories','🔥','#ff9044'], ['Protein','g','💪','#ffbb42'],
+ ['Fiber','g','🌿','#91dc68'], ['Carbs','g','🌾','#dfb958'],
+ ['Fat','g','◆','#cc95fc'], ['Water','L','💧','#56c9ff']
+];
+function trackerEditor(index) {
+ if(index===5) {asc11Water(); return}
+ const [label,unit] = trackerInfo[index];
+ const {a,d} = dialog(label + ' tracker');
+ const record = log(), id = 'nexus_quick_intake';
+ const nutrient = nutrientKeys201[index];
+ const existing = record.customFoods?.find(food => food.id===id);
+ const quick = record['custom_'+id] ? existing?.[nutrient] || 0 : 0;
+ const {totals,missing} = total201();
+ a.append(el('p','tracker-summary',fmt(totals[index]) + (missing[index]?'+':'') + ' ' + unit + ' consumed'));
+ const form = el('form','tracker-form'), field = el('label','','Quick entry (' + unit + ')');
+ const input = el('input');
+ Object.assign(input,{type:'number',min:0,step:'any',required:true,value:quick});
+ field.append(input);
+ const submit = el('button','nx-gold','Save entry'); submit.type='submit';
+ form.append(field,el('small','',fmt(totals[index]-quick)+' '+unit+' from other food entries.'),submit);
+ form.onsubmit = event => {
+   event.preventDefault();
+   if(!form.reportValidity()) return;
+   let entry = existing;
+   if (!entry) {
+     entry = {id, name:'Quick intake', time:'Dashboard', c:0, p:0, f:0, carb:0, fat:0};
+     (record.customFoods??=[]).push(entry);
+   }
+   entry[nutrient]=+input.value;
+   record['custom_'+id]=nutrientKeys201.some(key=>entry[key]>0);
+   save(); d.remove(); render();
+ };
+ a.append(form,btn('View food log',()=>{d.remove();sub.nutrition='Consumed';go('nutrition')}));
+}
+function daily(){
+ const {totals,missing}=total201(),g=lows(),c=card('Daily intake');
+ c.classList.add('tiles');
+ const goals=[...g.slice(0,3),S.carbGoal,S.fatGoal,waterGoal()];
+ const indices=page==='training'?[0,1,2,5]:[0,1,2,5,3,4];
+ for(const i of indices){
+   const [label,unit,icon,color]=trackerInfo[i], goal=goals[i];
+   const value=i===5?Number(log().water||0):totals[i];
+   const b=btn('',()=>trackerEditor(i));
+   b.setAttribute('aria-label','Track '+label.toLowerCase());
+   b.style.setProperty('--metric',color);
+   const heading=el('small','metric-name');
+   const glyph=el('span','metric-icon',icon);glyph.setAttribute('aria-hidden','true');
+   heading.append(glyph,document.createTextNode(label));
+   const quantity=i===5?unitWater16(value):fmt(value)+(missing[i]?'+':'')+(i?' '+unit:'');
+   const target=i===5?unitWater16(goal):fmt(goal)+(i?' '+unit:'');
+   b.append(heading,el('strong','',quantity),el('span','metric-goal',goal?'Goal '+target:'Logged today'),bar(value,goal));
+   if(page==='home'){
+     if(i===3||i===4)b.classList.add('secondary-metric');
+     else if(goal>0)b.append(el('span','metric-percent',Math.round(100*value/goal)+'%'));
+   }
+   c.append(b);
+ }return c
+}
+function planWeek(){sub.groceries='Meal Plan';go('groceries')}
+const actionSymbols = [['goku','Goku · 悟'],['kame','Kame · 亀'],['majin','Majin'],['portrait','Goku portrait']];
+let studioSymbols = null;
+function actionSeal(type) {
+ const seal=el('i','action-seal '+type+'-seal');
+ seal.setAttribute('aria-hidden','true');
+ if(type!=='plan')seal.dataset.symbol=(studioSymbols||S.actionSymbols)?.[type]||'goku';
+ return seal;
+}
+function actionPlate(label,action,type) {
+ const button=btn('',action,'rb-cta action-plate');
+ button.setAttribute('aria-label',label);
+ button.append(actionSeal(type),el('span','',label));return button;
+}
+function foodScanner() {
+ const panel=card('Food scanner');panel.classList.add('scanner-panel');
+ panel.append(actionPlate('Scan food',()=>scan19(),'scan'));return panel;
+}
+function programDay(){
+ const {a,d}=dialog('Training week & day'),form=el('form','tracker-form');
+ const week=el('input');Object.assign(week,{type:'number',min:1,step:1,required:true,value:S.week});
+ const day=el('select');day.setAttribute('aria-label','Day');days.forEach((label,i)=>day.add(new Option(label,i)));day.value=String(S.day);
+ const weekLabel=el('label','','Program week'),dayLabel=el('label','','Day');
+ weekLabel.append(week);dayLabel.append(day);
+ const preview=el('p','tracker-summary');
+ function update(){preview.textContent=week.validity.valid&&Number.isSafeInteger(+week.value)?dayName(+day.value,+week.value):''}
+ week.oninput=day.onchange=update;update();
+ const apply=el('button','nx-gold','Use this day');apply.type='submit';
+ form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity()||!Number.isSafeInteger(+week.value))return;
+   const previous=[S.week,S.day];S.week=+week.value;S.day=+day.value;
+   if(!save()){[S.week,S.day]=previous;preview.textContent='Unable to save the selected day.';return}
+   d.remove();render();
+ };
+ form.append(weekLabel,dayLabel,preview,apply);a.append(form);
+}
+function openFriends(){go('friends')}
+function home(){
+ const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
+ const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
+ summary.append(date,el('h2','',days[S.day]+' · '+dayName(S.day)),bar(routine.filter((_,i)=>log()['done'+i]).length,routine.length));
+ const meter=q('.rb-bar',summary);meter.tabIndex=0;meter.setAttribute('role','button');meter.setAttribute('aria-label','View workout progress');meter.onclick=()=>{sub.training='Today';go('training')};meter.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();meter.click()}};const b=btn(routine.length?(S.nxSessions?.[key()]?.status==='paused'?'Resume workout ▸':'Start workout ▸'):'View week ▸',()=>{if(routine.length)guidedWorkout();else{sub.training='Week';go('training')}},'mini-cta');
+ if(routine.length)b.prepend(actionSeal('workout'));
+ const emblem=el('img','workout-emblem');emblem.src='nav1.jpg';emblem.alt='';
+ c.append(emblem,summary,b);shell.append(c,daily());
+ const slot=trackerSlots().find(s=>s[1]==='dinner');
+ if(slot?.[3].length){
+ const remain=trackerSlots().filter(s=>smartIndex(s,log())<0&&s[3].length),idx=remain.findIndex(s=>s[1]==='dinner');
+ const chosen=idx>=0?searchMeals(snapshot().total,remain).p[idx]:smartIndex(slot,log()),r=slot[3][Math.max(0,chosen)];
+ const mc=card('Recommended meal',true);mc.classList.add('feature-meal');const im=mealPicture(slot,r);if(im)mc.append(im);else mc.append(el('span','meal-placeholder','🍽'));
+ const details=el('div');details.append(el('small','kicker',idx>=0?'Recommended dinner':'Consumed dinner'),el('h2','',r[0]),el('small','',r[2]+' calories · '+r[3]+' g protein'+(r[4]!=null?' · '+r[4]+' g fiber':'')));mc.append(details,btn(idx>=0?'Log meal':'Edit meal',()=>pickMeal(slot,chosen),'arrow'));shell.append(mc)
+ }
+ shell.append(foodScanner());
+ const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
+}
+function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
+function weekControl(){let row=el('div','rb-row rb-between');row.append(el('small','','Program week'),btn('‹',()=>{S.week=Math.max(1,S.week-1);save();render()}));const w=el('input');w.type='number';w.min=1;w.step=1;w.value=S.week;w.setAttribute('aria-label','Program week');w.onchange=()=>{if(Number.isSafeInteger(+w.value)&&+w.value>0){S.week=+w.value;save();render()}};row.append(w,btn('›',()=>{S.week++;save();render()}));shell.append(row)}
+function dayControl(){const row=el('div','rb-week');days.forEach((d,i)=>{const b=btn('',()=>{S.day=i;save();render()},i===S.day?'rb-selected':'');b.append(el('strong','',d.slice(0,3).toUpperCase()),el('div','',dayRoutine(i).length?dayName(i).split(' ').at(-1):'Rest'));row.append(b)});shell.append(row)}
+const anatomyNames = {
+ 'lower back':'Back','middle back':'Back',lats:'Back',traps:'Back',
+ quadriceps:'Quads',abdominals:'Core','shoulders':'Shoulders'
+};
+function muscleGroups(name) {
+ const detail = movementDetails[movementId(name)];
+ if(detail) {
+   const groups = [...detail.primary,...detail.secondary].map(group => anatomyNames[group] || group[0].toUpperCase()+group.slice(1));
+   if(/reverse fly/i.test(name)) groups[0]='Rear delts';
+   return [...new Set(groups)];
+ }
+ const n=String(name).toLowerCase();if(/close.?grip|skull|tricep|pushdown|dip/.test(n))return ['Triceps','chest'];if(/bench|chest|pec|push.?up|incline.*press/.test(n))return ['Chest','triceps'];if(/deadlift|\brdl\b|hamstring|leg curl/.test(n))return ['Hamstrings','glutes','back'];if(/squat|lunge|leg press|step.?up/.test(n))return ['Quads','glutes'];if(/hip thrust|glute|bridge/.test(n))return ['Glutes','hamstrings'];if(/calf/.test(n))return ['Calves'];if(/row|pull.?up|pulldown|chin.?up/.test(n))return ['Back','biceps'];if(/reverse fly|face pull/.test(n))return ['Rear delts','back'];if(/shoulder|lateral|overhead|front raise/.test(n))return ['Shoulders'];if(/curl/.test(n))return ['Biceps'];if(/plank|crunch|abdominal|sit.?up/.test(n))return ['Core'];return []}
+function muscleDiagram(name, view){
+ const primary=muscleGroups(name)[0],tile={Chest:0,Back:1,Shoulders:3,Biceps:4}[primary];
+ if(tile!=null && !view){const im=el('img','anatomy');im.src=artURL('art/anatomy-'+tile+'.webp');im.alt=primary+' muscles highlighted';return im}
+ const secondary=muscleGroups(name).slice(1).map(x=>x.toLowerCase());
+ const rear=view?view==='Back':['Back','Triceps','Glutes','Hamstrings','Rear delts','Calves'].includes(primary),wrap=el('div','nx-muscle');
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 151');wrap.setAttribute('role','img');wrap.setAttribute('aria-label',primary?primary+' highlighted':'Custom exercise');
+ const draw=(d,group,mirror=false)=>{const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',d);p.setAttribute('fill',group===primary?'#ff713c':secondary.includes(group.toLowerCase())?'#f4bd5c':'#8799ae');p.setAttribute('stroke','#333b48');p.setAttribute('stroke-width','1');if(mirror)p.setAttribute('transform','translate(100 0) scale(-1 1)');svg.append(p)};
+ draw('M43 8 Q45 1 51 2 Q59 2 59 11 L56 19 L52 23 L47 21 L43 15Z','Head');
+ for(const m of [false,true]){
+ draw('M47 20 L50 23 L50 30 L45 35 L33 32 L39 27 L45 25Z','Neck',m);
+ draw('M33 30 Q22 30 22 44 L26 48 Q34 44 37 35Z',rear?'Rear delts':'Shoulders',m);
+ draw(rear?'M33 33 L49 26 L50 47 L43 58 L37 48Z':'M36 34 Q43 31 49 34 L49 45 Q45 52 33 47Z',rear?'Back':'Chest',m);
+ draw('M33 47 Q39 52 46 51 L48 65 L42 75 L37 69 L34 57Z',rear?'Back':'Core',m);
+ draw('M45 51 L50 47 L50 74 L45 75 L42 68Z',rear?'Back':'Core',m);
+ draw('M23 44 L29 45 Q32 53 25 62 L21 67 L19 64 Q18 54 23 44Z',rear?'Triceps':'Biceps',m);
+ draw('M29 44 L33 44 Q34 52 29 60 L25 64 L24 60Z',rear?'Triceps':'Biceps',m);
+ draw('M19 65 L26 62 Q26 72 21 81 L17 92 L13 91 L15 77Z','Forearms',m);
+ draw('M13 89 L18 92 L17 98 L14 103 L12 102 L12 97 L10 100 L10 95Z','Hand',m);
+ draw('M38 68 L46 73 L50 72 L50 87 Q44 94 35 84Z',rear?'Glutes':'Hips',m);
+ draw('M35 83 Q42 88 47 88 L42 111 L38 117 L35 111 Q33 97 35 83Z',rear?'Hamstrings':'Quads',m);
+ draw('M47 87 L50 84 L48 101 Q47 110 42 116 L40 111Z',rear?'Hamstrings':'Quads',m);
+ draw('M35 112 Q39 118 43 113 L42 121 L37 122Z','Knee',m);
+ draw('M36 120 L40 121 Q43 127 39 136 L36 145 L33 145 L34 136 Q31 128 36 120Z',rear?'Calves':'Shins',m);
+ draw('M40 121 L43 118 Q46 128 40 137 L37 144 L37 136Z',rear?'Calves':'Shins',m);
+ draw('M33 143 L38 143 L38 149 L29 150 L27 148Z','Foot',m)
+ }wrap.append(svg);return wrap
+}
+function setsDialog(i,r){const {a,d}=dialog(r[0]+' · Sets');const last=String(log()['lift'+i]||r[2]).match(/\d+(?:\.\d+)?/),quick=el('div','rb-row');let current=last?Number(last[0]):0;const val=el('b','',fmt(current)+' lb');const shift=d=>{current=Math.max(0,current+d);if(sets[0])sets[0].w=current;val.textContent=fmt(current)+' lb';redraw()};quick.append(el('small','','Quick weight'),btn('−5',()=>shift(-5)),val,btn('+5',()=>shift(5)));a.append(quick);let sets=(log()['sets19_'+i]||[]).map(x=>({...x}));if(!sets.length){let n=parseInt(r[1])||3;sets=Array.from({length:n},()=>({w:null,r:null}))}let rows=el('div');function redraw(){rows.replaceChildren();sets.forEach((s,j)=>{let line=el('div','rb-row');line.append(el('small','','Set '+(j+1)));for(const [k,t] of [['w','Weight (lb)'],['r','Reps']]){let label=el('label','',t),inp=el('input');inp.type='number';inp.min=0;inp.step=k==='w'?'any':'1';inp.value=s[k]??'';inp.oninput=()=>s[k]=inp.value===''?null:Math.max(0,+inp.value);label.append(inp);line.append(label)}rows.append(line)})}redraw();a.append(rows,btn('Add set',()=>{sets.push({w:null,r:null});redraw()}),btn('Save sets',()=>{log()['sets19_'+i]=sets;let valid=sets.filter(x=>x.w!=null&&x.r!=null);log()['done'+i]=valid.filter(x=>x.r>0).length>=(parseInt(r[1])||3);if(!valid.length){if(sets.some(x=>x.w!=null))log()['lift'+i]=String(sets.find(x=>x.w!=null).w);else delete log()['lift'+i]}if(valid.length){let best=valid.reduce((x,y)=>x.w>=y.w?x:y);log()['lift'+i]=`${best.w} x ${best.r} x ${valid.length}`}save();d.remove();render()}),btn('Advanced set / unit tools',()=>{d.remove();legacy('daily')}))}
+function editToday(action,index,row) {
+ const id=key(),previous=log(),current=dayRoutine(S.day);
+ const record={...previous},list=current.map(r=>[...r]),removed=[...(record.removedExercises14||[])];
+ const oldSession=S.nxSessions?.[id],session=oldSession?structuredClone(oldSession):null;
+ let insert=action!=='remove',saved;
+ if(action==='restore'){
+   saved=removed.pop();if(!saved)return false;
+   index=Math.min(saved.index,list.length);row=saved.row;
+ }
+ // Log and session fields use row indices. Move every sibling together with its exercise.
+ const newIndex=i=>i<index?i:insert?i+1:i===index?-1:i-1;
+ const fields=Object.entries(previous).filter(([key])=>/^(done|lift|sets19_)\d+$/.test(key));
+ const stash={};
+ for(const [field] of fields)delete record[field];
+ for(const [field,value] of fields){
+   const [,prefix,number]=field.match(/^(done|lift|sets19_)(\d+)$/),to=newIndex(Number(number));
+   if(to<0)stash[prefix]=value;else record[prefix+to]=value;
+ }
+ if(insert){list.splice(index,0,row);for(const [prefix,value] of Object.entries(saved?.fields||{}))record[prefix+index]=value;}
+ else removed.push({index,row:list.splice(index,1)[0],fields:stash,draft:session?.drafts?.[index]});
+ if(session){
+   const drafts={};
+   for(const [i,value] of Object.entries(session.drafts||{})){const to=newIndex(+i);if(to>=0)drafts[to]=value;}
+   if(saved?.draft)drafts[index]=saved.draft;
+   session.drafts=drafts;session.names=list.map(r=>r[0]);
+   const focus=newIndex(session.index||0);
+   session.index=Math.max(0,Math.min((focus<0?index:focus),list.length-1));
+   if(action==='add'&&session.status==='finished'){session.status='paused';session.restLeft=0;session.index=index;}
+   S.nxSessions[id]=session;
+ }
+ record.workout14=list;
+ if(removed.length)record.removedExercises14=removed;else delete record.removedExercises14;
+ S.logs[id]=record;
+ if(save()){render();return true;}
+ S.logs[id]=previous;if(oldSession)S.nxSessions[id]=oldSession;
+ return false;
+}
+function addToday(){
+ const {d,a}=dialog('Add exercise'),form=el('form','today-editor'),catalog=window.nexusExerciseChoices();
+ const field=(label,control)=>{const item=el('label','',label);item.append(control);form.append(item);};
+ const name=el('input');name.type='text';name.placeholder='Search or enter an exercise';name.required=true;name.maxLength=100;field('Exercise name',name);
+ const choices=el('div','today-choices');choices.setAttribute('aria-label','Exercise suggestions');form.append(choices);
+ const suggest=()=>{
+   choices.replaceChildren();
+   const text=name.value.trim().toLowerCase();
+   const matches=catalog.filter(n=>n.toLowerCase().includes(text)).slice(0,5);
+   for(const n of matches)choices.append(btn(n,()=>{name.value=n;choices.replaceChildren();sets.focus()}));
+ };
+ const sets=el('input');Object.assign(sets,{type:'number',min:'1',max:'20',value:'3',required:true});field('Sets',sets);
+ const reps=el('input');Object.assign(reps,{value:'10',maxLength:40,required:true});field('Reps or duration',reps);
+ const status=el('p');status.setAttribute('role','status');
+ const submit=el('button','nx-gold','Add to this workout');submit.type='submit';
+ form.append(submit,status);a.append(el('p','','Week '+S.week+' · '+days[S.day]),form);name.oninput=suggest;suggest();
+ form.onsubmit=e=>{
+   e.preventDefault();if(!form.reportValidity())return;
+   if(!name.value.trim()||!reps.value.trim()){status.textContent='Enter an exercise and a rep target.';return;}
+   if(editToday('add',dayRoutine(S.day).length,[name.value.trim(),sets.value+' × '+reps.value.trim(),'']))d.remove();
+   else status.textContent='Unable to save. Free up device storage and try again.';
+ };
+}
+function removeToday(index,row){
+ const {d,a}=dialog('Remove exercise?');
+ a.append(el('p','',row[0]+' will be removed from '+days[S.day]+' in week '+S.week+'. You can restore it from this list.'));
+ const status=el('p');status.setAttribute('role','status');
+ a.append(btn('Remove from this workout',()=>{if(editToday('remove',index))d.remove();else status.textContent='Unable to save the change.'},'nx-gold'),btn('Keep exercise',()=>d.remove()),status);
+}
+
+function training(){
+ const sections=['Today','Week','Exercises'];if(sub.training!=='Today')tabs(sections);
+ if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Edit weekly routine',()=>legacy('weekly')));return}
+ if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')));return}
+ const routine=dayRoutine(S.day),mission=card('Today’s training',true),week=days.map((_,d)=>dayRoutine(d)),target=week.reduce((n,r)=>n+r.length,0),done=week.reduce((n,r,d)=>n+r.filter((_,i)=>S.logs[S.week+'-'+d]?.['done'+i]).length,0);
+ mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
+ const day=el('select','day-select');day.setAttribute('aria-label','Training day');days.forEach((name,i)=>day.add(new Option(name+' · '+dayName(i),i)));day.value=S.day;day.onchange=()=>{S.day=+day.value;save();render()};
+ const weekB=btn('View weekly training progress',()=>{openSection('Week')},'meter-hit');weekB.replaceChildren(bar(done,target));weekB.setAttribute('aria-label','View weekly training progress');
+ const pct=el('b','meter-percent',Math.round(100*done/(target||1))+'%');weekB.append(pct);
+ const weight=el('img','mission-emblem');weight.src='nav1.jpg';weight.alt='';mission.append(weight,row,day,weekB);
+ const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
+ if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
+ else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
+ const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
+ routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
+ const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
+ if(!routine.length)c.append(el('p','','Recovery day'));
+ const archived=log().removedExercises14?.at(-1);
+ if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
+ shell.append(c);tabs(sections);shell.append(btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+}
+function showMovement(r){
+ const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');
+ const groups=muscleGroups(r[0]), anatomy=el('div','anatomy-detail');
+ for(const face of ['Front','Back']){
+   const figure=el('figure'); figure.append(muscleDiagram(r[0],face),el('figcaption','',face)); anatomy.append(figure);
+ }
+ const key=el('div','anatomy-key');
+ if(groups.length){
+   key.append(el('small','kicker','Primary'),el('strong','',groups[0]));
+   if(groups.length>1) key.append(el('small','', 'Assisting'),el('span','',groups.slice(1).join(', ')));
+ }else key.append(el('small','','Muscle group unspecified'));
+ anatomy.append(key);
+ a.append(exercisePicture(r[0]),el('p','movement-cue',movement(r[0])),anatomy);
+}
+window.nexusMovement=name=>showMovement([name]);
+function movement(name){
+ const tips=['Plant your feet. Lower the bar to your chest with control, then press up.','Hinge at the hips and keep your torso steady. Pull the bar toward your lower ribs.','Sit upright with the weights at shoulder height. Press up and lower slowly.','With elbows slightly bent, raise your arms out to the sides to shoulder height.','Keep elbows by your sides. Curl the dumbbells and lower under control.','Keep wrists stacked over elbows. Lower the bar toward the chest and press up.','Brace your torso, bend at knees and hips, then drive up through the whole foot.','Keep the bar close. Push the hips back with soft knees, then stand tall.','Step back and bend both knees. Push through the front foot to return.','Rise onto the balls of your feet, pause, then lower your heels slowly.','Set the bench at an incline. Press the dumbbells up from your upper chest.','Support one hand on the bench and row the weight toward your hip.','Keep elbows softly bent. Open your arms under control and bring them together.','Hinge forward and open your arms to the sides without shrugging.','Keep palms facing each other and curl without swinging.','Lie back, keep upper arms steady and bend the elbows to lower the weights.','Brace and keep the bar close as hips and knees extend together.','Hold the weight at your chest. Sit down between your hips, then stand.','Rest the rear foot on the bench. Lower through the front leg and drive back up.','Support your upper back on the bench and lift your hips until your torso and thighs align.','Balance on one leg, hinge at the hips and extend the other leg behind you.','Anchor the band securely and bend the knee to draw the heel toward the glutes.'];
+ return tips[exerciseNames.findIndex(n=>n.toLowerCase()===name.toLowerCase())]||movementDetails[movementId(name)]?.cue||'See the exercise library for your custom exercise details.'
+}
+function pickMeal(slot,suggested){const {d,a}=dialog(slot[0]);const l=log(),sel=el('select');sel.add(new Option('Choose food / not consumed',''));slot[3].forEach((r,i)=>sel.add(new Option(r[0]+' · '+(r[2]??'—')+' calories',i+slot[4])));const n=suggested??smartIndex(slot,l);sel.value=n>=0?String(n+slot[4]):'';const photo=el('div','nx-meal-preview');function previewMeal(){photo.replaceChildren();let r=sel.value===''?null:slot[3][Number(sel.value)-slot[4]];const im=mealPicture(slot,r);if(im)photo.append(im,el('small','','Illustrative photo · use the written portions'));if(r)photo.append(el('p','',r[1]))}sel.onchange=previewMeal;previewMeal();const time=el('input');time.type='time';const existing=slot[0].match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);time.value=existing?String(existing[3]?(+existing[1]%12+(existing[3].toUpperCase()==='PM'?12:0)):+existing[1]).padStart(2,'0')+':'+existing[2]:'';time.onchange=()=>{const name=slot[0].split(' · ').at(-1);(S.times11??={})[slot[1]]=time.value+' · '+name;save()};let when=el('label','','Meal time');when.append(time);a.append(when,el('small','','Choose a consumed meal; planned meals are tracked separately.'),sel,photo,btn('Save consumed meal',()=>{if(sel.value===''){l[slot[2]]=false}else{const changed=smartIndex(slot,l)!==+sel.value-slot[4];l[slot[1]]=+sel.value;l[slot[2]]=true;if(changed)for(let i=0;i<5;i++)delete l['override_'+slot[2]+'_'+i]}save();d.remove();render()}),btn('More foods, servings & nutrition labels',()=>{d.remove();legacy('nutritionlog')}));}
+function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'){let c=card('Planned meals',true);c.append(el('h2','','Planned today'));const list=currentPlans201().filter(p=>p.day===S.day);for(const p of list){let row=el('div','rb-shoprow');row.append(el('span','',p.name+' × '+p.servings),btn(log()['custom_plan_'+p.id]?'Logged':'Log as eaten',()=>logPlan201(p)));c.append(row)}if(!list.length)c.append(el('p','','No meals planned for this day.'));shell.append(c,btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',x.name+' · '+(x.c??'—')+' calories'));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>legacy('nutritionlog'));add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title);for(const [i,s] of trackerSlots().entries()){const r=s[3][smartIndex(s,log())];const row=el('div','rb-foodrow');let icon=el('span','rb-foodglyph',/shake/i.test(s[0])?'🥤':/snack/i.test(s[0])?'🍎':/breakfast/i.test(s[0])?'🍳':'🍽');let text=el('div');text.append(el('strong','',s[0]),el('small','',r?r[0]:'Choose meal'),el('small','',r?legacyMacros201(r,s[2],log()).map((v,j)=>v==null?'?':fmt(v)).map((v,j)=>[v+' calories','P '+v+'g','Fi '+v+'g','C '+v+'g','F '+v+'g'][j]).join(' · '):'Not logged'));const example={breakfastChoice:'r4-food0.jpg',lunchChoice:'r4-food1.jpg',am:photoAssets[15],pm:photoAssets[15],extra:photoAssets[15],shakeChoice:'r4-food2.jpg',dinner:'tacos.webp'}[s[1]];
+ let photo=mealPicture(s,r);
+ if(!r&&example){photo=el('img','nx-mealpic');photo.src=example;photo.alt=''}
+ row.append(photo||icon,text,el('span','',r?'✓':'›'));row.onclick=()=>pickMeal(s);row.tabIndex=0;row.setAttribute('role','button');row.onkeydown=e=>{if(e.key==='Enter')row.click()};meals.append(row)}for(const x of log().customFoods||[])if(log()['custom_'+x.id]){let r=el('div','rb-shoprow');r.append(el('span','',x.name),el('b','',(x.c??'—')+' calories'));meals.append(r)}shell.append(meals);const supplement=card('Creatine'),tick=el('input');tick.type='checkbox';tick.checked=!!log().creatine;tick.onchange=()=>set('creatine',tick.checked,true);const creatine=el('label');creatine.append(tick,document.createTextNode('  Creatine · 3 g taken'));supplement.append(creatine);shell.append(supplement);shell.append(btn('Plan week',planWeek,'rb-toolslink'),btn('Meal library, recommendations & macro editing',()=>legacy('nutritionlog'),'rb-toolslink'))}
+function pantryView(){
+ const c=card('Pantry inventory',true),recipes=recipesFor201(),parts=new Map();
+ for(const r of recipes)for(const p of recipeParts201(r))parts.set(ingredientId201(p),p);
+ for(const p of Object.values(S.pantry201||{}))parts.set(ingredientId201(p),p);
+ c.append(el('h2','','My pantry'));const f=el('form'),item=el('select'),amount=el('input');amount.type='number';amount.min=0;amount.step='any';amount.required=true;
+ for(const [id,p] of [...parts].sort((a,b)=>a[1].name.localeCompare(b[1].name)))item.add(new Option(p.name+' · '+p.unit,id));
+ item.onchange=()=>{amount.value=parts.has(item.value)?stock201(parts.get(item.value)):0};item.onchange();
+ for(const [name,input] of [['Ingredient',item],['Quantity on hand',amount]]){const l=el('label','',name);l.append(input);f.append(l)}
+ const commit=el('button','','Update pantry');commit.type='submit';f.append(commit);
+ f.onsubmit=e=>{e.preventDefault();const part=parts.get(item.value);if(!part||amount.value===''||+amount.value<0)return;S.pantry201??={};if(+amount.value)S.pantry201[item.value]={...part,amount:+amount.value};else delete S.pantry201[item.value];save();render()};c.append(f);
+ for(const [id,p] of Object.entries(S.pantry201||{})){const row=el('div','rb-shoprow');row.append(el('span','',p.name),btn(fmt(p.amount)+' '+p.unit,()=>{item.value=id;item.onchange();amount.focus()}));c.append(row)}shell.append(c);
+ const rec=card('Pantry recommendations',true),serv=Number(S.nexusHousehold)||1;rec.append(el('h2','','Meals from your pantry'));
+ const ranked=recipes.map(r=>({r,missing:recipeParts201(r).map(p=>({...p,amount:p.amount*serv-stock201(p)})).filter(p=>p.amount>.001)})).sort((a,b)=>a.missing.length-b.missing.length);
+ for(const {r,missing} of ranked.slice(0,4)){const row=el('div','rb-shoprow'),desc=el('div');desc.append(el('b','',r.name),el('small','',missing.length?'Need '+missing.map(p=>fmt(p.amount)+' '+p.unit+' '+p.name).join(', '):'Ready · '+serv+' servings'));row.append(desc,btn('Plan',()=>setPlans201([...currentPlans201(),createPlan201(r,S.day,serv)])));rec.append(row)}shell.append(rec)
+}
+function groceries(){tabs(['Shopping List','Pantry','Meal Plan']);weekControl();const plans=currentPlans201(),needed=required201(plans);if(sub.groceries==='Meal Plan'){const c=card('Meal plan',true),recipes=recipesFor201();let f=el('form'),day=el('select'),meal=el('select'),serv=el('input');days.forEach((d,i)=>day.add(new Option(d,i)));day.value=S.day;recipes.forEach((r,i)=>meal.add(new Option(r.name,i)));serv.type='number';serv.min='.25';serv.step='.25';serv.value=S.nexusHousehold||1;for(const [name,input] of [['Day',day],['Meal',meal],['Servings',serv]]){let l=el('label','',name);input.setAttribute('aria-label',name);l.style.display='block';l.style.margin='6px 0';input.style.width='100%';l.append(input);f.append(l)}const add=el('button','','Add meal');add.type='submit';f.append(add);f.onsubmit=e=>{e.preventDefault();if(recipes[+meal.value]&&+serv.value>0)setPlans201([...plans,createPlan201(recipes[+meal.value],+day.value,+serv.value)])};const h=el('input');h.type='number';h.min=.25;h.step=.25;h.value=S.nexusHousehold||1;h.onchange=()=>{if(+h.value>0){S.nexusHousehold=+h.value;serv.value=h.value;save()}};let hl=el('label','','Default household servings');hl.append(h);c.append(el('h2','','Plan this week'),hl,f);for(const p of plans){let r=el('div','rb-shoprow');r.append(el('span','',days[p.day]+' · '+p.name+' × '+p.servings),btn('Remove',()=>setPlans201(plans.filter(x=>x.id!==p.id))));c.append(r)}shell.append(c);return}if(sub.groceries==='Pantry'){pantryView();return}let row=el('div','rb-row rb-between');row.append(el('h2','','This Week’s Meals'),el('small','',needed.length+' ingredients'));shell.append(row);const groups={'Proteins':[], 'Carbs & produce':[], 'Other':[]};for(const n of needed){let name=n.name.toLowerCase();groups[/chicken|beef|turkey|egg|sirloin|ham|protein|yogurt|steak|fish/.test(name)?'Proteins':/bread|rice|potato|oat|fruit|banana|apple|berry|tortilla|shell|bun|cheerio|roll/.test(name)?'Carbs & produce':'Other'].push(n)}for(const [name,items] of Object.entries(groups)){if(!items.length)continue;let c=card(name,true);c.append(el('h2','',name+' ('+items.length+')'));for(const p of items){const r=el('div','rb-shoprow'),cb=el('input');cb.type='checkbox';const remaining=Math.max(0,p.amount-stock201(p));cb.checked=remaining<.0001;cb.setAttribute('aria-label','Add '+p.name+' to pantry');cb.title=cb.checked?'Already in pantry':'Mark purchased';cb.disabled=cb.checked;cb.onchange=()=>{if(cb.checked){(S.pantry201??={})[ingredientId201(p)]={...p,amount:round201(stock201(p)+remaining)};save();render()}};r.append(cb,el('span','',p.name),el('b','',remaining?fmt(remaining)+' '+p.unit:'In pantry'));c.append(r)}shell.append(c)}if(!needed.length){let c=card('Shopping list',true);c.append(el('p','','Select weekly meals to generate your shopping list.'));shell.append(c,btn('Plan meals',()=>{openSection('Meal Plan')},'rb-cta'))}const manual=card('Manual shopping');manual.append(el('h2','','Manual shopping list'));for(const [i,name] of (S.shopping201?.[S.week]||[]).entries()){let r=el('div','rb-shoprow');r.append(el('span','',name),btn('Remove',()=>{S.shopping201[S.week].splice(i,1);save();render()}));manual.append(r)}let input=el('input');input.placeholder='Item and quantity';let f=el('form','rb-row');f.append(input,(()=>{let b=el('button','','Add');b.type='submit';return b})());f.onsubmit=e=>{e.preventDefault();if(input.value.trim()){((S.shopping201??={})[S.week]??=[]).push(input.value.trim());save();render()}};manual.append(f);shell.append(manual,btn('Pantry recommendations & original grocery list',()=>legacy('shop'),'rb-toolslink'))}
+function recent(k){const map={weight:'Body weight',waist:'Waist',chest:'Chest',arm:'Left biceps',hips:'Hips / glutes',thigh:'Left thigh',neck:'Neck',fat:'Body fat %'};const measures=(S.measure17||[]).filter(x=>x.part===map[k]&&Number.isFinite(+x.v)).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>({key:x.date,value:+x.v}));if(measures.length)return measures;return Object.entries(S.logs||{}).filter(([,v])=>v[k]!=null&&v[k]!==''&&Number.isFinite(+v[k])).sort((a,b)=>{let [w,d]=a[0].split('-').map(Number),[x,y]=b[0].split('-').map(Number);return x-w||y-d}).map(([key,v])=>({key,value:+v[k]}))}
+function measurementUnit(key) {
+ if(key==='fat') return '%';
+ if(key==='weight') return S.units16?.weight==='kg'?'kg':'lb';
+ return S.units16?.length==='cm'?'cm':'in';
+}
+function measurementValue(key,value) {
+ const unit=measurementUnit(key);return value*(unit==='kg'?.45359237:unit==='cm'?2.54:1);
+}
+function trend(k='weight'){const title=k==='weight'?'Body weight':'Body fat';let c=card(title+' trend',true);c.append(el('h2','',title+' trend'));let data=recent(k).slice(0,12).reverse().map(x=>({...x,value:measurementValue(k,x.value)}));if(data.length<2){c.append(el('p','rb-note','Record two measurements to see your trend.'));return c}const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('class','rb-trend');svg.setAttribute('viewBox','0 0 320 115');let lo=Math.min(...data.map(x=>x.value))-1,hi=Math.max(...data.map(x=>x.value))+1;function add(tag,a,t){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);if(t)e.textContent=t;svg.append(e)}for(let i=0;i<3;i++){let y=12+i*40;add('line',{x1:28,x2:309,y1:y,y2:y,stroke:'#345674'});add('text',{x:0,y:y+3,fill:'#d2e0ee','font-size':10},(hi-i*(hi-lo)/2).toFixed(0))}let pts=data.map((x,i)=>[30+i*275/(data.length-1),12+(hi-x.value)*80/(hi-lo)]);add('polygon',{points:'30,92 '+pts.map(p=>p.join(',')).join(' ')+' 305,92',fill:'#8066e3','fill-opacity':'.25'});add('polyline',{points:pts.map(p=>p.join(',')).join(' '),stroke:'#b79bff','stroke-width':2.5,fill:'none'});const readout=el('small','');pts.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:6,fill:'#54d5ef',stroke:'#eee0ff'});const dot=svg.lastChild;dot.setAttribute('tabindex','0');const label=data[i].key+' · '+fmt(data[i].value)+' '+measurementUnit(k);dot.setAttribute('aria-label',label);dot.onclick=dot.onfocus=()=>readout.textContent=label});c.append(svg,readout);return c}
+function galleryCard(){let c=card('Progress photos',true),r=el('div','rb-row rb-between');r.append(el('h2','','Transformation'),btn('View all ›',()=>gallery19(),'rb-link'));c.append(r);let grid=el('div','rb-photos');for(const label of ['Front','Side','Back'])grid.append(btn('＋\n'+label,()=>gallery19()));c.append(grid);try{const req=chamberDatabase(nexus?'saiyanNexusPhotos17':'ascensionXPhotos17',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos',{keyPath:'id'});req.onsuccess=()=>{const db=req.result,tx=db.transaction('photos','readonly'),get=tx.objectStore('photos').getAll();get.onsuccess=()=>{const photos=get.result.sort((a,b)=>b.date.localeCompare(a.date));if(!grid.isConnected)return;for(const [i,pose] of ['Front','Side','Back'].entries()){const photo=photos.find(x=>x.pose===pose);if(photo&&/^data:image\//.test(photo.data)){const image=el('img');image.src=artURL(photo.data);image.alt=pose+' · '+photo.date;image.onclick=()=>gallery19();const button=grid.children[i];button.replaceChildren(image);button.setAttribute('aria-label','Open '+pose+' progress photo')}}};tx.oncomplete=()=>db.close()}}catch(e){}return c}
+function friends(){
+ const panel=card('Friends',true);
+ shell.append(panel);
+ ChamberFriends.mount(panel,{preview:!!draft});
+}
+function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
+
+function exercisePicture(name){
+ const demo = el('exercise-demo'); demo.setAttribute('name', name); return demo;
+}
+function mealPicture(slot,r){if(!r)return null;let idx=-1;const name=String(r[0]||'').toLowerCase();if(slot[1]==='shakeChoice'){idx=12+Math.max(0,Math.min(2,slot[3].indexOf(r)))}else if(/snack|extra/i.test(slot[0])&&/snack mix/i.test(name))idx=15;else{idx=D.names.findIndex(n=>String(n).toLowerCase()===name);if(idx<0)idx=D.names.findIndex(n=>name.includes(String(n).toLowerCase())&&String(n).length>7)}let src=/hard.shell beef tacos/i.test(name)?'art/tacos.webp':idx>=0?photoAssets[idx]:null;if(!src){if(/breakfast/i.test(slot[0])&&/egg/i.test(name))src='r4-food0.jpg';else if(/chicken/i.test(name)&&/potato/i.test(name))src='r4-food1.jpg';else if(/steak/i.test(name))src='r4-food3.jpg'}if(!src)return null;let im=el('img','nx-mealpic');im.src=artURL(src);im.alt='Illustrative serving: '+r[0];return im}
+function effectSettings(){const {a,d}=dialog('Screen effects & sound');a.append(el('p','rb-note','These controls use the original Saiyan power-up preferences. Built-in sounds are synthetic; imported audio remains on this device.'));for(const [id,label] of [['power-work','Workout fighter'],['power-mode','Workout effect'],['power-nav','Navigation fighter'],['power-navmode','Navigation effect'],['power-volume','Volume'],['power-visual','Visual energy aura']]){const orig=document.getElementById(id);if(!orig)continue;const field=orig.cloneNode(true);field.removeAttribute('id');field.value=orig.value;field.checked=orig.checked;const lab=el('label','',label);lab.append(field);field.onchange=()=>{orig.value=field.value;orig.checked=field.checked;orig.dispatchEvent(new Event('change',{bubbles:true}))};a.append(lab)}a.append(btn('Preview workout effect',()=>window.ascAchievement?.('preview',a)),btn('Preview navigation effect',()=>window.ascShortcut?.(a)),btn('Advanced audio & imported clips',()=>{d.remove();legacy(pageMap[page]);q('.asc-settings')?.click()}))}
+function previousSets(name){let entries=Object.entries(S.logs||{}).sort((a,b)=>{const [w,d]=a[0].split('-').map(Number),[x,y]=b[0].split('-').map(Number);return x-w||y-d});for(const [k,l] of entries){const [w,d]=k.split('-').map(Number);if(w>S.week||(w===S.week&&d>=S.day))continue;let i=dayRoutine(d,w).findIndex(r=>r[0]===name);if(i<0)continue;let sets=(l['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r));if(sets.length)return sets;const match=String(l['lift'+i]||'').match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+)/i);if(match)return [{w:+match[1],r:+match[2]}]}return []}
+function guidedWorkout(){const k=key(),routine=dayRoutine(S.day).map(r=>[...r]),record=log(),sessions=S.nxSessions??={};let st=sessions[k];if(!st||st.status==='finished'||!Array.isArray(st.names)||st.names.join('|')!==routine.map(r=>r[0]).join('|'))st=sessions[k]={status:'active',names:routine.map(r=>r[0]),index:Math.max(0,routine.findIndex((_,i)=>!record['done'+i])),elapsed:0,started:Date.now(),restEnd:0,restSeconds:90};if(st.status==='paused'){st.status='active';st.started=Date.now();st.restEnd=Date.now()+(st.restLeft||0)}save();const {a,d}=dialog('Active training · '+dayName(S.day));d.classList.add('nx-session');const close=q('button',a);close.setAttribute('aria-label','Pause and close workout');st.drafts??={};let body=el('div','nx-session-body');a.append(body);let timer=0;const unit=()=>S.liftUnit19==='kg'?'kg':'lb',factor=()=>unit()==='kg'?.45359237:1,sec=()=>Math.floor((st.elapsed||0)+(st.status==='active'?(Date.now()-st.started)/1000:0)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;function pause(){if(st.status==='active'){st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());st.restEnd=0;st.elapsed=sec();st.status='paused';st.started=0;save()}clearInterval(timer);d.remove();render()}close.onclick=pause;let elapsed,rest,progress,selection,controls;
+function required(i){return Math.max(1,Math.min(20,parseInt(routine[i][1])||3))}function sets(i){return (record['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r)&&+x.r>0)}function nextIncomplete(i){for(let j=1;j<=routine.length;j++){let x=(i+j)%routine.length;if(!record['done'+x])return x}return (i+1)%routine.length}function updateClock(){if(!d.isConnected){clearInterval(timer);return}if(elapsed)elapsed.textContent=clock(sec());if(rest){let n=Math.max(0,Math.ceil(((st.restEnd||0)-Date.now())/1000));rest.textContent=n?'Rest · '+clock(n):'Ready for next set'}}
+function drawSession(){body.replaceChildren();let top=el('div','session-clock');elapsed=el('strong','','0:00');rest=el('span','');top.append(elapsed,rest);const units=el('select');units.setAttribute('aria-label','Weight unit');units.add(new Option('Pounds','lb'));units.add(new Option('Kilograms','kg'));units.value=unit();units.onchange=()=>{S.liftUnit19=units.value;save();drawSession()};top.append(units);body.append(top);let done=routine.filter((_,i)=>record['done'+i]).length;body.append(el('small','',done+' / '+routine.length+' exercises complete'),bar(done,routine.length,'green'));selection=el('div','nx-exselect');routine.forEach((r,i)=>{let b=btn('',()=>{st.index=i;save();drawSession()},i===st.index?'nx-current':'');b.append(muscleDiagram(r[0]),(()=>{let t=el('div');t.append(el('b','',r[0]),el('small','',muscleGroups(r[0]).join(' · ')),el('small','',sets(i).length+' / '+required(i)+' sets · '+r[1]));return t})(),el('span','',record['done'+i]?'✓':i===st.index?'▶':'○'));selection.append(b)});const queue=el('details','session-queue');queue.append(el('summary','','Exercises · '+routine.length),selection);body.append(queue);let i=st.index,r=routine[i],logged=sets(i),prior=previousSets(r[0]),j=logged.length,reference=prior[Math.min(j,prior.length-1)],last=logged.at(-1)||reference;let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=required(i)?'Extra set '+(j-required(i)+1):'Set '+(j+1)+' of '+required(i))),el('small','',r[1]+' · Target '+r[2]));let media=el('div','nx-motion');media.append(exercisePicture(r[0]),muscleDiagram(r[0]));let tips=el('a','','Movement reference & instructions');tips.href='https://www.google.com/search?q='+encodeURIComponent(r[0]+' proper exercise form');tips.target='_blank';tips.rel='noopener noreferrer';media.append(tips);panel.append(media,el('p','movement-cue',movement(r[0])));if(reference)panel.append(el('small','','Previous session: '+fmt(reference.w*factor())+' '+unit()+' × '+reference.r+' reps'));let inputs=el('div','nx-set-inputs');let w=el('input'),rep=el('input');for(let x of [w,rep]){x.type='number';x.min='0';x.inputMode='decimal'}w.step='any';rep.min='1';rep.step='1';rep.inputMode='numeric';const guessed=String(r[2]).match(/\d+(?:\.\d+)?/);w.value=last?+(last.w*factor()).toFixed(2):guessed?+(+guessed[0]*factor()).toFixed(2):'';const repTarget=String(r[1]).match(/[x×]\s*(\d+)/i);rep.value=last?.r??(repTarget?+repTarget[1]:'');if(st.drafts[i]){w.value=st.drafts[i].w==null?'':+(st.drafts[i].w*factor()).toFixed(2);rep.value=st.drafts[i].r??''}w.oninput=rep.oninput=()=>{st.drafts[i]={w:w.value===''?null:+w.value/factor(),r:rep.value};save()};for(const [label,x] of [['Weight ('+unit()+')',w],['Reps',rep]]){let l=el('label','',label);l.append(x);inputs.append(l)}panel.append(inputs);let message=el('small','nx-message','');panel.append(message);let complete=btn('✓ COMPLETE SET',()=>{if(w.value===''||rep.value===''||!Number.isFinite(+w.value)||+w.value<0||!Number.isInteger(+rep.value)||+rep.value<1){message.textContent='Enter a valid weight and positive whole reps.';return}delete st.drafts[i];const entry={w:+w.value/factor(),r:+rep.value};const list=[...sets(i),entry];record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`;if(list.length>=required(i))record['done'+i]=true;st.restEnd=Date.now()+1000*st.restSeconds;save();drawSession();window.ascAchievement?.('set',q('.nx-active-set',a))},'nx-gold');panel.append(complete);if(logged.length){const history=el('details');history.append(el('summary','','Logged sets ('+logged.length+')'));logged.forEach((x,k)=>{let line=el('div','rb-row rb-between');line.append(el('span','',`Set ${k+1} · ${fmt(x.w*factor())} ${unit()} × ${x.r}`),btn('Edit',()=>{line.replaceChildren();const weight=el('input'),reps=el('input');Object.assign(weight,{type:'number',step:'any',min:'0',value:+(x.w*factor()).toFixed(2)});Object.assign(reps,{type:'number',min:'1',step:'1',value:x.r});weight.setAttribute('aria-label','Edit set weight');reps.setAttribute('aria-label','Edit set repetitions');line.append(weight,reps,btn('Save edit',()=>{if(weight.value===''||!weight.checkValidity()||!reps.value||!reps.checkValidity())return;const list=sets(i);list[k]={w:+weight.value/factor(),r:+reps.value};record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=best.w+' x '+best.r+' x '+list.length;save();drawSession()}),btn('Cancel',drawSession));weight.focus()}),btn('Remove',()=>{if(!confirm('Remove this logged set?'))return;let list=sets(i);list.splice(k,1);record['sets19_'+i]=list;if(list.length){const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`}else delete record['lift'+i];record['done'+i]=list.length>=required(i);save();drawSession()}));history.append(line)});panel.append(history)}body.append(panel);let restRow=el('div','rb-row rb-between');const restSelect=el('select');for(const n of [30,60,90,120,180])restSelect.add(new Option(n+' sec rest',n));restSelect.value=st.restSeconds;restSelect.onchange=()=>{st.restSeconds=+restSelect.value;save()};restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=0;save();updateClock()}));body.append(restRow);let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Pause / save',pause),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;st.elapsed=sec();st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));body.append(nav);updateClock()}
+drawSession();timer=setInterval(updateClock,500);window.ascAchievement?.('start',a)}
+function elements(){
+ const theme=draft||pageTheme(page);
+ const entries=[...shell.querySelectorAll('.wordmark,.scene-art,.rb-cta,.tiles button,.mission .mini-cta,.rb-nline,.rb-foodrow,.rb-exrow,.rb-bar,.dashboard-links button')];
+ const counts=new Map();for(const n of entries){
+ const group=n.closest('.dashboard-links')?'Food scanner':n.closest('[data-card]')?.dataset.card||page;
+ const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('.metric-name')?.lastChild.textContent||n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
+ const savedLabel=n.matches('.action-plate')&&n.querySelector('.workout-seal')?(label==='Resume workout'?'Resume workout  ▸':'Start workout  ▸'):label;
+ const base=group+' / '+savedLabel,idx=(counts.get(base)||0)+1;counts.set(base,idx);n.dataset.element=base+(idx>1?' '+idx:'');
+ const st=theme.cards?.[n.dataset.element];if(st){n.classList.add('styled-element');applyStyle(n,st)}
+ }
+}
+function draw(){
+ if(shell.contains(main))engineAnchor.after(main);
+ shell.replaceChildren();shell.dataset.page=page;
+ const t=draft||pageTheme(page);shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';
+ backdrop();header();
+ if(tools){
+   const entry=toolGroups[page]?.find(([,route])=>route===view);
+   // The engine adds shared reference panels before its destination-specific guide.
+   const guide=main.querySelector(':scope > section.guide');
+   if(guide)main.prepend(guide);
+   back.replaceChildren(btn('‹ '+page[0].toUpperCase()+page.slice(1),()=>go(page)),el('h2','plate-title',entry?.[0]||'Exercise library'));
+   shell.append(back,main);
+ }else if(sub[page]==='Tools')featurePage();
+ else ({home,training,nutrition,groceries,progress,friends})[page]();
+ elements();drawDock();if(!draft)ChamberFriends.trainChanged();
+}
+function navArtwork(destination,index){
+ return destination==='friends'?'friends-potara.webp':artURL('nav'+index+'.jpg');
+}
+function drawDock(){
+ const entries=Object.keys(pageMap);
+ const active=page;
+ dock.classList.toggle('with-friends',entries.includes('friends'));
+ dock.replaceChildren();
+ entries.forEach((destination,i)=>{
+   const b=btn('',()=>{
+     const modal=q('#rb-dialog');
+     if(modal?.matches('.nx-session,.studio-dialog'))(q('.studio-head .gear',modal)||q('button',modal))?.click();
+     if(modal?.isConnected)modal.remove();
+     if(active!==destination)window.ascShortcut?.(b);
+     if(sub[destination]==='Tools')sub[destination]=sections[destination][0];
+     go(destination);
+   },destination===active?'rb-selected':'');
+   const icon=el('img','rb-nav-art');
+   icon.src=navArtwork(destination,i);
+   icon.alt='';icon.draggable=false;
+   b.append(icon,el('span','',destination[0].toUpperCase()+destination.slice(1)));
+   b.setAttribute('aria-current',destination===active?'page':'false');
+   dock.append(b);
+ });
+}
+
+function studio() {
+ const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={};
+ tools=false;document.body.classList.remove('rb-tools');
+ for(const p of Object.keys(sub))if(sub[p]==='Tools')sub[p]=sections[p][0];
+ view=pageMap[page];
+ const copy = theme => JSON.parse(JSON.stringify(theme || {}));
+ const {a, d} = dialog('Theme Studio');
+ a.classList.add('studio');
+ d.classList.add('studio-dialog');
+ let all = false, target = 'all', busy = false, uploadVersion = 0;
+ draft = copy(pageTheme(page));
+ studioSymbols = {...S.actionSymbols};
+ const choices = [
+   ['home','Saiyan Ascension','Battlefield · Golden aura','saiyan-highlands.webp','gold'],
+   ['training','Gravity Chamber','Capsule Corp · Crimson glow','gravity-room.webp','red'],
+   ['progress','Hyperbolic Time Chamber','The Lookout · Blue energy','lookout-terrace.webp','blue']
+ ];
+ function cancel() {
+   uploadVersion++;
+   draft = null;
+   studioSymbols = null;
+   d.remove();
+   Object.assign(sub,originalSections);
+   if(wasEditor)legacy(originView,null,false);else go(origin,false);
+ }
+ function switchPage(next) {
+   if (!all) pending[page] = copy(draft);
+   page = next;
+   view = pageMap[next];
+   if (!all) draft = copy(pending[next] || pageTheme(next));
+   target = 'all';
+   rebuild();
+ }
+ // Store uploaded images once, including when a theme is applied to all screens.
+ function persist(presetName) {
+   const oldThemes = S.rbThemes, oldPresets = S.nexusPresets, oldArt = S.nexusArtwork14;
+   const oldSymbols = S.actionSymbols;
+   const assets = {...oldArt};
+   function pack(theme) {
+     const saved = copy(theme);
+     function intern(object, key) {
+       const image = object?.[key];
+       if (typeof image !== 'string' || !image.startsWith('data:image/')) return;
+       let id = Object.keys(assets).find(key => assets[key] === image);
+       if (!id) {id = 'nx-art:' + (crypto.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)); assets[id] = image}
+       object[key] = id;
+     }
+     intern(saved,'art');intern(saved.background,'art');
+     for (const style of [saved.all,...Object.values(saved.cards || {})]) intern(style,'picture');
+     return saved;
+   }
+   if (presetName) S.nexusPresets = [...(oldPresets || []), {name:presetName,theme:pack(draft),actionSymbols:{...studioSymbols}}];
+   else {
+     const edits = all ? Object.fromEntries(Object.keys(scenes).map(key => [key,draft])) : {...pending,[page]:draft};
+     S.actionSymbols = {...studioSymbols};
+     S.rbThemes = {...oldThemes};
+     for (const [key,theme] of Object.entries(edits)) S.rbThemes[key] = pack(theme);
+   }
+   const used = new Set();
+   for (const t of [...Object.values(S.rbThemes || {}), ...(S.nexusPresets || []).map(p => p.theme)]) {
+     used.add(t?.art);used.add(t?.background?.art);
+     for (const style of [t?.all,...Object.values(t?.cards || {})]) used.add(style?.picture);
+   }
+   S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
+   if (save()) return true;
+   S.rbThemes = oldThemes; S.nexusPresets = oldPresets; S.nexusArtwork14 = oldArt; S.actionSymbols = oldSymbols;
+   return false;
+ }
+ function rebuild() {
+   if(characterScene(draft))draft.portraitLayout=true;
+   if(!draft.background && artURL(draft.art||defaultArt())==='lookout-terrace.webp' && (draft.zoom??1)===1 && (draft.x??50)===50 && (draft.y??0)===0)draft.widthFit=true;
+   uploadVersion++; busy = false;
+   a.replaceChildren();
+   const head = el('div','studio-head');
+   const close = btn('×',cancel,'gear'); close.setAttribute('aria-label','Close Theme Studio');
+   head.append(el('small','kicker','Saiyan Training Chamber'),el('h2','','Theme Studio'),close);
+   a.append(head);
+   function field(label,input,parent) {
+     const node = el('label','field',label); input.setAttribute('aria-label',label);
+     node.append(input); parent.append(node); return input;
+   }
+   function select(options, value, change) {
+     const node = el('select');
+     for(const [id,label] of options) node.add(new Option(label,id));
+     node.value = value;
+     node.onchange = () => change(node.value);
+     return node;
+   }
+   function group(label) {
+     const node = el('details','studio-group');
+     node.append(el('summary','',label)); a.append(node); return node;
+   }
+   const scope = select([...Object.keys(scenes).map(p => [p,p[0].toUpperCase()+p.slice(1)]),['all','Entire application']],all?'all':page,value => {
+     if(value==='all') {pending[page]=copy(draft); all=true; rebuild()}
+     else {if(all){all=false; draft=copy(pending[page] || pageTheme(page))} switchPage(value)}
+   });
+   field('Apply to',scope,a);
+   const symbols=group('Button icons · all pages');
+   for(const [type,label] of [['scan','Scan Food'],['workout','Start or resume workout']]){
+     const row=el('fieldset','button-symbols');
+     row.append(el('legend','',label));symbols.append(row);
+     for(const [value,name] of actionSymbols){
+       const option=btn('',()=>{
+         studioSymbols[type]=value;
+         for(const choice of row.querySelectorAll('button'))choice.setAttribute('aria-pressed',String(choice===option));
+         refresh();
+       });
+       const seal=actionSeal(type);seal.dataset.symbol=value;
+       option.setAttribute('aria-label',name);
+       option.setAttribute('aria-pressed',String(value===(studioSymbols[type]||'goku')));
+       option.append(seal,el('small','',name.split(' · ')[0]));row.append(option);
+     }
+   }
+   const list = el('div','theme-list');
+   for(const [id,title,caption,file,energy] of choices) {
+     const choice = btn('',() => {
+       delete draft.background;delete draft.panOrigin;
+       Object.assign(draft,{art:file,widthFit:file==='lookout-terrace.webp',portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
+       draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
+       refresh();
+       fields();
+     },'theme-choice');
+     choice.dataset.preset = id;
+     choice.style.setProperty('--halo',scenes[id][5]);
+     const pic = el('img'); pic.src=file; pic.alt='';
+     const label = el('div'); label.append(el('b','',title),el('small','',caption));
+     choice.append(pic,label); list.append(choice);
+   }
+   a.append(list);
+   function photoGallery(title,items,pick,current,alwaysOpen=false,keywords=name=>name){
+     const gallery=el('section','character-gallery'),head=el('div','gallery-heading');
+     const controls=el('div','gallery-controls'),grid=el('div','character-roster');
+     const search=el('input');search.type='search';search.placeholder=title==='Character artwork'?'Search characters or forms':'Search artwork';
+     search.setAttribute('aria-label',title+' search');
+     function normalize(text){return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/maji+in/g,'majin').replace(/ssjb/g,'super saiyan blue').replace(/ssjg/g,'super saiyan god').replace(/ssj(?:\s*(\d))?/g,(_,n)=>'super saiyan '+(n||''));}
+     let expanded=alwaysOpen,pageNo=0;
+     controls.append(search);
+     const navigation=el('div','gallery-pages'),counter=el('span');counter.setAttribute('aria-live','polite');
+     const previous=btn('‹',()=>{pageNo--;draw()}),next=btn('›',()=>{pageNo++;draw()});
+     previous.setAttribute('aria-label','Previous photos');next.setAttribute('aria-label','Next photos');
+     navigation.append(previous,counter,next);
+     const toggle=btn('',()=>{expanded=!expanded;pageNo=0;search.value='';draw()});
+     const empty=el('p','','No matching artwork.');search.oninput=()=>{pageNo=0;draw()};
+     head.append(el('h3','',title),toggle);gallery.append(head,controls,grid,empty,navigation);
+     function draw(){
+       const words=normalize(search.value).trim().split(/\s+/);
+       const matches=items.filter(([name])=>words.every(w=>normalize(keywords(name)).includes(w)));
+       const pages=Math.max(1,Math.ceil(matches.length/6));pageNo=clamp(pageNo,0,pages-1);
+       let visible=matches.slice(pageNo*6,pageNo*6+6);
+       if(!expanded){
+         visible=items.slice(0,4);
+         const chosen=items.find(([,file])=>file===current());
+         if(chosen&&!visible.includes(chosen))visible[3]=chosen;
+       }
+       controls.hidden=!expanded||(alwaysOpen&&items.length<=6);toggle.hidden=alwaysOpen;navigation.hidden=!expanded||matches.length<=6;grid.dataset.expanded=String(expanded);
+       empty.hidden=visible.length>0;navigation.hidden||=!matches.length;
+       previous.disabled=pageNo===0;next.disabled=pageNo===pages-1;
+       counter.textContent=(pageNo*6+1)+'–'+Math.min(matches.length,pageNo*6+6)+' of '+matches.length;
+       toggle.textContent=expanded?'Show fewer':'Browse '+items.length;toggle.setAttribute('aria-expanded',String(expanded));
+       grid.replaceChildren();
+       for(const [name,file,x] of visible){
+         const button=btn('',()=>pick(file,x), 'character-option');
+         button.dataset.file=file;button.setAttribute('aria-label',name);
+         button.setAttribute('aria-pressed',String(file===current()));
+         const img=el('img');img.alt='';img.src=file||defaultArt();img.loading='lazy';
+         img.style.objectPosition=(x??50)+'% '+(x===undefined?14:50)+'%';
+         button.append(img,el('span','',name));grid.append(button);
+       }
+     }
+     draw();return gallery;
+   }
+   const foreground=()=>draft.plain||draft.pageEnergy?null:artURL(draft.art||'');
+   const gallery=el('div','character-browser');
+   const groups=new Map();
+   const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
+   for(const entry of characters){
+     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name;
+     if(!groups.has(group))groups.set(group,[]);
+     groups.get(group).push(entry);
+   }
+   const front=['Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
+   const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
+   const familyEntries=families.map(name=>[name,...groups.get(name)[0].slice(1)]);
+   const familyFor=file=>families.find(name=>groups.get(name).some(row=>row[1]===file));
+   let familyPage;
+   function versions(name){
+     const back=btn('‹ All characters',()=>{gallery.replaceChildren(familyPage)},'back-families');
+     const options=photoGallery(name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??50,x===undefined?14:50),foreground,true);
+     gallery.replaceChildren(back,options);back.focus({preventScroll:true});
+   }
+   familyPage=photoGallery('Character artwork',familyEntries,file=>versions(familyFor(file)),
+     ()=>groups.get(familyFor(foreground()))?.[0][1],true,
+     name=>[name,...groups.get(name).map(row=>row[0])].join(' '));
+   gallery.append(familyPage);list.before(gallery);
+   a.append(el('small','kicker','Themed navigation preview'));
+   const nav = el('div','studio-nav');
+   nav.classList.toggle('with-friends',!!pageMap.friends);
+   Object.keys(scenes).forEach((p,i) => {
+     const b=btn('',()=>switchPage(p)); const icon=el('img'); icon.src=navArtwork(p,i); icon.alt='';
+     b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1))); b.setAttribute('aria-pressed',String(page===p)); nav.append(b);
+   });
+   a.append(nav);
+   const pv = el('div','live-preview');
+   const expand = btn('Full-page preview',()=> {
+     const expanded=d.classList.toggle('expanded-preview');
+     expand.textContent=expanded?'Back to editor':'Full-page preview';
+     expand.setAttribute('aria-expanded',String(expanded)); pv.scrollTop=0;
+   },'expand-preview');
+   expand.setAttribute('aria-expanded','false');
+   a.append(el('small','kicker','Live page preview'),expand,pv);
+   const art=group('Artwork & crop');
+   const sceneEffect=select([['','Character scene'],['storm','Lightning storm'],['gold','Golden aura'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc']],draft.pageEnergy||'',v=>{
+     draft.pageEnergy=v;draft.plain=false;draft.fullPage=true;refresh();
+   });
+   field('Scene effect',sceneEffect,art);
+   const plain=el('input');plain.type='checkbox';plain.onchange=()=>{
+     draft.plain=plain.checked;draft.pageEnergy='';draft.fullPage=!plain.checked;refresh();
+   };
+   field('Plain page background',plain,art);
+   const base=el('input');base.type='color';base.value=draft.pageColor||'#101828';
+   base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
+   function useImage(file,x=50,y=50) {
+     delete draft.panOrigin;
+     Object.assign(draft,{art:file,widthFit:(file||defaultArt())==='lookout-terrace.webp',portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
+   }
+   function useCharacter(file,x=50,y=0) {
+     keepBackground(draft);
+     useImage(file,x,y);
+   }
+   const sceneGallery=photoGallery('Scenes',[['Page original',''],...pagePortraits,...originalScenes],file=>{
+     if(pagePortraits.some(([,portrait])=>portrait===file))useCharacter(file);
+     else useImage(file,file?50:sceneX({}),sceneY({art:file}));
+   },foreground);
+   const library=el('details','art-library');library.append(el('summary','','Choose a scene'),sceneGallery);art.append(library);
+   const status=el('p','studio-status');status.setAttribute('role','status');
+   function upload(label,parent,size,accept) {
+     const input=el('input');input.type='file';input.accept='image/*';
+     input.onchange=async()=>{
+       if(!input.files.length)return;
+       const seq=++uploadVersion;busy=true;status.textContent='Reading artwork…'; apply.disabled=true;
+       try {
+         const image=await compactPhoto201(input.files[0],size);
+         if(seq===uploadVersion && d.isConnected){accept(image);status.textContent=''}
+       } catch(error){if(seq===uploadVersion)status.textContent=error.message}
+       finally {if(seq===uploadVersion){busy=false;apply.disabled=false}}
+     };
+     field(label,input,parent);
+   }
+   upload('Upload artwork',art,1100,useImage);
+   const bgEditor=group('Background artwork');
+   const bgFiles=[...originalScenes,...characters.map(([label,file])=>[label,file]),...pagePortraits];
+   const bgGallery=photoGallery('Background image',[['Follow scene',''],...bgFiles],file=>{
+     if(file)draft.background={art:file};else delete draft.background;
+     draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh();
+   },()=>draft.background?.art||'');
+   bgEditor.append(bgGallery);
+   const bgFit=select([['width','Fit to width'],['cover','Fill screen']],'width',value=>{
+     keepBackground(draft);draft.background.fit=value;refresh();
+   });
+   field('Background fit',bgFit,bgEditor);
+   upload('Upload background',bgEditor,1400,image=>{draft.background={art:image};draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh()});
+   const bgControls={};
+   for(const [label,key,min,max,step,initial] of [['Background size','zoom',.35,3,.05,1],['Background horizontal position','x',0,100,1,50],['Background vertical position','y',-100,100,1,0]]){
+     const input=el('input');Object.assign(input,{type:'range',min,max,step,value:initial});
+     input.oninput=()=>{
+       keepBackground(draft);
+       draft.background[key]=Number(input.value);refresh();
+     };
+     field(label,input,bgEditor);bgControls[key]=input;
+   }
+   const cropPreview=el('div','console crop-preview');cropPreview.dataset.page=page;
+   art.append(cropPreview,el('small','','Drag the scene to position it. Pinch or use Zoom to crop.'));
+   const cropControls={};
+   function beginPortraitEdit() {
+     if(!q('.framed-portrait,.separate-portrait,.reunion-scene',shell))return;
+     keepBackground(draft);draft.panOrigin??={x:draft.x??sceneX(draft),y:draft.y??sceneY(draft)};
+   }
+   function range(label,key,min,max,step,object,initial,parent,update) {
+     const input=el('input');
+     Object.assign(input,{type:'range',min,max,step,value:object[key]??initial});
+     input.oninput=()=>{if(object===draft && ['x','y','zoom'].includes(key))beginPortraitEdit();object[key]=Number(input.value);update()};field(label,input,parent);return input;
+   }
+   for(const [label,key,min,max,step,initial] of [['Zoom','zoom',.35,4,.05,1],['Horizontal crop','x',0,100,1,50],['Vertical crop','y',0,100,1,50],['Scene visibility','backgroundStrength',0,100,1,67]]) {
+     cropControls[key]=range(label,key,min,max,step,draft,initial,art,updateCrop);
+   }
+   const cfg=group('Customize selected element');
+   function fields() {
+     cfg.replaceChildren(el('summary','','Customize · '+(target==='all'?'All panels':target)));
+     const components=qa('[data-card],[data-element]',shell).filter(n=>!n.matches('.scene-art')).map(n=>n.dataset.element||n.dataset.card);
+     field('Element',select([['all','All panels'],...[...new Set(components)].map(key=>[key,key])],target,id=>{
+       target=id;fields();refresh();
+     }),cfg);
+     const style=target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
+     function property(label,key,options,initial) {
+       return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh()}),cfg);
+     }
+     property('Border','border',[['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['plain','Plain'],['none','None']],'original');
+     property('Energy','energy',[['none','None'],['gold','Super Saiyan aura'],['storm','SSJ2 lightning'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc'],['red','Kaio-ken'],['green','Legendary aura']],'none');
+     const fill=property('Background','fill',[['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork']],'default');
+     for(const [key,label,initial] of [['background','Color','#101a2d'],['end','Gradient end','#394a68']]){
+       const input=el('input');input.type='color';input.value=style[key]||initial;
+       input.oninput=()=>{style[key]=input.value;if(!style.fill||style.fill==='default')style.fill='solid';fill.value=style.fill;refresh()};
+       field(label,input,cfg);
+     }
+     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh()});
+     range('Border thickness','thickness',0,5,.5,style,1,cfg,refresh);
+     range('Glow strength','glow',0,24,1,style,4,cfg,refresh);
+     range('Background opacity','alpha',0,100,1,style,90,cfg,refresh);
+     const animate=el('input');animate.type='checkbox';animate.checked=!!style.animate;
+     animate.onchange=()=>{style.animate=animate.checked;refresh()};field('Animate energy',animate,cfg);
+   }
+   function updateCrop() {
+     for(const root of [shell,pv.querySelector('.mini-page'),cropPreview]){
+       if(!root)continue;
+       const img=q('.scene-art',root), bg=q('.environment',root);
+       layoutPortrait(img,draft);
+       if(bg)applyBackdropCrop(bg,draft);
+     }
+     cropControls.y.min=q('.framed-portrait,.separate-portrait,.reunion-scene',shell)?-100:0;
+     for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:worldArt.has(artURL(draft.art||defaultArt()))?100:67}))cropControls[key].value=draft[key]??value;
+   }
+   function refresh() {
+     draw();
+     const clone=shell.cloneNode(true);clone.removeAttribute('id');clone.classList.add('mini-page');
+     const frame=q('.framed-portrait,.separate-portrait,.reunion-scene',clone);
+     cropPreview.dataset.world=String(!!(frame||draft.background)&&shell.dataset.world==='true');
+     cropPreview.dataset.widthFit=q('.environment',clone).dataset.widthFit;
+     cropPreview.dataset.worldCrop=String(!frame&&shell.dataset.world==='true');
+     cropPreview.style.setProperty('--world-ratio',shell.style.getPropertyValue('--world-ratio'));
+     const cropScene=q('.scene',clone).cloneNode(true);
+     cropScene.querySelectorAll('button,.power,.chamber-readouts').forEach(n=>n.remove());
+     if(frame||draft.background)cropPreview.replaceChildren(q('.environment',clone).cloneNode(true),cropScene);
+     else cropPreview.replaceChildren(cropScene);
+     const offset=pv.scrollTop;
+     for(const control of qa('input,button,select,a',clone))control.tabIndex=-1;
+     qa('select',clone).forEach((select,i)=>select.value=qa('select',shell)[i].value);
+     const selected=qa('[data-card],[data-element]',clone).find(n=>(n.dataset.element||n.dataset.card)===target);
+     selected?.classList.add('editing-card');pv.replaceChildren(clone);pv.scrollTop=offset;
+     const file=artURL(draft.art||'');
+     for(const [id,,,src] of choices){
+       const choice=list.querySelector('[data-preset="'+id+'"]');
+       const selected=!draft.plain&&!draft.pageEnergy&&(file===src || !file&&page===id || id==='training'&&file===artURL(scenes.training[3]));
+       choice.classList.toggle('chosen',selected);choice.setAttribute('aria-pressed',String(selected));
+     }
+     for(const option of [...qa('.character-option',gallery),...qa('.character-option',sceneGallery)])
+       option.setAttribute('aria-pressed',String(option.dataset.file===foreground()));
+     const selectedFamily=familyFor(foreground());
+     for(const option of qa('.character-option',familyPage))
+       option.setAttribute('aria-pressed',String(option.getAttribute('aria-label')===selectedFamily));
+     for(const option of qa('.character-option',bgGallery))
+       option.setAttribute('aria-pressed',String(option.dataset.file===(draft.background?.art||'')));
+     bgFit.value=q('.environment',shell).dataset.widthFit==='true'?'width':'cover';
+     for(const [key,value] of Object.entries({zoom:1,x:50,y:0}))bgControls[key].value=draft.background?.[key]??value;
+     plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
+     nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();
+   }
+   const pointers=new Map();let last,dragged=false;
+   function geometry() {
+     const [u,v]=pointers.values();
+     return !u?null:v?[(u.x+v.x)/2,(u.y+v.y)/2,Math.hypot(u.x-v.x,u.y-v.y)]:[u.x,u.y,0];
+   }
+   for(const surface of [pv,cropPreview]) {
+   surface.onpointerdown=e=>{
+     dragged=false;
+     if(!e.target.closest('.scene')||e.target.closest('[data-card]')||draft.plain||draft.pageEnergy)return;
+     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});last=geometry();
+   };
+   surface.onpointermove=e=>{
+     if(!pointers.has(e.pointerId))return;
+     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const now=geometry();
+     const dx=now[0]-last[0],dy=now[1]-last[1];
+     if(!dragged&&Math.abs(dx)+Math.abs(dy)<2&&!now[2])return;
+     dragged=true;if(!surface.hasPointerCapture(e.pointerId))surface.setPointerCapture(e.pointerId);
+     const img=q('.scene-art',surface);
+     beginPortraitEdit();
+     if(last[2]&&now[2])draft.zoom=clamp((draft.zoom??1)*now[2]/last[2],.35,4);
+     if(draft.panOrigin){
+       const bounds=img.parentElement.getBoundingClientRect();
+       draft.x=clamp((draft.x??sceneX(draft))+100*dx/bounds.width,0,100);
+       draft.y=clamp((draft.y??sceneY(draft))+100*dy/bounds.height,-100,100);
+       last=now;updateCrop();return;
+     }
+     const plane=surface===pv&&shell.dataset.world==='true'&&!img.closest('.framed-portrait,.separate-portrait')?q('.environment',surface):img;
+     const zoom=draft.zoom??1,rect=plane.getBoundingClientRect();
+     const width=rect.width/zoom,height=rect.height/zoom;
+     const fit=img.closest('.portrait-window')?Math.min:Math.max;
+     const scale=fit(width/img.naturalWidth,height/img.naturalHeight)*zoom;
+     const maxX=img.naturalWidth*scale-width,maxY=img.naturalHeight*scale-height;
+     if(Math.abs(maxX)>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
+     if(Math.abs(maxY)>1)draft.y=clamp((draft.y??sceneY(draft))-100*dy/maxY,0,100);
+     last=now;updateCrop();
+   };
+   surface.onpointerup=surface.onpointercancel=e=>{pointers.delete(e.pointerId);last=geometry()};
+   }
+   pv.addEventListener('click',e=>{
+     e.preventDefault();e.stopPropagation();
+     if(dragged){dragged=false;return}
+     const node=e.target.closest('[data-element],[data-card]') || e.target.closest('.scene')?.querySelector('.scene-art');
+     if(!node)return;
+     d.classList.remove('expanded-preview');expand.textContent='Full-page preview';expand.setAttribute('aria-expanded','false');
+     if(node.matches('.scene-art')) {art.open=true;cropPreview.scrollIntoView({block:'center'});return}
+     target=node.dataset.element||node.dataset.card;cfg.open=true;fields();refresh();cfg.scrollIntoView({block:'nearest'});
+   },true);
+   const presets=group('Saved presets'),name=el('input');name.placeholder='Preset name';
+   field('Name',name,presets);
+   presets.append(btn('Save preset',()=>{
+     if(!name.value.trim()){name.focus();return}
+     if(busy)return;
+     if(persist(name.value.trim()))rebuild();else status.textContent='Device storage is full. Choose a smaller image and try again.';
+   }));
+   for(const preset of S.nexusPresets||[])presets.append(btn(preset.name,()=>{draft=copy(preset.theme);if(preset.actionSymbols)studioSymbols={...preset.actionSymbols};rebuild()}));
+   a.append(btn('Sound effects & volume',()=>{
+     const current=draft;d.remove();draft=null;effectSettings();
+     q('#rb-dialog button').onclick=()=>{q('#rb-dialog').remove();draft=current;document.body.append(d);rebuild()};
+   }));
+   const actions=el('div','studio-actions');
+   const apply=btn('Apply theme',()=>{
+     if(!busy&&persist())cancel();else status.textContent='Unable to save. Try a smaller image or free device storage.';
+   },'nx-gold');
+   actions.append(btn('Restore default',()=>{draft={};studioSymbols={};rebuild()}),apply);a.append(status,actions);
+   refresh();fields();
+ }
+ rebuild();
+}
+ChamberFriends.init({
+ openFriends,characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
+ summary:()=>{const rows=allStats(),completed=rows.filter(r=>r.complete);return {xp:scoreInfo(rows).xp,week:S.week,
+   workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
+});
+window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
+render=function(){if(rendering)return;rendering=true;try{if(page!=='friends'||tools)prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
+readRoute();
+window.addEventListener('hashchange', () => {
+ const open = q('#rb-dialog');
+ if (open) (q('.studio-head .gear', open) || q('button', open))?.click();
+ document.querySelectorAll('.asc11-dialog,.asc12').forEach(node => node.remove());
+ readRoute();
+});
+window.rbGo=go;new ResizeObserver(()=>document.documentElement.style.setProperty('--nx-dock',Math.ceil(dock.getBoundingClientRect().height)+'px')).observe(dock);if(window.visualViewport){const vv=window.visualViewport;const fit=()=>{const keyboard=window.innerHeight-vv.height>150&&document.activeElement?.matches('input,textarea,select');document.body.classList.toggle('nx-keyboard',!!keyboard);dock.style.bottom=keyboard?'0px':Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px'};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);document.addEventListener('focusout',()=>setTimeout(fit,100))}document.addEventListener('click',e=>{if(page==='progress'&&!tools&&e.target.closest('.asc11-dialog')&&/close/i.test(e.target.textContent||''))setTimeout(draw,60)});
+})();

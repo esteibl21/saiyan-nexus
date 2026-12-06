@@ -1,0 +1,2 @@
+Retail barcode decoding uses ZXing-WASM 3.1.8 (MIT) and ZXing-C++ (Apache-2.0).
+Source and bundled distribution: https://www.npmjs.com/package/zxing-wasm/v/3.1.8

@@ -1,0 +1,41 @@
+# Food scanner service
+
+From the repository or extracted release, run the following commands with Python 3.11 or 3.12.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scanner/requirements.txt
+.venv/bin/python scanner/prepare_model.py
+.venv/bin/python scanner/server.py --port 3000
+```
+
+Open `http://localhost:3000/` and choose **Scan food** on Home or Nutrition. The server serves the app and API on the same origin. The model setup downloads a pinned 93 MB ONNX file and checks its SHA-256. The model stays on the server. A static-only host supports manual logging and direct barcode lookup.
+
+## Scan methods
+
+- **Food photo** starts recognition as soon as a photo is taken or selected. The scanner checks for a readable barcode, then reads package lettering with RapidOCR. It matches the brand and distinguishing product words against USDA branded records. For prepared meals, a Food-101 classifier proposes a dish. A confident match fills all available nutrients. Ambiguous results offer other matches, food search or a barcode scan.
+- **Barcode** opens the rear camera and reads live frames until a valid code is found. Camera frames stay in the browser. Typed digits work when camera access is unavailable. The service checks its local USDA records, then queries Open Food Facts for other UPCs. Changing tabs or closing the dialog releases the camera.
+- **Food search** and **Nutrition → Tools → Food & meal library** search 63,536 catalog records. The library can save an entry independently or open it for portion review and logging. Existing saved meals, favorites and manual entry remain available.
+
+Branded matches use the reference label’s serving weight when available. Prepared meals start with a 100 g estimate. Users can change grams, edit nutrients or select another match before confirming. The scanner does not infer how much someone ate. Photos sent to the recognition service are processed in memory. Confirming a photo entry saves the original in the existing device-local food-photo store.
+
+Camera access requires HTTPS or localhost and camera permission. Recognition and catalog search require a connection to the app’s backend. Its OCR, classifier and local catalogs run without upstream internet after setup.
+
+## API
+
+| Method | Path | Response |
+| --- | --- | --- |
+| POST | `api/recognize` | Up to 2 MiB of JPEG, PNG or WebP returns the match, alternatives and recognition type. |
+| GET | `api/foods?q=tacos` | Up to 12 matches across prepared and packaged foods, catalog size, source IDs, nutrients per 100 g and label serving weights where available. |
+| GET | `api/barcode/3017620422003` | Packaged product name, GTIN and per-100-g values. |
+
+The response keys `c`, `p`, `f`, `carb` and `fat` represent kcal, protein, fiber, carbohydrate and fat. Macro amounts are in grams. A null nutrient is unreported.
+
+## Sources
+
+- The bundled branded catalog contains 58,105 US gram-based packaged-food records from the USDA April 2025 download. It includes Frito-Lay manufacturer records and the 028400 UPC range. It takes the latest record per selected UPC, excludes discontinued records, and keeps common brands plus a deterministic sample across the remaining brands. The import script records the selection and nutrient columns. [USDA source ZIP](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2025-04-24.zip) · [Importer](../scripts/import-branded-foods.py)
+- RapidOCR reads package text on the server, using ONNX models delivered with the Python dependency. [RapidOCR](https://github.com/RapidAI/RapidOCR)
+
+- The Swin Food-101 classifier uses the Apache-2.0 model from aspis and the quantized ONNX conversion from onnx-community. The class labels and image preprocessing follow the pinned conversion. [Model](https://huggingface.co/aspis/swin-finetuned-food101) · [ONNX files and configuration](https://huggingface.co/onnx-community/swin-finetuned-food101-ONNX/tree/e5e50bfc6425aa546f3b4421ca8bd79d0dd610b8)
+- The compact USDA catalog contains the FDC ID, description and five per-100-g nutrients from the October 2024 survey-food download. The source record without nutrition data is omitted. [USDA FoodData Central downloads](https://fdc.nal.usda.gov/download-datasets/) · [Source ZIP](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_json_2024-10-31.zip)
+- Barcode results are attributed to Open Food Facts. Its database is available under ODbL. [Open Food Facts](https://world.openfoodfacts.org/data)

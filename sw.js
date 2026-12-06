@@ -1,49 +1,290 @@
-const CACHE = 'saiyan-nexus-v1.3.1';
 const scope = self.registration.scope;
+const prefix = 'saiyan-nexus@' + scope + ':';
+const release = prefix + '1.4-e733170d96f7';
 const shell = new URL('index.html', scope).href;
-const entries = ['index.html','manifest.json','icon-192.png','icon-512.png'].map(path=>new URL(path,scope).href);
+const FILES = [
+  "index.html",
+  "chamber-profile.js",
+  "barcode/reader.js",
+  "barcode/zxing_reader.wasm",
+  "movement-thumbnails.js",
+  "manifest.json",
+  "nexus14.js",
+  "chamber-friends.js",
+  "nexus14.css",
+  "movement14.js",
+  "food-scanner.js",
+  "anatomy-0.webp",
+  "anatomy-1.webp",
+  "anatomy-2.webp",
+  "anatomy-3.webp",
+  "anatomy-4.webp",
+  "android-16.jpg",
+  "android-17.jpg",
+  "android-18.jpg",
+  "battlefield.webp",
+  "beam202.wav",
+  "beerus.webp",
+  "broly.webp",
+  "bulma-header.webp",
+  "bulma.jpg",
+  "capsule-hangar.webp",
+  "capsule-horizon.webp",
+  "capsule-lab.webp",
+  "chamber-interior.webp",
+  "chamber-power-up-still.webp",
+  "chamber-power-up.webp",
+  "chamber-vegeta.webp",
+  "chamber.jpg",
+  "charge202.wav",
+  "chi-chi.jpg",
+  "energy-plate.webp",
+  "friends-potara.webp",
+  "friends-reunion.webp",
+  "frieza.jpg",
+  "gohan-ssj2.jpg",
+  "goku-header.webp",
+  "goku.jpg",
+  "goten.jpg",
+  "gravity-room.webp",
+  "hero-home.jpg",
+  "hero-training.jpg",
+  "hero-v3.jpg",
+  "highlands-scenery.webp",
+  "hit202.wav",
+  "home-scene.jpg",
+  "icon-192.png",
+  "icon-512.png",
+  "icon-maskable.png",
+  "korin-header.webp",
+  "korin-sanctuary.webp",
+  "korin.jpg",
+  "krillin.jpg",
+  "landscape.jpg",
+  "launch.jpg",
+  "logo.jpg",
+  "lookout-terrace.webp",
+  "majin-buu.jpg",
+  "nav0.jpg",
+  "nav1.jpg",
+  "nav2.jpg",
+  "nav3.jpg",
+  "nav4.jpg",
+  "nexus-home.jpg",
+  "nexus-progress.jpg",
+  "nexus-training.jpg",
+  "perfect-cell.jpg",
+  "piccolo.jpg",
+  "power-emblem.jpg",
+  "r4-ex0.jpg",
+  "r4-ex1.jpg",
+  "r4-ex2.jpg",
+  "r4-ex3.jpg",
+  "r4-ex4.jpg",
+  "r4-food0.jpg",
+  "r4-food1.jpg",
+  "r4-food2.jpg",
+  "r4-food3.jpg",
+  "r4-groceries.jpg",
+  "r4-home.jpg",
+  "r4-nutrition.jpg",
+  "r4-progress.jpg",
+  "r4-training.jpg",
+  "r4-world.jpg",
+  "rb-frame-blue.svg",
+  "rb-frame-gold.png",
+  "rb-frame.svg",
+  "saiyan-highlands.webp",
+  "tacos.webp",
+  "theme-blue.jpg",
+  "theme-gold.jpg",
+  "theme-red.jpg",
+  "tower-garden.webp",
+  "trunks.jpg",
+  "vegeta-header.webp",
+  "vegeta.jpg",
+  "videl.jpg",
+  "warp202.wav",
+  "whis.webp",
+  "world.jpg",
+  "x3-frame.svg",
+  "fonts/BarlowCondensed-BoldItalic.ttf",
+  "demos/Barbell_Bench_Press_-_Medium_Grip.webp",
+  "demos/Barbell_Curl.webp",
+  "demos/Barbell_Deadlift.webp",
+  "demos/Barbell_Glute_Bridge.webp",
+  "demos/Barbell_Hip_Thrust.webp",
+  "demos/Barbell_Incline_Bench_Press_-_Medium_Grip.webp",
+  "demos/Barbell_Squat.webp",
+  "demos/Bent_Over_Barbell_Row.webp",
+  "demos/Bodyweight_Squat.webp",
+  "demos/Butt_Lift_Bridge.webp",
+  "demos/Cable_Crossover.webp",
+  "demos/Cable_Rope_Overhead_Triceps_Extension.webp",
+  "demos/Chin-Up.webp",
+  "demos/Close-Grip_Barbell_Bench_Press.webp",
+  "demos/Concentration_Curls.webp",
+  "demos/Crunches.webp",
+  "demos/Decline_Push-Up.webp",
+  "demos/Dumbbell_Bench_Press.webp",
+  "demos/Dumbbell_Bicep_Curl.webp",
+  "demos/Dumbbell_Floor_Press.webp",
+  "demos/Dumbbell_Flyes.webp",
+  "demos/Dumbbell_Rear_Lunge.webp",
+  "demos/Dumbbell_Shoulder_Press.webp",
+  "demos/Dumbbell_Squat.webp",
+  "demos/Face_Pull.webp",
+  "demos/Floor_Press.webp",
+  "demos/Front_Barbell_Squat.webp",
+  "demos/Front_Dumbbell_Raise.webp",
+  "demos/Goblet_Squat.webp",
+  "demos/Hammer_Curls.webp",
+  "demos/Incline_Dumbbell_Press.webp",
+  "demos/Incline_Push-Up.webp",
+  "demos/Inverted_Row.webp",
+  "demos/Leg_Extensions.webp",
+  "demos/Leg_Press.webp",
+  "demos/Lying_Dumbbell_Tricep_Extension.webp",
+  "demos/Lying_Leg_Curls.webp",
+  "demos/Machine_Bench_Press.webp",
+  "demos/Machine_Preacher_Curls.webp",
+  "demos/Machine_Shoulder_Military_Press.webp",
+  "demos/One-Arm_Dumbbell_Row.webp",
+  "demos/Pallof_Press.webp",
+  "demos/Plank.webp",
+  "demos/Pullups.webp",
+  "demos/Pushups.webp",
+  "demos/Reverse_Flyes.webp",
+  "demos/Romanian_Deadlift.webp",
+  "demos/Seated_Band_Hamstring_Curl.webp",
+  "demos/Seated_Cable_Rows.webp",
+  "demos/Seated_Leg_Curl.webp",
+  "demos/Side_Bridge.webp",
+  "demos/Side_Lateral_Raise.webp",
+  "demos/Split_Squat_with_Dumbbells.webp",
+  "demos/Standing_Barbell_Calf_Raise.webp",
+  "demos/Standing_Biceps_Cable_Curl.webp",
+  "demos/Standing_Dumbbell_Calf_Raise.webp",
+  "demos/Standing_Military_Press.webp",
+  "demos/Triceps_Pushdown.webp",
+  "demos/Wide-Grip_Lat_Pulldown.webp",
+  "demos/anatomy-flat-band.webp",
+  "demos/anatomy-flat-dumbbell.webp",
+  "demos/anatomy-incline-dumbbell.webp",
+  "demos/barbell-rear-lunge.webp",
+  "demos/bird-dog.webp",
+  "demos/dumbbell-hinge.webp",
+  "demos/single-leg-dumbbell-hinge.webp",
+  "demos/split-squat.webp",
+  "demos/step-up.webp",
+  "demos/wall-push-up.webp",
+  "portraits/bardock.webp",
+  "portraits/beast-gohan.webp",
+  "portraits/black-frieza.webp",
+  "portraits/broly-full-power.webp",
+  "portraits/broly-legendary-super-saiyan-z.webp",
+  "portraits/broly-wrathful.webp",
+  "portraits/buu-gohan-absorbed.webp",
+  "portraits/buu-gotenks-absorbed.webp",
+  "portraits/cabba-super-saiyan.webp",
+  "portraits/caulifla-super-saiyan-2.webp",
+  "portraits/cooler-final-form.webp",
+  "portraits/evil-buu.webp",
+  "portraits/first-form-frieza.webp",
+  "portraits/fused-zamasu.webp",
+  "portraits/future-gohan.webp",
+  "portraits/future-trunks-super-saiyan-cell-saga.webp",
+  "portraits/future-trunks-super-saiyan-rage.webp",
+  "portraits/gogeta-base.webp",
+  "portraits/gogeta-blue.webp",
+  "portraits/gogeta-super-saiyan-4.webp",
+  "portraits/goku-black-super-saiyan-rose.webp",
+  "portraits/goku-black.webp",
+  "portraits/goku-kaioken.webp",
+  "portraits/goku-mastered-ultra-instinct.webp",
+  "portraits/goku-super-saiyan-2.webp",
+  "portraits/goku-super-saiyan-3.webp",
+  "portraits/goku-super-saiyan-4.webp",
+  "portraits/goku-super-saiyan-blue.webp",
+  "portraits/goku-super-saiyan-god.webp",
+  "portraits/goku-ultra-instinct-sign.webp",
+  "portraits/golden-frieza.webp",
+  "portraits/good-buu.webp",
+  "portraits/goten-super-saiyan.webp",
+  "portraits/gotenks-base.webp",
+  "portraits/gotenks-super-saiyan-3.webp",
+  "portraits/gotenks-super-saiyan.webp",
+  "portraits/hit.webp",
+  "portraits/imperfect-cell.webp",
+  "portraits/jiren-full-power.webp",
+  "portraits/kale-berserk.webp",
+  "portraits/kefla-super-saiyan-2.webp",
+  "portraits/kid-buu.webp",
+  "portraits/kid-goku.webp",
+  "portraits/kid-trunks-super-saiyan.webp",
+  "portraits/majin-vegeta.webp",
+  "portraits/master-roshi-max-power.webp",
+  "portraits/master-roshi.webp",
+  "portraits/nappa.webp",
+  "portraits/orange-piccolo.webp",
+  "portraits/piccolo-potential-unleashed.webp",
+  "portraits/raditz.webp",
+  "portraits/semi-perfect-cell.webp",
+  "portraits/super-buu.webp",
+  "portraits/super-gogeta.webp",
+  "portraits/super-vegito.webp",
+  "portraits/teen-gohan-super-saiyan.webp",
+  "portraits/teen-goten.webp",
+  "portraits/ultimate-gohan.webp",
+  "portraits/vegeta-blue-evolution.webp",
+  "portraits/vegeta-super-saiyan-4.webp",
+  "portraits/vegeta-super-saiyan-god.webp",
+  "portraits/vegeta-super-saiyan.webp",
+  "portraits/vegeta-ultra-ego.webp",
+  "portraits/vegito-base.webp",
+  "portraits/vegito-blue.webp",
+  "portraits/zamasu.webp"
+];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cache.addAll(entries.map(url=>new Request(url,{cache:'reload'})));
-    const documentText = await (await cache.match(shell)).text();
-    const marker = 'const nexusMedia=';
-    const start = documentText.indexOf(marker);
-    const end = documentText.indexOf(';\nfunction nexusAsset', start);
-    if (start < 0 || end < 0) throw new Error('Missing Nexus artwork');
-    const media = JSON.parse(documentText.slice(start + marker.length, end));
-    for (const [path, data] of Object.entries(media)) {
-      const comma = data.indexOf(',');
-      const bytes = Uint8Array.from(atob(data.slice(comma + 1)), c => c.charCodeAt(0));
-      const type = data.slice(5, data.indexOf(';'));
-      await cache.put(new URL(path, scope), new Response(bytes, {headers: {'Content-Type': type}}));
-    }
+    const cache = await caches.open(release);
+    await cache.addAll(FILES.map(file => new Request(new URL(file, scope), {cache: 'reload'})));
+    // All assets are ready. Open sessions keep their live DOM until their next navigation.
     await self.skipWaiting();
   })());
 });
+
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith('saiyan-nexus-') && name !== CACHE) await caches.delete(name);
+      if (name.startsWith(prefix) && name !== release) await caches.delete(name);
+      // Older releases shared a cache name between installations on one origin.
+      if (/^saiyan-nexus-v[\d.]+$/.test(name)) {
+        const old = await caches.open(name);
+        for (const request of await old.keys()) {
+          const path = request.url.slice(scope.length);
+          if (request.url.startsWith(scope) && (FILES.includes(path) || /^art\/[^/]+\.webp$/.test(path))) {
+            await old.delete(request);
+          }
+        }
+        if (!(await old.keys()).length) await caches.delete(name);
+      }
     }
     await self.clients.claim();
   })());
 });
+
 self.addEventListener('fetch', event => {
-  const req=event.request,url=new URL(req.url);
-  if(req.method!=='GET'||!url.href.startsWith(scope))return;
-  url.search='';
-  const entry=url.href===scope?shell:url.href;
-  if(!entries.includes(entry)&&! /\.(jpg|svg|webp|png|wav)$/i.test(url.pathname))return;
-  event.respondWith((async()=>{
-    const cache=await caches.open(CACHE);
-    if(req.mode==='navigate'){
-      try{
-        const response=await fetch(req,{cache:'no-cache'});
-        if(response.ok){await cache.put(shell,response.clone());return response}
-      }catch{}
-    }
-    return await cache.match(entry)||fetch(req);
+  const {request} = event;
+  if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
+  const url = new URL(request.url);
+  url.search = '';
+  url.hash = '';
+  if (url.href === scope || url.href === shell) url.href = shell;
+  else if (!FILES.includes(url.href.slice(scope.length))) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(release);
+    return await cache.match(url.href) || fetch(request);
   })());
 });

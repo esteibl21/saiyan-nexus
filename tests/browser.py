@@ -1,0 +1,1095 @@
+"""Mobile regression suite. Run from the checkout with Python Playwright and Chromium."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import threading
+import unittest
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE = "0f78ec9"
+MOBILE = {"width": 393, "height": 852}
+
+
+class StaticFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+
+class MobileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.directory.name)
+        (cls.folder / "saiyan-nexus").symlink_to(ROOT, target_is_directory=True)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticFiles, directory=cls.folder))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/saiyan-nexus/"
+        cls.driver = sync_playwright().start()
+        cls.browser = cls.driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"))
+        print("Chromium", cls.browser.version, flush=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.driver.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.directory.cleanup()
+
+    def setUp(self):
+        self.context = self.browser.new_context(viewport=MOBILE, is_mobile=True, has_touch=True, reduced_motion="reduce")
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(7000)
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.on("response", lambda r: self.errors.append(f"{r.status} {r.url}") if r.status >= 400 and r.url.startswith(self.url) else None)
+
+    def tearDown(self):
+        self.context.close()
+        self.assertEqual(self.errors, [])
+
+    def open(self, route="home"):
+        self.page.goto(self.url + "#" + route)
+        expect(self.page).to_have_title("Saiyan Training Chamber · V1.4")
+
+    def main_tab(self, name):
+        self.page.locator("#rb-dock").get_by_role("button", name=name, exact=True).click()
+
+    def capture(self, name):
+        if dest := os.getenv("NEXUS_SCREENSHOTS"):
+            folder = Path(dest)
+            folder.mkdir(parents=True, exist_ok=True)
+            expect(self.page.locator(".achievement10,.power-aura94")).to_have_count(0)
+            self.page.evaluate("document.fonts.ready")
+            self.page.screenshot(path=folder / (name + ".png"))
+
+    def fit(self):
+        self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.assertEqual(self.page.locator("#rb-screen img:visible").evaluate_all(
+            "async imgs => (await Promise.all(imgs.map(i => i.decode().then(() => true, () => false)))).filter(ok => !ok).length"
+        ), 0)
+
+    def test_startup_shows_only_current_interface(self):
+        # APK launches bypass the PWA worker. Keep the renderer request under test control.
+        context = self.browser.new_context(viewport=MOBILE, service_workers="block")
+        self.addCleanup(context.close)
+        p = context.new_page()
+        held = []
+        p.route("**/nexus14.js", lambda route: held.append(route))
+        p.goto(self.url + "#training", wait_until="commit")
+        p.wait_for_selector(".hero", state="attached")
+        expect(p.locator(".hero").first).to_be_hidden()
+        expect(p.locator("#main")).to_be_hidden()
+        launch_art = "getComputedStyle(document.documentElement, '::before').backgroundImage"
+        p.emulate_media(reduced_motion="no-preference")
+        self.assertIn("chamber-power-up.webp", p.evaluate(launch_art))
+        p.emulate_media(reduced_motion="reduce")
+        self.assertIn("chamber-power-up-still.webp", p.evaluate(launch_art))
+        p.wait_for_selector("#chamber-layout", state="attached")
+        for _ in range(100):
+            if held: break
+            p.wait_for_timeout(20)
+        self.assertTrue(held, "The current renderer was not requested")
+        held.pop().continue_()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page", "training")
+        expect(p.locator("#rb-dock")).to_be_visible()
+        expect(p.locator("html")).not_to_have_attribute("data-chamber-starting", "")
+        p.unroute("**/nexus14.js")
+        p.route("**/nexus14.js", lambda route: route.abort())
+        p.reload()
+        expect(p.get_by_role("button", name="Try again")).to_be_visible()
+        expect(p.locator(".hero")).to_have_count(0)
+        p.unroute("**/nexus14.js")
+        p.get_by_role("button", name="Try again").click()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page", "training")
+
+    def test_action_symbols_and_friends_shortcut(self):
+        p = self.page
+        p.add_init_script("window.ChamberNative={}")
+        p.set_viewport_size({"width":320,"height":740})
+        self.open()
+        p.evaluate("S.day=0;save();render()")
+        bar = p.locator("#rb-screen .scan-seal")
+        workout = p.locator("#rb-screen .mini-cta .workout-seal")
+        expect(bar).to_have_attribute("data-symbol","goku")
+        expect(workout).to_have_attribute("data-symbol","goku")
+
+        def studio():
+            p.get_by_role("button", name="Theme Studio",exact=True).last.click()
+            p.get_by_text("Button icons · all pages",exact=True).click()
+
+        studio()
+        p.get_by_role("group", name="Scan Food",exact=True).get_by_role("button",name="Kame · 亀").click()
+        expect(p.locator(".mini-page .scan-seal")).to_have_attribute("data-symbol","kame")
+        p.get_by_label("Close Theme Studio").click()
+        expect(bar).to_have_attribute("data-symbol","goku")
+        studio()
+        p.get_by_role("group", name="Scan Food",exact=True).get_by_role("button",name="Kame · 亀").click()
+        p.get_by_role("group", name="Start or resume workout").get_by_role("button",name="Majin",exact=True).click()
+        self.capture("36-button-icons")
+        p.get_by_role("button",name="Apply theme",exact=True).click()
+        p.reload()
+        expect(bar).to_have_attribute("data-symbol","kame")
+        expect(workout).to_have_attribute("data-symbol","majin")
+        self.main_tab("Training")
+        expect(p.locator("#rb-screen .workout-seal")).to_have_attribute("data-symbol","majin")
+        p.get_by_role("button",name="Go to today’s workout").click()
+        p.get_by_label("Pause and close workout").click()
+        expect(p.get_by_role("button",name="Resume workout").locator(".workout-seal")).to_have_attribute("data-symbol","majin")
+        self.main_tab("Nutrition")
+        expect(p.locator("#rb-screen .scan-seal")).to_have_attribute("data-symbol","kame")
+        p.get_by_role("button",name="Scan food",exact=True).click()
+        expect(p.locator(".food-scanner")).to_be_visible()
+        p.locator(".food-scanner").get_by_role("button",name="Close").first.click()
+        self.main_tab("Friends")
+        expect(p.locator(".friends-panel")).to_be_visible()
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
+        self.assertTrue(p.url.endswith("#friends"))
+        self.assertTrue(p.locator("#rb-dock button").evaluate_all("buttons=>buttons.length===6 && buttons.every(b=>b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().height>=44)"))
+        self.capture("37-friends-tab")
+        self.main_tab("Progress")
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Progress")
+        expect(p.locator(".friends-panel")).to_have_count(0)
+        p.go_back()
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
+        p.go_forward()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page","progress")
+
+    def test_friends_destination_and_theme(self):
+        p = self.page
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open("progress/friends")
+        expect(p).to_have_url(re.compile(r"#friends$"))
+        screen = p.locator("#rb-screen")
+        for width in [320,393,430]:
+            p.set_viewport_size({"width":width,"height":839})
+            expect(screen).to_have_attribute("data-page","friends")
+            expect(screen.get_by_role("heading",level=1)).to_have_text("Friends")
+            expect(screen.get_by_role("button",name="Enable Friends")).to_be_visible()
+            expect(screen.get_by_role("button",name="Trends",exact=True)).to_have_count(0)
+            image = screen.locator(".reunion-art img")
+            self.assertEqual(image.evaluate("async img=>{await img.decode();return img.naturalWidth}"),1536)
+            self.assertTrue(screen.evaluate("""s=>{
+                const rect=q=>s.querySelector(q).getBoundingClientRect();
+                const art=rect('.reunion-art');
+                return Math.abs(art.width/art.height-1.5)<.02 && art.bottom<=rect('.wordmark').top
+                    && art.bottom<=rect('.gear').top && art.bottom<=rect('.scene-shortcut').top
+            }"""))
+            self.fit()
+        screen.get_by_role("button",name="Theme Studio").click()
+        expect(p.locator(".studio-nav [aria-pressed=true]")).to_have_text("Friends")
+        expect(p.locator(".mini-page .reunion-art img")).to_be_visible()
+        p.get_by_label("Close Theme Studio").click()
+        p.reload()
+        expect(screen).to_have_attribute("data-page","friends")
+        self.main_tab("Progress")
+        expect(screen.get_by_role("button",name="Trends",exact=True)).to_be_visible()
+        expect(screen.locator(".friends-panel")).to_have_count(0)
+        expect(screen.get_by_role("button",name="Friends",exact=True)).to_have_count(0)
+        p.evaluate("S.rbThemes={...S.rbThemes,home:{art:'friends-reunion.webp'}};save()")
+        self.main_tab("Home")
+        expect(screen.locator(".environment")).to_have_css("background-image",re.compile("friends-reunion"))
+        p.evaluate("S.rbThemes.home.background={art:'highlands-scenery.webp'};save();render()")
+        expect(screen.locator(".scene-art")).to_have_css("opacity","1")
+        expect(screen.locator(".scene-art")).to_have_attribute("src","friends-reunion.webp")
+
+    def test_dashboard_and_navigation(self):
+        self.open()
+        p = self.page
+        p.evaluate("S.day=0;save();render()")
+        values = [("calories", 100), ("protein", 12), ("fiber", 2), ("carbs", 30), ("fat", 4)]
+        for name, value in values:
+            p.get_by_role("button", name="Track " + name, exact=True).click()
+            p.get_by_label("Quick entry").fill(str(value))
+            p.get_by_role("button", name="Save entry").click()
+        self.assertEqual(p.evaluate("total201().totals"), [100, 12, 2, 30, 4])
+        p.get_by_role("button", name="Track water").click()
+        p.locator(".asc11-dialog [data-n='0.5']").click()
+        p.locator(".asc11-dialog [data-undo]").click()
+        p.locator(".asc11-dialog [data-n='0.25']").click()
+        p.locator(".asc11-dialog [data-close]").click()
+        p.reload()
+        self.assertEqual(p.evaluate("log().water"), .25)
+        self.assertEqual(p.evaluate("log().customFoods.length"), 1)
+        self.main_tab("Training")
+        p.locator(".rb-tabs").get_by_text("Week", exact=True).click()
+        p.get_by_text("Edit weekly routine").click()
+        expect(p.locator("#main")).to_be_visible()
+        p.go_back()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Week")
+        p.reload()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Week")
+        p.go_back()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Today")
+
+    def test_guided_training(self):
+        self.open("training")
+        p = self.page
+        rest_day=p.evaluate("days.findIndex((_,i)=>!dayRoutine(i).length)")
+        p.get_by_label("Training day").select_option(str(rest_day))
+        p.get_by_role("button",name="View weekly plan",exact=True).click()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Week")
+        p.locator(".rb-tabs").get_by_text("Today",exact=True).click()
+        p.get_by_label("Training day").select_option("0")
+        p.locator(".muscle-btn").first.click()
+        frame = p.locator("#rb-dialog .demo-frame")
+        expect(frame).to_have_attribute("data-loop", "false")
+        p.locator("#rb-dialog").get_by_text("Play loop", exact=True).click()
+        expect(frame).to_have_attribute("data-loop", "true")
+        positions = p.evaluate("""async () => {
+          const node=document.querySelector('#rb-dialog .demo-frame'), seen=new Set();
+          for(let i=0;i<12;i++){seen.add(getComputedStyle(node).backgroundPositionX);await new Promise(r=>setTimeout(r,180))}
+          return [...seen];
+        }""")
+        self.assertEqual(set(positions), {"0%", "100%"})
+        p.locator("#rb-dialog").get_by_text("Pause loop", exact=True).click()
+        x = frame.evaluate("n=>getComputedStyle(n).backgroundPositionX")
+        p.locator("#rb-dialog").get_by_text("Next position", exact=True).click()
+        self.assertNotEqual(x, frame.evaluate("n=>getComputedStyle(n).backgroundPositionX"))
+        expect(p.locator(".anatomy-detail svg")).to_have_count(2)
+        self.capture("08-movement")
+        p.get_by_label("Close", exact=True).click()
+        p.locator(".exercise-name").first.click()
+        p.get_by_text("+5", exact=True).click()
+        p.get_by_label("Close", exact=True).click()
+        self.assertIsNone(p.evaluate("log().lift0 ?? null"))
+        p.locator("#rb-screen .rb-cta").click()
+        p.get_by_label("Weight unit").select_option("kg")
+        p.locator(".nx-set-inputs input").first.fill("30")
+        p.locator(".nx-set-inputs input").last.fill("8")
+        p.get_by_text("✓ COMPLETE SET").click()
+        self.assertAlmostEqual(p.evaluate("log().sets19_0[0].w"), 30/.45359237, places=5)
+        p.get_by_text("Skip rest").click()
+        self.capture("07-guided-workout")
+        self.main_tab("Nutrition")
+        self.assertEqual(p.evaluate("S.nxSessions[key()].status"), "paused")
+        self.main_tab("Training")
+        p.get_by_role("button", name="Resume workout").click()
+        expect(p.locator(".nx-active-set h3")).to_contain_text("Set 2 of 3")
+        p.get_by_text("Logged sets (1)").click()
+        p.locator(".nx-active-set").get_by_text("Edit", exact=True).click()
+        p.get_by_label("Edit set repetitions").fill("10")
+        p.get_by_role("button",name="Save edit",exact=True).click()
+        self.assertEqual(p.evaluate("log().sets19_0[0].r"), 10)
+        p.once("dialog", lambda d: d.accept())
+        p.get_by_text("Finish workout").click()
+        self.assertEqual(p.evaluate("S.nxSessions[key()].status"), "finished")
+        self.assertTrue(p.evaluate("exerciseNames.every(name=>movementDetails[movementId(name)])"))
+
+    def test_meals_shopping_and_pantry(self):
+        self.open("groceries/meal-plan")
+        p=self.page
+        p.evaluate("S.day=0;save();render()")
+        form=p.locator("#rb-screen form")
+        form.get_by_role("combobox",name="Day",exact=True).select_option("0")
+        form.get_by_label("Servings").fill("2")
+        form.get_by_role("button", name="Add meal").click()
+        self.assertEqual(p.evaluate("total201().totals[0]"), 0)
+        p.locator(".rb-tabs").get_by_text("Shopping List").click()
+        p.locator("#rb-screen .rb-shoprow input").first.check()
+        self.assertGreater(p.evaluate("Object.keys(S.pantry201).length"), 0)
+        p.locator(".rb-tabs").get_by_text("Pantry",exact=True).click()
+        expect(p.get_by_text("Meals from your pantry")).to_be_visible()
+        self.capture("10-pantry")
+        self.main_tab("Nutrition")
+        p.locator(".rb-tabs").get_by_text("Plan",exact=True).click()
+        p.get_by_role("button",name="Log as eaten",exact=True).click()
+        calories=p.evaluate("total201().totals[0]")
+        self.assertGreater(calories,0)
+        p.get_by_role("button",name="Logged",exact=True).click()
+        self.assertEqual(p.evaluate("total201().totals[0]"),calories)
+        p.locator(".rb-tabs").get_by_text("Today",exact=True).click()
+        p.locator(".rb-foodrow").first.click()
+        p.locator("#rb-dialog select").select_option(index=1)
+        p.get_by_text("Save consumed meal").click()
+        self.assertGreater(p.evaluate("total201().totals[0]"),calories)
+        p.locator(".rb-foodrow").first.click()
+        p.get_by_label("Meal time").fill("07:15")
+        p.get_by_text("Save consumed meal").click()
+        expect(p.locator(".rb-foodrow").first).to_contain_text("07:15")
+        p.get_by_role("button", name="Scan Food").click()
+        self.capture("11-food-scanner")
+        scanner=p.locator(".asc11-dialog form")
+        scanner.locator('[name=name]').fill("Recovery drink")
+        for key,amount in {"c":"150","p":"15","f":"0","carb":"20","fat":"1"}.items():
+            scanner.locator(f'[name={key}]').fill(amount)
+        # Manual entry and photo attachment remain usable when the backend is offline.
+        self.context.set_offline(True)
+        p.locator(".asc11-dialog [data-upload]").set_input_files(ROOT/"r4-food2.jpg")
+        scanner.locator('button[type=submit],button:not([type])').last.click()
+        p.wait_for_function("log().customFoods.some(x=>x.name==='Recovery drink'&&x.foodPhoto201)")
+        self.assertTrue(p.evaluate("""async()=>!!(await foodPhotoStore201('readonly',s=>s.get(log().customFoods.at(-1).foodPhoto201)))"""))
+
+    def test_studio(self):
+        self.open()
+        p=self.page
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio=p.locator(".studio")
+        self.capture("06-theme-studio")
+        studio.get_by_label("Apply to",exact=True).select_option("all")
+        studio.locator("[data-preset=training]").click()
+        studio.locator(".studio-nav button").nth(1).click()
+        studio.get_by_text("Artwork & crop",exact=True).click()
+        studio.get_by_label("Upload artwork").set_input_files(ROOT/"battlefield.webp")
+        p.wait_for_function("document.querySelector('.crop-preview .scene-art').src.startsWith('data:image')")
+        for field,value in [("Zoom","2"),("Horizontal crop","73"),("Vertical crop","29")]:
+            studio.get_by_label(field,exact=True).fill(value)
+        crop=studio.locator(".crop-preview");crop.scroll_into_view_if_needed()
+        box=crop.bounding_box();x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+        p.mouse.move(x,y);p.mouse.down();p.mouse.move(x+22,y,steps=4);p.mouse.up()
+        self.assertNotEqual(studio.get_by_label("Horizontal crop").input_value(),"73")
+        self.capture("09-studio-crop")
+        studio.locator("summary").filter(has_text="Customize").click()
+        studio.get_by_label("Element",exact=True).select_option("Exercise list")
+        studio.get_by_label("Border",exact=True).select_option("blue")
+        studio.get_by_label("Energy",exact=True).select_option("storm")
+        studio.get_by_label("Animate energy").check()
+        studio.get_by_role("button",name="Full-page preview").click()
+        expect(studio.locator('.live-preview [data-card="Exercise list"]')).to_have_attribute("data-energy","storm")
+        studio.get_by_role("button",name="Back to editor").click()
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        expect(studio).to_have_count(0)
+        self.assertEqual(p.evaluate("Object.keys(S.rbThemes).length"),5)
+        self.assertEqual(p.evaluate("Object.keys(S.nexusArtwork14).length"),1)
+        p.reload()
+        self.assertTrue(p.locator("#rb-screen .scene-art").get_attribute("src").startswith("data:image"))
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio.locator("[data-preset=progress]").click()
+        studio.get_by_label("Close Theme Studio").click()
+        self.assertEqual(p.evaluate("S.rbThemes.home.zoom"),2)
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio.get_by_text("Restore default").click()
+        studio.get_by_text("Apply theme",exact=True).click()
+        self.assertNotIn("art",p.evaluate("S.rbThemes.home"))
+        self.assertIn("art",p.evaluate("S.rbThemes.training"))
+
+    def test_character_roster_and_scan_actions(self):
+        self.open()
+        p = self.page
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio = p.locator(".studio")
+        browser=studio.locator(".character-browser")
+        grid=browser.locator(".character-roster")
+        expect(grid.locator("button")).to_have_count(6)
+        self.capture("32-character-picker")
+        seen=set()
+        while True:
+            families=grid.locator("button").all_text_contents()
+            for family in families:
+                grid.get_by_role("button",name=family,exact=True).click()
+                while True:
+                    images=grid.locator("img")
+                    self.assertLessEqual(images.count(),6)
+                    self.assertTrue(images.evaluate_all("async a=>{await Promise.all(a.map(i=>i.decode()));return a.every(i=>i.naturalWidth>0)}"))
+                    seen.update(images.evaluate_all("a=>a.map(i=>i.getAttribute('src'))"))
+                    next_page=browser.get_by_role("button",name="Next photos")
+                    if not next_page.is_visible() or next_page.is_disabled():break
+                    next_page.click()
+                browser.get_by_role("button",name="All characters").click()
+            next_page=browser.get_by_role("button",name="Next photos")
+            if next_page.is_disabled():break
+            next_page.click()
+        self.assertEqual(len(seen),87)
+        self.assertEqual(len([f for f in seen if not f.startswith("portraits/")]),21)
+        search=browser.get_by_role("searchbox")
+        search.fill("Majiin Vegeta")
+        grid.get_by_role("button",name="Vegeta",exact=True).click()
+        for name,file in [("Vegeta","vegeta.jpg"),("Majin Vegeta","portraits/majin-vegeta.webp")]:
+            choice=grid.get_by_role("button",name=name,exact=True)
+            choice.click()
+            expect(choice).to_have_attribute("aria-pressed","true")
+            expect(studio.locator(".live-preview .scene-art")).to_have_attribute("src",file)
+        browser.scroll_into_view_if_needed()
+        self.capture("25-vegeta-versions")
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","portraits/majin-vegeta.webp")
+        self.capture("26-majin-home")
+        for destination in ["Home", "Nutrition"]:
+            self.main_tab(destination)
+            panel = p.locator('#rb-screen [data-card="Food scanner"]')
+            expect(panel.get_by_role("button")).to_have_count(1)
+            scan = panel.get_by_role("button", name="Scan food", exact=True)
+            for width in [320,393,430]:
+                p.set_viewport_size({"width":width, "height":852})
+                box = scan.bounding_box()
+                self.assertGreaterEqual(box["width"], width-30)
+                self.assertGreaterEqual(box["height"], 44)
+            scan.click()
+            expect(p.locator(".asc11-dialog form")).to_be_visible()
+            p.locator(".asc11-dialog [data-close17]").click()
+        self.main_tab("Home")
+        p.locator(".dashboard-links").get_by_role("button", name="Plan week").click()
+        expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Meal Plan")
+
+    def test_worlds_and_feature_navigation(self):
+        self.open()
+        p=self.page
+        screen=p.locator("#rb-screen")
+        worlds={"Home":"goku-header.webp","Training":"vegeta-header.webp","Nutrition":"korin-header.webp",
+                "Groceries":"bulma-header.webp","Progress":"lookout-terrace.webp"}
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        for page,world in worlds.items():
+            self.main_tab(page)
+            expect(screen).to_have_attribute("data-world","true")
+            expect(screen.locator(".scene-art")).to_have_attribute("src",world)
+            badge=screen.locator(".scene .power")
+            expect(badge).to_have_count(1)
+            self.assertLess(badge.bounding_box()["width"],screen.bounding_box()["width"]*.58)
+            paint=screen.locator(".environment")
+            self.assertEqual(paint.evaluate("n=>getComputedStyle(n).position"),"fixed")
+            self.assertTrue(paint.evaluate("async n=>{const i=new Image();i.src=n.style.backgroundImage.slice(5,-2);await i.decode();return i.naturalHeight>i.naturalWidth}"))
+        screen.get_by_role("button",name="View XP and rank details").click()
+        expect(p.get_by_role("dialog",name="Power level")).to_contain_text("completed workout")
+        p.get_by_label("Close",exact=True).click()
+        for page,feature,view in [("Training","Full training plan","guide"),("Nutrition","Dinner portions","dinners"),
+                                   ("Groceries","Meal rotation","meals"),("Progress","Full progress tools","progress")]:
+            self.main_tab(page)
+            screen.locator(".rb-tabs").get_by_text("Tools",exact=True).click()
+            self.assertTrue(p.url.endswith("/tools"))
+            if page=="Nutrition":self.capture("17-nutrition-tools")
+            screen.get_by_role("button",name=feature,exact=True).click()
+            self.assertTrue(p.url.endswith("/tools/"+view))
+            expect(screen.locator("#main")).to_be_visible()
+            expect(screen.locator("#rb-back h2")).to_have_text(feature)
+            p.reload()
+            expect(screen.locator("#main")).to_be_visible()
+            self.fit()
+            if view in ("guide","dinners","meals"):
+                expect(screen.locator("#main > :first-child")).to_have_class("guide")
+            if page=="Groceries":self.capture("18-meal-rotation")
+            p.go_back()
+            expect(screen.locator(".feature-directory")).to_be_visible()
+        self.main_tab("Home")
+        screen.get_by_label("Change training week and day").click()
+        dialog=p.get_by_role("dialog",name="Training week & day")
+        dialog.get_by_label("Program week").fill("14")
+        dialog.get_by_label("Day",exact=True).select_option("0")
+        dialog.get_by_role("button",name="Use this day").click()
+        expect(screen.locator(".mission")).to_contain_text("Week 2 of 12")
+        p.reload()
+        self.assertEqual(p.evaluate("[S.week,S.day]"),[14,0])
+        screen.get_by_role("button",name="My plan & tools").click()
+        screen.get_by_role("button",name="Theme Studio",exact=True).last.click()
+        studio=p.locator(".studio")
+        expect(studio.locator(".live-preview .mission")).to_have_count(1)
+        studio.get_by_label("Close Theme Studio").click()
+        expect(screen.locator(".feature-directory")).to_be_visible()
+        self.capture("19-plan-and-settings")
+
+    def test_friends_profile_and_ranks(self):
+        self.context.add_init_script("window.ChamberNative={friendsProof:()=>JSON.stringify({fake:true}),shareFriendInvite:code=>window.sharedInvite=code}")
+        page = self.page
+        people = [{"id":"partner","name":"Korin","icon":"korin.jpg","xp":1100,"workouts":9,"thisWeek":3,"week":4,"updated":1796000000000}]
+        mine = {}
+        def route(request):
+            body = request.request.post_data_json
+            if "profile" in body:
+                mine.update(body["profile"])
+            result = {"self":dict(mine, id="mine",updated=1796000000000),"friends":people,"incoming":[],"outgoing":[]}
+            if request.request.url.endswith("/invite"):
+                result["invite"] = {"code":"TCF-"+"A"*24,"expires":1996000000000}
+            request.fulfill(json=result)
+        self.context.route("https://training-chamber-friends.opalhake16384.chatgpt.site/v1/**",route)
+        self.open()
+        self.assertEqual(page.evaluate("Array.from({length:9},(_,i)=>ChamberFriends.rank(500*i).tier)"),list(range(1,10)))
+        self.assertEqual(page.evaluate("[499,500,4500].map(x=>ChamberFriends.rank(x).level)"),[1,2,10])
+        page.locator(".dashboard-links").get_by_text("Friends",exact=True).click()
+        page.get_by_label("Nickname",exact=True).fill("Vegeta")
+        page.get_by_text("Choose character ·",exact=False).click()
+        page.get_by_label("Find character").fill("Majin Vegeta")
+        page.get_by_role("button",name="Majin Vegeta",exact=True).click()
+        page.get_by_role("button",name="Enable Friends").click()
+        friend=page.get_by_role("button",name="View Korin’s progress")
+        expect(friend).to_contain_text("Super Saiyan · Lv 3")
+        expect(friend.locator(".friend-avatar")).to_have_attribute("src","korin-header.webp")
+        expect(friend.locator(".saiyan-badge")).to_have_attribute("data-tier","3")
+        self.capture("34-friends")
+        friend.click()
+        expect(page.locator(".friend-profile")).to_contain_text("1,100")
+        expect(page.locator(".friend-stats")).to_contain_text("Completed workouts")
+        self.capture("35-friend-profile")
+        page.get_by_role("button",name="Back to friends").click()
+        people[0]["xp"]=1600
+        page.get_by_role("button",name="Refresh",exact=True).click()
+        expect(friend).to_contain_text("Super Saiyan 2 · Lv 4")
+        page.get_by_role("button",name="Invite a friend",exact=True).click()
+        page.wait_for_function("window.sharedInvite === 'TCF-'+'A'.repeat(24)")
+        page.get_by_text("View my invite code",exact=True).click()
+        expect(page.get_by_label("Your invite code")).to_have_value("TCF-"+"A"*24)
+        page.reload()
+        expect(page.get_by_role("button",name="View Korin’s progress")).to_contain_text("Lv 4")
+        self.fit()
+
+    def test_shared_message_and_paste_friend_invites(self):
+        self.context.add_init_script("""window.inbox='';
+            window.ChamberNative={friendsProof:()=>JSON.stringify({fixture:true}),
+            pendingFriendInvite:()=>window.inbox, clearFriendInvite:code=>{if(code===window.inbox)window.inbox='';},
+            pasteFriendInvite:()=>window.fixtureClipboard||''}""")
+        p = self.page
+        posted = []
+        code = "TCF-"+"B"*24
+        invited = {"name":"Korin","icon":"korin.jpg","id":"partner"}
+        def service(r):
+            body = r.request.post_data_json
+            if r.request.url.endswith("/request"):
+                posted.append(body["code"])
+            r.fulfill(json={"self":{"id":"local","name":"Goku","icon":"goku.jpg","xp":0,"week":1,"workouts":0,"thisWeek":0},
+                "friends":[],"incoming":[],"outgoing":[invited] if posted else []})
+        self.context.route("**/v1/**", service)
+        self.open()
+        p.get_by_role("button",name="Theme Studio",exact=True).last.click()
+        p.evaluate("code=>{window.inbox=code;dispatchEvent(new Event('chamberfriendinvite'));}",code)
+        expect(p.locator("#rb-dialog")).to_be_visible()
+        p.get_by_label("Close Theme Studio").click()
+        expect(p).to_have_url(re.compile("#friends$"))
+        expect(p.get_by_role("button",name="Enable Friends")).to_be_visible()
+        p.get_by_label("Nickname",exact=True).fill("Goku")
+        p.get_by_role("button",name="Enable Friends").click()
+        field=p.get_by_label("Invitation",exact=True)
+        expect(field).to_have_value(code)
+        self.assertEqual(posted,[])
+        p.get_by_role("button",name="Send request").click()
+        expect(p.get_by_text("Sent requests",exact=True)).to_be_visible()
+        self.assertEqual(posted,[code])
+        self.assertEqual(p.evaluate("window.inbox"),"")
+        p.get_by_role("button",name="Add friend",exact=True).click()
+        message="Train with me! "+code.lower()+" Open Friends and paste this message."
+        field.fill(message+" TCF-"+"C"*24)
+        p.get_by_role("button",name="Send request").click()
+        expect(p.get_by_role("status").filter(has_text="one complete")).to_be_visible()
+        self.assertEqual(posted,[code])
+        field.fill(message)
+        p.get_by_role("button",name="Send request").click()
+        expect(field).to_have_count(0)
+        self.assertEqual(posted,[code,code])
+        p.get_by_role("button",name="Add friend",exact=True).click()
+        p.evaluate("code=>window.fixtureClipboard=code",code)
+        p.get_by_role("button",name="Paste",exact=True).click()
+        expect(field).to_have_value(code)
+        self.capture("38-add-friend")
+        p.get_by_role("button",name="Cancel",exact=True).click()
+        self.assertEqual(posted,[code,code])
+
+    def test_android_edge_to_edge_artwork(self):
+        self.context.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        p=self.page
+        p.evaluate("""() => {
+            document.documentElement.dataset.android='';
+            S.rbThemes={...S.rbThemes,home:{art:'gohan-ssj2.jpg',x:65,y:18,zoom:1,
+                background:{art:'highlands-scenery.webp',fit:'width'}}};
+            save();render();
+        }""")
+        saved=p.evaluate("JSON.stringify(S.rbThemes)")
+        scene=p.locator("#rb-screen > .scene")
+        for width,height in [(320,740),(393,852),(430,932)]:
+            p.set_viewport_size({"width":width,"height":height})
+            for name in ["Home","Training","Nutrition","Groceries","Progress","Friends"]:
+                self.main_tab(name)
+                p.evaluate("document.documentElement.style.setProperty('--chamber-cutout-top','0px')")
+                p.evaluate("document.fonts.ready")
+                image=scene.locator(".scene-art")
+                image.evaluate("img=>img.decode()")
+                if name=="Friends":
+                    strip={"x":0,"y":0,"width":width,"height":64}
+                    expected=p.screenshot(clip=strip)
+                for inset in [36,52]:
+                    with self.subTest(screen=name,width=width,inset=inset):
+                        p.evaluate("n=>document.documentElement.style.setProperty('--chamber-cutout-top',n+'px')",inset)
+                        self.assertEqual(scene.bounding_box()["y"],0)
+                        self.assertGreaterEqual(scene.locator(".gear").bounding_box()["y"],inset)
+                        if name=="Home":
+                            self.assertEqual(image.bounding_box()["y"],0)
+                            expect(image).to_have_attribute("src","gohan-ssj2.jpg")
+                        elif name=="Friends":
+                            art=scene.locator(".reunion-art").bounding_box()
+                            self.assertEqual(art["y"],0)
+                            self.assertAlmostEqual(art["width"]/art["height"],1.5,places=2)
+                            self.assertEqual(p.screenshot(clip=strip),expected)
+                        else:
+                            self.assertEqual(p.locator("#rb-screen > .environment").bounding_box()["y"],0)
+                        if width==393 and inset==36:
+                            self.capture("49-edge-"+name.lower())
+        self.assertEqual(p.evaluate("JSON.stringify(S.rbThemes)"),saved)
+
+    def test_android_header_clearance(self):
+        self.open()
+        page = self.page
+        page.evaluate("document.documentElement.dataset.android = ''")
+        header = page.locator("#rb-screen > .scene")
+        for width in (320, 360, 393, 430):
+            page.set_viewport_size({"width": width, "height": 852})
+            for name in ("Home", "Training", "Nutrition", "Groceries", "Progress"):
+                self.main_tab(name)
+                for inset in (0, 36, 48):
+                    with self.subTest(width=width, screen=name, inset=inset):
+                        page.evaluate("(n) => document.documentElement.style.setProperty('--chamber-cutout-top', n + 'px')", inset)
+                        boxes = header.evaluate("""async scene => {
+                            await document.fonts.ready;
+                            const boxes = {};
+                            for (const cls of ['gear', 'scene-shortcut', 'wordmark', 'power', 'chamber-readouts']) {
+                                const item = scene.querySelector('.' + cls);
+                                if (item) boxes[cls] = item.getBoundingClientRect().toJSON();
+                            }
+                            return boxes;
+                        }""")
+                        for control in ("gear", "scene-shortcut"):
+                            self.assertGreaterEqual(boxes[control]["top"], inset)
+                            self.assertGreaterEqual(boxes["wordmark"]["top"] - boxes[control]["bottom"], 4)
+                        if name == "Training":
+                            self.assertGreaterEqual(boxes["chamber-readouts"]["top"] - boxes["power"]["bottom"], 4)
+                        else:
+                            self.assertGreaterEqual(boxes["power"]["top"] - boxes["wordmark"]["bottom"], 4)
+        self.main_tab("Home")
+        header.get_by_role("button", name="Theme Studio").click()
+        expect(page.locator(".studio")).to_be_visible()
+
+    def test_character_framing(self):
+        self.open()
+        page = self.page
+        # Pixel bounds of the complete head (including hair, ears or bow) and a
+        # lower chest landmark on each default portrait, in intrinsic image pixels.
+        landmarks = {
+            "Home": ([125, 64, 370, 263], [233, 357]),
+            "Training": ([208, 110, 476, 285], [315, 425]),
+            "Nutrition": ([125, 77, 334, 248], [246, 321]),
+            "Groceries": ([104, 69, 358, 280], [253, 365]),
+        }
+        for width, height in [(320, 740), (393, 852), (430, 932)]:
+            page.set_viewport_size({"width": width, "height": height})
+            for name, region in landmarks.items():
+                with self.subTest(page=name, width=width):
+                    self.main_tab(name)
+                    header = page.locator("#rb-screen .framed-portrait")
+                    problems = header.evaluate("""async (scene, [head, chest]) => {
+                      const art = scene.querySelector('.portrait-window img');
+                      await Promise.all([art.decode(), document.fonts.ready]);
+                      const box = art.getBoundingClientRect();
+                      const scale = Math.min(box.width/art.naturalWidth, box.height/art.naturalHeight);
+                      const left = box.left + (box.width - art.naturalWidth*scale)/2;
+                      const x = pixel => left + pixel*scale;
+                      const y = pixel => box.top + pixel*scale;
+                      const bounds = scene.getBoundingClientRect();
+                      const next = scene.nextElementSibling.getBoundingClientRect();
+                      const errors = [];
+                      if (getComputedStyle(art).opacity !== '1') errors.push('hidden portrait');
+                      if (x(chest[0]) < bounds.left || x(chest[0]) > bounds.right ||
+                          x(head[0]) < bounds.left || x(head[2]) > bounds.right ||
+                          y(head[1]) < bounds.top + 4 || y(head[3]) >= next.top ||
+                          y(chest[1]) >= Math.min(bounds.bottom, next.top)) errors.push('crop');
+                      for (const control of scene.querySelectorAll('.wordmark > *, .gear, .scene-shortcut, .power, .chamber-readouts')) {
+                        let rect = control.getBoundingClientRect();
+                        if (control.parentElement.matches('.wordmark')) {
+                          const text = document.createRange();
+                          text.selectNodeContents(control);
+                          rect = text.getBoundingClientRect();
+                        }
+                        if (rect.left < x(head[2]) && rect.right > x(head[0]) &&
+                            rect.top < y(head[3]) && rect.bottom > y(head[1])) {
+                          errors.push(control.textContent);
+                        }
+                      }
+                      return errors;
+                    }""", region)
+                    self.assertEqual(problems, [])
+
+        self.main_tab("Home")
+        # A crop saved before framed portraits must retain its old source and coordinates.
+        theme = {"art": "saiyan-highlands.webp", "x": 33, "y": 24, "zoom": 1.4}
+        page.evaluate("(theme) => {S.rbThemes.home=theme;save()}", theme)
+        page.reload()
+        expect(page.locator("#rb-screen .framed-portrait")).to_have_count(0)
+        art = page.locator("#rb-screen .scene-art")
+        expect(art).to_have_attribute("src", theme["art"])
+        self.assertEqual(art.evaluate("i => i.style.objectPosition"), "33% 24%")
+        self.assertEqual(page.evaluate("S.rbThemes.home"), theme)
+        page.locator("#rb-screen .scene-shortcut").click()
+        studio = page.locator(".studio")
+        studio.locator("[data-preset=home]").click()
+        studio.get_by_text("Artwork & crop", exact=True).click()
+        studio.get_by_label("Zoom", exact=True).fill("1.25")
+        studio.get_by_label("Vertical crop", exact=True).fill("20")
+        studio.get_by_label("Scene visibility", exact=True).fill("75")
+        for selector in [".live-preview", ".crop-preview"]:
+            scenery = studio.locator(selector + " .environment")
+            self.assertEqual(scenery.evaluate("n => n.style.opacity"), "0.75")
+            preview = studio.locator(selector + " .portrait-window img")
+            expect(preview).to_have_attribute("src", "goku-header.webp")
+            self.assertEqual(preview.evaluate("i => i.style.transform"), "scale(1.25)")
+        studio.get_by_text("Apply theme", exact=True).click()
+        page.reload()
+        art = page.locator("#rb-screen .portrait-window img")
+        self.assertEqual(art.evaluate("i => [i.style.transform, i.style.objectPosition]"),
+                         ["scale(1.25)", "50% 20%"])
+
+    def test_background_artwork(self):
+        self.open("progress")
+        p=self.page
+        bg=p.locator("#rb-screen > .environment")
+        expect(bg).to_have_attribute("data-width-fit","true")
+        self.assertEqual(bg.evaluate("n=>getComputedStyle(n).backgroundSize"),"100% auto")
+        self.main_tab("Home")
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio=p.locator(".studio")
+        studio.get_by_text("Background artwork",exact=True).click()
+        gallery=studio.locator(".character-gallery").filter(has=p.get_by_role("heading",name="Background image",exact=True))
+        gallery.get_by_role("button",name="Browse").click()
+        for name,file in [("Classic home","r4-home.jpg"),("Classic nutrition","r4-nutrition.jpg"),("Classic groceries","r4-groceries.jpg"),("Classic progress","r4-progress.jpg"),("Home portrait","hero-home.jpg"),("Original Progress","nexus-progress.jpg"),("Bulma","bulma.jpg"),("Lookout terrace","lookout-terrace.webp")]:
+            gallery.get_by_role("searchbox").fill(name)
+            gallery.locator(f'[data-file="{file}"]').click()
+            expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(file.replace(".","\\.")))
+        studio.get_by_label("Background size",exact=True).fill("0.75")
+        studio.get_by_label("Background horizontal position").fill("61")
+        studio.get_by_label("Background vertical position").fill("8")
+        original=studio.locator(".live-preview .environment").evaluate("n=>n.style.transform")
+        self.capture("22-theme-background")
+        studio.get_by_text("Artwork & crop",exact=True).click()
+        studio.get_by_label("Zoom",exact=True).fill("0.7")
+        studio.get_by_label("Horizontal crop",exact=True).fill("58")
+        self.assertEqual(studio.locator(".live-preview .environment").evaluate("n=>n.style.transform"),original)
+        studio.get_by_text("Apply theme",exact=True).click()
+        p.reload()
+        self.assertEqual(bg.evaluate("n=>n.style.transform"),original)
+        art=p.locator("#rb-screen .portrait-window img")
+        self.assertEqual(art.evaluate("n=>n.style.transform"),"scale(0.7)")
+        self.assertNotEqual(art.evaluate("n=>n.style.translate"),"0% 0%")
+        self.assertEqual(p.evaluate("S.rbThemes.home.background.art"),"lookout-terrace.webp")
+
+    def test_add_remove_restore_today(self):
+        self.open("training")
+        p=self.page
+        p.evaluate("""() => {S.week=1;S.day=0;Object.assign(log(),{done0:true,lift0:'40',lift1:'70',sets19_0:[{w:40,r:8}]});S.nxSessions={'1-0':{status:'paused',index:1,drafts:{0:[{w:40,r:8}],1:[{w:70,r:5}]}}};save();render()}""")
+        initial=p.evaluate("dayRoutine(0).map(r=>r[0])")
+        p.get_by_role("button",name="Remove "+initial[0],exact=True).click()
+        p.get_by_role("button",name="Remove from this workout").click()
+        self.assertEqual(p.evaluate("dayRoutine(0).map(r=>r[0])"),initial[1:])
+        self.assertEqual(p.evaluate("[log().lift0,S.nxSessions[key()].drafts[0][0].w]"),["70",70])
+        self.assertEqual(p.evaluate("dayRoutine(0,2).map(r=>r[0])"),initial)
+        p.reload()
+        p.get_by_role("button",name="Restore "+initial[0],exact=True).click()
+        self.assertEqual(p.evaluate("[log().done0,log().sets19_0[0].w,log().lift1]"),[True,40,"70"])
+        p.get_by_label("Training day").select_option("6")
+        before=p.evaluate("dayRoutine(6).length")
+        p.get_by_role("button",name="Add exercise").click()
+        form=p.locator(".today-editor")
+        form.get_by_label("Exercise name").fill("Supported cable curl")
+        form.get_by_label("Sets",exact=True).fill("4")
+        form.get_by_label("Reps or duration").fill("8–12")
+        form.get_by_role("button",name="Add to this workout").click()
+        p.reload()
+        self.assertEqual(p.evaluate("dayRoutine(6).at(-1).slice(0,2)"),["Supported cable curl","4 × 8–12"])
+        self.capture("27-edit-today")
+        p.evaluate("S.nxSessions[key()]={status:'paused',index:0,elapsed:115,drafts:{0:[{w:22,r:6}]}};save()")
+        p.get_by_role("button",name="Remove Supported cable curl").click()
+        p.get_by_role("button",name="Remove from this workout").click()
+        self.assertEqual(p.evaluate("dayRoutine(6).length"),before)
+        p.reload()
+        p.get_by_role("button",name="Restore Supported cable curl").click()
+        self.assertEqual(p.evaluate("[S.nxSessions[key()].elapsed,S.nxSessions[key()].drafts[0][0].w]"),[115,22])
+
+    def test_new_user_setup_and_preview(self):
+        self.open()
+        p=self.page
+        p.locator("#rb-screen").get_by_label("Menu",exact=True).click()
+        p.get_by_role("button",name="Preview new-user setup").click()
+        snapshot=p.evaluate("JSON.stringify(S)")
+        def complete(preview):
+            dialog=p.locator("#setup13")
+            expect(dialog).to_contain_text("Your profile")
+            for name,value in [("age","30"),("height","170"),("weight","150")]:dialog.locator(f"[name={name}]").fill(value)
+            if not preview:self.capture("28-setup-profile")
+            dialog.get_by_role("button",name="Continue").click()
+            expect(dialog).to_contain_text("Your training")
+            dialog.locator("[name=equipment]").select_option("Dumbbells")
+            if not preview:self.capture("29-setup-training")
+            dialog.get_by_role("button",name="Continue").click()
+            expect(dialog).to_contain_text("Your meals")
+            dialog.locator("[name=diet]").select_option("Vegetarian")
+            if not preview:self.capture("30-setup-meals")
+            dialog.get_by_role("button",name="Generate my plan").click()
+            expect(dialog.get_by_role("heading",name="Review your plan")).to_be_visible()
+            if not preview:self.capture("31-setup-review")
+            dialog.get_by_role("button",name="Finish preview" if preview else "Save personalized plan").click()
+            expect(dialog).to_have_count(0)
+        complete(True)
+        self.assertEqual(p.evaluate("JSON.stringify(S)"),snapshot)
+        p.evaluate("window.nexusFirstSetup()")
+        complete(False)
+        self.assertEqual(p.evaluate("[S.setup13,S.profile14.diet,dayRoutine(0)[0][0]]"),[True,"Vegetarian","Goblet squat"])
+        p.reload()
+        self.assertTrue(p.evaluate("S.setup13"))
+
+    def test_mobile_screens(self):
+        self.page.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        p=self.page
+        # Representative saved fitness records, confined to this test browser.
+        p.evaluate("""() => {
+          S.week=3; S.day=0; S.carbGoal=260; S.fatGoal=75;
+          Object.assign(log(),{breakfast:true,breakfastChoice:0,lunch:true,lunchChoice:0,shake:true,shakeChoice:1,dinnerDone:true,dinner:2,water:1.75,done0:true,sets19_0:[{w:75,r:8}]});
+          for(const week of [1,2]) for(const day of [0,1,3,4]){
+            const l=S.logs[week+'-'+day]??={};dayRoutine(day,week).forEach((r,i)=>l['done'+i]=true);
+          }
+          const recipes=recipesFor201();
+          S.weekPlans201={3:[0,3,11].map((i,d)=>createPlan201(recipes[i],d,2))};
+          S.measure17=[];
+          for(const [part,start,change] of [['Body weight',154,-.8],['Body fat %',16,-.3],['Waist',32,-.1],['Chest',39,.1],['Left biceps',13.5,.1],['Left thigh',22,.1],['Neck',15,0],['Hips / glutes',37,0]]){
+            for(let i=0;i<4;i++)S.measure17.push({part,date:'2026-11-'+[2,9,16,23][i].toString().padStart(2,'0'),v:start+i*change});
+          }
+          save();render();
+        }""")
+        for width in [320,393,430]:
+            p.set_viewport_size({"width":width,"height":852})
+            for i,name in enumerate(["Home","Training","Nutrition","Groceries","Progress"]):
+                self.main_tab(name)
+                self.fit()
+                if name=="Training":
+                    page=p.locator("#rb-screen")
+                    expect(page.locator(".chamber-readouts")).to_contain_text("1 / 6")
+                    expect(page.locator(".training-console .tiles button")).to_have_count(4)
+                if width==393:self.capture(f"0{i+1}-{name.lower()}")
+        p.set_viewport_size(MOBILE)
+        for name,tabs in [("Training",["Week","Exercises"]),("Nutrition",["Plan","Consumed"]),
+                          ("Groceries",["Pantry","Meal Plan"]),("Progress",["Photos","Trends"])]:
+            self.main_tab(name)
+            for tab in tabs:
+                p.locator(".rb-tabs").get_by_text(tab,exact=True).click()
+                expect(p.locator(".rb-tabs .rb-selected")).to_have_text(tab)
+                self.fit()
+                if tab in {"Week","Meal Plan","Trends"}:
+                    self.capture({"Week":"12-training-week","Meal Plan":"13-meal-plan","Trends":"14-trends"}[tab])
+        self.main_tab("Progress")
+        p.locator(".rb-trend circle").first.click()
+        expect(p.locator('.rb-panel').filter(has=p.locator('.rb-trend')).first).to_contain_text("lb")
+
+    def test_library_custom_video_and_backups(self):
+        self.open("training/exercises")
+        p=self.page
+        p.get_by_role("button",name="Exercise library",exact=True).click()
+        library=p.locator(".asc11-dialog:visible").last
+        library.locator("[data-search]").fill("Dumbbell bench press")
+        library.get_by_text("☆ Favorite",exact=True).click()
+        library.get_by_role("button",name="Movement",exact=True).click()
+        expect(p.locator(".movement-overlay .demo-frame")).to_be_visible()
+        p.get_by_label("Close",exact=True).click()
+        library.locator("[data-search]").fill("Cat cow")
+        library.get_by_role("button",name="Movement",exact=True).click()
+        upload=p.get_by_label("Exercise video on this device")
+        expect(upload).to_be_visible()
+        # Produce a short, playable test clip in the browser itself.
+        video=p.evaluate("""async()=>{
+          const canvas=document.createElement('canvas');canvas.width=canvas.height=40;
+          const stream=canvas.captureStream(10), chunks=[];
+          const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+          const ready=new Promise(resolve=>{recorder.onstop=async()=>resolve(Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())))});
+          recorder.ondataavailable=e=>chunks.push(e.data);recorder.start();
+          for(let i=0;i<4;i++){canvas.getContext('2d').fillRect(i*5,3,4,4);await new Promise(r=>setTimeout(r,105))}
+          recorder.stop();stream.getTracks().forEach(t=>t.stop());return await ready;
+        }""")
+        upload.set_input_files({"name":"fixture.webm","mimeType":"video/webm","buffer":bytes(video)})
+        expect(p.get_by_text("Video saved on this device.")).to_be_visible()
+        p.get_by_label("Close",exact=True).click()
+        library.get_by_role("button",name="Movement",exact=True).click()
+        expect(p.locator("#rb-dialog video")).to_be_visible()
+        self.assertTrue(p.locator("#rb-dialog video").evaluate("v=>v.loop && v.controls"))
+        p.get_by_label("Close",exact=True).click()
+        library.get_by_role("button",name="Close",exact=True).click()
+        p.get_by_role("button",name="Menu",exact=True).click()
+        with p.expect_download() as download:
+            p.get_by_role("button",name="Export backup",exact=True).click()
+        data=json.loads(download.value.path().read_text())
+        self.assertTrue(data["fav16"])
+        p.evaluate("S.carbGoal=321;save()")
+        p.get_by_role("button",name="Menu",exact=True).click()
+        p.once("dialog",lambda d:d.accept())
+        p.get_by_label("Restore JSON backup").set_input_files({
+            "name":"backup.json","mimeType":"application/json","buffer":json.dumps(data).encode()
+        })
+        p.wait_for_function("S.carbGoal !== 321")
+        self.assertEqual(p.evaluate("S.fav16"),data["fav16"])
+
+    def test_gallery_measurements_and_settings(self):
+        self.open("progress")
+        p=self.page
+        p.locator('#rb-screen [data-card="Body measurements"]').get_by_role("button",name="Edit").click()
+        form=p.locator(".asc11-dialog form").first
+        form.locator("[name=part]").select_option("Body weight")
+        form.locator("[name=unit]").select_option("kg")
+        form.locator("[name=value]").fill("70")
+        form.get_by_role("button",name="Save measurement").click()
+        expect(p.locator(".asc11-dialog")).to_contain_text("70")
+        p.locator(".asc11-dialog [data-close17]").click()
+        expect(p.locator("#rb-screen .rb-statgrid").first).to_contain_text("154.3 lb")
+        p.evaluate("S.units16={weight:'kg',length:'cm',water:'L'};save();render()")
+        expect(p.locator("#rb-screen .rb-statgrid").first).to_contain_text("70 kg")
+        p.get_by_role("button",name="View all").click()
+        gallery=p.locator(".asc11-dialog")
+        gallery.locator("input[name=photo]").set_input_files(ROOT/"icon-192.png")
+        gallery.get_by_role("button",name="Save photo").click()
+        expect(gallery.get_by_role("status")).to_have_text("Photo saved")
+        gallery.locator("[data-compare]").first.select_option(index=1)
+        self.assertTrue(gallery.locator("[data-img]").first.get_attribute("src").startswith("data:image"))
+        with p.expect_download() as download:
+            gallery.get_by_role("button",name="Export photo backup").click()
+        self.assertEqual(len(json.loads(download.value.path().read_text())),1)
+        gallery.locator("[data-close17]").click()
+        p.reload()
+        expect(p.get_by_role("button",name="Open Front progress photo")).to_be_visible()
+        p.get_by_role("button",name="Menu",exact=True).click()
+        p.get_by_role("button",name="Screen effects & sound").click()
+        p.locator("#rb-dialog input[type=range]").fill("27")
+        p.locator("#rb-dialog input[type=range]").dispatch_event("change")
+        self.assertEqual(p.evaluate("JSON.parse(localStorage.getItem('saiyan-nexus-power94')).volume"),27)
+
+    def test_studio_gestures_presets_and_storage_failure(self):
+        self.open()
+        p=self.page
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio=p.locator(".studio")
+        studio.locator("[data-preset=progress]").click()
+        studio.get_by_text("Artwork & crop",exact=True).click()
+        crop=studio.locator(".crop-preview");crop.scroll_into_view_if_needed()
+        rect=crop.bounding_box();cx=rect["x"]+rect["width"]/2;cy=rect["y"]+rect["height"]/2
+        cdp=self.context.new_cdp_session(p)
+        def touch(kind, distance):
+            points=[] if kind=="touchEnd" else [{"x":cx-distance,"y":cy,"id":1},{"x":cx+distance,"y":cy,"id":2}]
+            cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":points})
+        touch("touchStart",25);touch("touchMove",47);touch("touchEnd",0)
+        self.assertGreater(float(studio.get_by_label("Zoom",exact=True).input_value()),1.5)
+        studio.get_by_text("Full-page preview",exact=True).click()
+        studio.locator(".live-preview .mission h2").click()
+        expect(studio.get_by_label("Element",exact=True)).to_have_value("Today’s workout")
+        studio.get_by_label("Border",exact=True).select_option("blue")
+        studio.get_by_text("Saved presets",exact=True).click()
+        studio.get_by_placeholder("Preset name").fill("Chamber crop")
+        studio.get_by_role("button",name="Save preset",exact=True).click()
+        studio.get_by_text("Sound effects & volume",exact=True).click()
+        p.locator("#rb-dialog .close-dialog").click()
+        expect(studio).to_be_visible()
+        p.evaluate("""() => {
+          window.originalWrite=Storage.prototype.setItem;
+          Storage.prototype.setItem=function(){throw new DOMException('Test quota','QuotaExceededError')};
+        }""")
+        studio.get_by_text("Apply theme",exact=True).click()
+        expect(studio.get_by_role("status")).to_contain_text("Unable to save")
+        self.assertNotIn("home",p.evaluate("S.rbThemes"))
+        p.evaluate("() => { Storage.prototype.setItem=window.originalWrite }")
+        studio.get_by_text("Apply theme",exact=True).click()
+        p.reload()
+        self.assertGreater(p.evaluate("S.rbThemes.home.zoom"),1.5)
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Today’s workout'].border"),"blue")
+        self.assertEqual(p.evaluate("S.nexusPresets.at(-1).name"),"Chamber crop")
+
+    def test_offline_asset_inventory(self):
+        self.open()
+        p=self.page
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        failed=p.evaluate("""async () => {
+          const ids=Object.keys(movementDetails);
+          return (await Promise.all(ids.map(async id=>{
+            const img=new Image();img.src='demos/'+id+'.webp';
+            try{await img.decode();return img.naturalWidth===640&&img.naturalHeight===210?null:id}catch{return id}
+          }))).filter(Boolean);
+        }""")
+        self.assertEqual(failed,[])
+        cache=p.evaluate("""async()=>{const name=(await caches.keys()).find(n=>n.includes('@')&&n.includes('1.4-'));
+          return (await (await caches.open(name)).keys()).map(r=>r.url.split('/saiyan-nexus/')[1])}""")
+        self.assertIn("movement14.js",cache)
+        self.assertIn("nexus14.css",cache)
+        self.assertEqual(len(cache),len(set(cache)))
+        self.assertTrue(p.evaluate("document.fonts.check('italic 700 20px \"Barlow Condensed\"')"))
+
+    def test_v14_update_with_open_workout(self):
+        old=self.folder/"previous-v14";old.mkdir()
+        archive=subprocess.check_output(["git","archive","33a3429"],cwd=ROOT)
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(old,filter="data")
+        site=self.folder/"saiyan-nexus"
+        site.unlink();site.symlink_to(old,target_is_directory=True)
+        self.addCleanup(lambda:(site.unlink(),site.symlink_to(ROOT,target_is_directory=True)))
+        self.page.goto(self.url+"#training")
+        p=self.page
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        p.get_by_label("Training day").select_option("0")
+        p.locator("#rb-screen .rb-cta").click()
+        p.locator(".nx-set-inputs input").first.fill("47")
+        site.unlink();site.symlink_to(ROOT,target_is_directory=True)
+        p.evaluate("""async () => {
+          const changed=new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+          const registration=await navigator.serviceWorker.ready;
+          await registration.update();await changed;
+        }""")
+        expect(p.locator(".nx-set-inputs input").first).to_have_value("47")
+        p.get_by_role("button",name="Pause / save").click()
+        self.context.set_offline(True)
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","vegeta-header.webp")
+        p.get_by_role("button",name="Resume workout").click()
+        expect(p.locator(".nx-set-inputs input").first).to_have_value("47")
+
+    def test_v131_upgrade_offline(self):
+        old=self.folder/"original";old.mkdir(exist_ok=True)
+        archive=subprocess.check_output(["git","archive",BASELINE],cwd=ROOT)
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(old,filter="data")
+        site=self.folder/"saiyan-nexus"
+        site.unlink();site.symlink_to(old,target_is_directory=True)
+        self.addCleanup(lambda:(site.unlink(),site.symlink_to(ROOT,target_is_directory=True)))
+        p=self.page;p.goto(self.url)
+        expect(p).to_have_title("Saiyan Nexus · V1.3.1")
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        p.evaluate("""async () => {
+          S.week=4;S.day=1;Object.assign(log(),{water:2.25,sets19_1:[{w:95,r:8}],done1:true});
+          S.templates11=[{name:'Saved routine',r:routine(),n:days}];S.carbGoal=288;
+          S.rbThemes={home:{art:'art/battlefield.webp',x:38,zoom:1.3}};
+          S.weekPlans201={4:[createPlan201(recipesFor201()[0],1,2)]};
+          S.measure17=[{part:'Waist',date:'2026-11-21',v:32}];S.units16={water:'cups',length:'cm',weight:'kg'};
+          save();localStorage.setItem('saiyan-nexus-audio',JSON.stringify({sv:23}));
+          await foodPhotoStore201('readwrite',s=>s.put('saved food photo','saved-id'));
+          const foreign=await caches.open('other-application');await foreign.put('/other-app/item',new Response('kept'));
+        }""")
+        fields=["week","day","logs","templates11","carbGoal","rbThemes","weekPlans201","measure17","units16"]
+        before=p.evaluate("(keys)=>Object.fromEntries(keys.map(k=>[k,S[k]]))",fields)
+        site.unlink();site.symlink_to(ROOT,target_is_directory=True)
+        p.evaluate("""async () => {
+          const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), {once:true}));
+          const reg=await navigator.serviceWorker.ready; await reg.update(); await changed;
+        }""")
+        self.context.set_offline(True)
+        p.reload()
+        expect(p).to_have_title("Saiyan Training Chamber · V1.4")
+        expect(p.locator("#rb-dock button")).to_have_count(5)
+        self.assertEqual(p.evaluate("(keys)=>Object.fromEntries(keys.map(k=>[k,S[k]]))",fields),before)
+        self.assertEqual(p.evaluate("localStorage.getItem('saiyan-nexus-audio')"),'{"sv":23}')
+        self.assertEqual(p.evaluate("foodPhotoStore201('readonly',s=>s.get('saved-id'))"),"saved food photo")
+        self.assertTrue(p.evaluate("caches.has('other-application')"))
+        for i in range(5):
+            p.locator("#rb-dock button").nth(i).click()
+            p.locator("#rb-screen .scene-art").evaluate("img=>img.decode()")
+        p.locator("#rb-dock button").nth(1).click()
+        p.locator(".muscle-btn").first.click()
+        self.assertTrue(p.evaluate("""async()=>{const id=movementId(dayRoutine(S.day)[0][0]);const r=await fetch('demos/'+id+'.webp');return r.ok && (await r.blob()).size>100}"""))
+        self.assertEqual(p.evaluate("log().sets19_1[0].w"),95)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

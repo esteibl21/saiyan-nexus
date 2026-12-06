@@ -1,0 +1,83 @@
+# Saiyan Training Chamber V1.4
+
+## Android review build
+
+- Android 1.4.9 restores edge-to-edge header artwork on phones with camera cutouts. Custom Home portraits and the Friends group illustration reach the top of the screen. Header buttons and titles keep their cutout clearance, and Friends keeps its full group portrait above the title.
+
+- Android 1.4.8 brings **Invite a friend** and **Add friend** to the top of Friends. Invite opens the Android share sheet in one tap. Add friend accepts a full invitation message or a code. Sharing a message directly to Training Chamber opens a prefilled request after activation and profile setup. The recipient reviews it before sending, and the inviting friend still accepts the request.
+
+- Android 1.4.7 gives Friends its own screen in the personal edition and both recipient editions. The Potara tab opens your roster directly. Existing links to Friends under Progress redirect to the new page.
+- A new Z Fighters group illustration puts Goku, Vegeta and Trunks front and center. A separate title strip keeps the artwork clear of controls. The Friends page has its own Theme Studio settings and uses the existing profiles, approvals and invitations.
+
+- Android 1.4.6 opens with a black-screen Goku silhouette, a red Kaio-ken aura and a gold Super Saiyan transformation. The current dashboard, first-run setup or activation screen appears when ready. Reduced motion uses a still image.
+- Startup now skips the old dashboard layouts while loading the workout and meal tools. The requested screen renders after those tools are ready.
+- Friends now has a dedicated Potara earrings tab in the Android dock. Theme Studio → Button icons lets you set separate symbols for Scan Food and Start/Resume Workout across pages. Choices include Goku’s 悟, Kame’s 亀, the Majin mark and a Goku portrait.
+
+- Android 1.4.5 adds opt-in Friends for the owner and both recipient editions. Single-use invites, mutual approval and a searchable portrait picker support private training profiles. The dashboard, Friends list and friend profile now show the current transformation and numeric level.
+
+- Android 1.4.4 adds a second clean recipient package and lets the personal app approve one installation per recipient edition with the existing owner key. First-recipient requests, codes and saved approval continue to work.
+
+- Android 1.4.3 reserves space for the camera cutout across each page header. The Home title sits below Menu and Themes and clears the power badge on narrow phones. Applies to personal and recipient editions.
+- Android 1.4.2 uses immersive full screen on launch and when returning to the app. A swipe can briefly reveal system controls. The keyboard and physical camera cutout have separate insets.
+
+- Added separate signed standalone Android editions, including a clean first-run plan builder and installation-specific recipient approval.
+- Home now has a labeled Themes button. Character artwork opens by character, then version, with searchable pages of up to six pictures. Added 66 portraits including Majin Vegeta, buff Master Roshi, Buu forms, fusions, and Super Saiyan transformations alongside all 21 original choices.
+- Added a three-step setup preview and a final plan review. The personal edition can preview setup without changing the imported profile.
+- Today’s workout supports adding, removing and restoring individual exercises. Sets, weights and active-session entries follow their exercises across edits.
+- Packaged barcode and package recognition and the meal classifier for offline use in the Android editions.
+
+
+## Training Chamber editions
+
+- Renamed the app and rebuilt the gold Power Level emblem at home-screen sizes, including a maskable icon. The original installation keeps its saved records during an upgrade.
+- The personal build initializes from an Ascension JSON export on first launch. The clean build uses separate storage for workouts, meals, themes and media. Its home screen includes an Install app button with platform-specific instructions.
+- Exercise library entries display inline movement loops. Bench press illustrations show the start and finish with active chest muscles highlighted. Visible previews respect reduced motion. Calorie totals use plain-language labels.
+- Barcode mode adds local ZXing decoding for tilted retail codes, expands UPC-E to UPC-A and accepts equivalent UPC and GTIN lengths. Missing products offer package photos and name search. The updated USDA catalog adds 783 packaged foods, including products listed under Frito-Lay.
+- The hosted review build can recognize packaged foods and prepared meals on the device. The invite-only host authorizes each new launch.
+
+## Food scanner and artwork controls
+
+- Taking a food photo now automatically fills the food, serving and macros when the scanner recognizes a package or prepared meal. Package text matching distinguishes flavors and uses the selected label’s serving. Barcode mode reads the rear camera continuously and stops on a valid code.
+- Food search and the meal library include 58,105 USDA branded products and 5,431 prepared foods. The expanded library can save a food without logging it, or open the serving for review.
+- Progress fits the Lookout to the phone width, showing the tower and surrounding grounds. Theme Studio can select original page scenes, character portraits and uploads as a separate background. Its size and position are independent of the foreground crop. Foreground zoom can now go below 100%.
+
+## Dashboard and navigation
+
+- Goku, Vegeta, Korin and Bulma use upper-body portraits with room for hair, ears and bows above the first content panel. The portraits scroll with their headers while the illustrated scenery continues behind the page. Previously customized crops retain their original artwork and coordinates.
+- A compact power badge sits in the scene on every destination. Home, Nutrition, Groceries and Progress have new full-height illustrations based on the supplied artwork. The Gravity Room uses the same continuous background treatment.
+- Home groups calories, protein, fiber and water into four primary trackers with live percentages. Carbs and fat are editable in a compact second row. The workout card opens a week and day selector, and dinner includes fiber when available.
+- Training, Nutrition, Groceries and Progress each have a Tools tab. The existing detailed editors now open inside the corresponding screen with its scenery, navigation and a return control. Home → My plan & tools brings together personal plan setup, settings, backups and transfer.
+
+- Scan Food has a single full-width, illustrated action bar on Home and Nutrition. Home keeps separate links for meal planning and Theme Studio.
+- Nutrition places the scanner above the meals list and uses illustrated meal slots, compact rows and a framed macro summary.
+
+- Home, Training, Nutrition, Groceries and Progress use the supplied character art, navigation illustrations, metal frames and page-specific environments. Low-motion settings pause decorative animation.
+- Calories, protein, fiber, carbs and fat now open editable quick entries. They feed the existing consumed-food totals. Water uses the existing hydration log, unit preference and undo control.
+- The dock, secondary tabs and legacy tools now support direct links, reloads and browser Back. The food and exercise library menu entries open their respective libraries.
+- Body measurements and trend values use the saved unit preferences. Changing a meal time preserves its existing nutrition overrides.
+
+## Training
+
+- The red Gravity Room environment extends behind the live power badge, selectable day, weekly progress, editable intake trackers and exercise list. The workout action uses an illustrated enamel and gold frame. Recovery days link directly to the weekly plan.
+
+- The 22 original exercises have offline, looping start-and-finish demonstrations. The collection contains 66 distinct movements across 91 exercise names and aliases, including setup and library exercises. The movement viewer offers pause and manual frame stepping.
+- Front and rear muscle diagrams distinguish the primary muscle group from assisting groups. Exercises without a bundled demo accept a personal looping video stored on the device.
+- Guided sessions retain the exercise queue, previous sets, pending entries, rest timer, lb/kg conversion and pause/resume. The current exercise and its demonstration appear directly below the session progress.
+- Quick-weight edits stay in the set editor until saved. The guided editor recognizes the multiplication sign used by personalized routines.
+
+## Theme Studio
+
+- Character artwork appears above the scene presets. The gallery includes all 18 supplied characters, including the standalone Vegeta portrait, and new illustrated scenes for Broly, Beerus and Whis. All 21 work offline and keep their crop settings.
+
+- Preview three illustrated themes on any of the five screens, select a component directly in a full-page preview, and edit a single page or the entire app.
+- Position supplied or uploaded artwork by dragging, pinching or using the horizontal, vertical and zoom controls. The crop canvas and full-page preview update together.
+- Combine panel fills, uploaded art, metallic borders, thickness, opacity, glow and animated energy effects. Save named presets or restore page defaults.
+- Applying a theme commits its draft. Closing discards unapplied edits. Shared uploads are stored once across pages and presets. A failed storage write keeps the previous saved theme and the open draft.
+
+## Offline installation and compatibility
+
+- The active screen code and styles are served from versioned files. Legacy artwork paths resolve to the supplied files on first load and offline.
+- The service worker precaches 162 local assets as a release. Once the complete release is cached, an open V1.3.1 or earlier V1.4 session can pick it up on the next navigation. Offline reloads recognize hash routes such as `#training`. Cache cleanup respects installation scope.
+- The V1.3.1 fitness key, workout and nutrition records, settings, backups and existing IndexedDB store names carry forward.
+
+[Mobile verification and design comparison](review/README.md) · [Movement artwork sources](demos/SOURCES.md)

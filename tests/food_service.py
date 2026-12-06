@@ -1,0 +1,214 @@
+"""Exercise the real scanner service, local classifier, browser form and food log."""
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
+from unittest.mock import patch
+import os
+import re
+import shutil
+import sys
+
+from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(os.getenv("NEXUS_BUILD_DIR") or Path(__file__).resolve().parents[1])
+sys.path.insert(0, str(ROOT / "scanner"))
+from foods import lookup_product
+from package_foods import products
+from server import AppHandler
+
+
+def barcode_video(path):
+    # A real virtual camera device continuously presents this retail EAN-13.
+    left = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"]
+    right = [x.translate(str.maketrans("01","10")) for x in left]
+    code = "0028400516662"
+    bits = "101"+"".join(left[int(d)] for d in code[1:7])+"01010"+"".join(right[int(d)] for d in code[7:])+"101"
+    image=Image.new("L",(640,480),235)
+    draw=ImageDraw.Draw(image)
+    for i,bit in enumerate(bits):
+        if bit=="1":draw.rectangle((120+4*i,100,123+4*i,380),fill=16)
+    frame=b"FRAME\n"+image.tobytes()+bytes([128])*(640*480//2)
+    # Present a package front first, then turn it to the barcode.
+    front=Image.new("L",(640,480),76)
+    with Image.open(Path(__file__).parent/"fixtures/doritos-flamin-hot-limon.jpg") as source:
+        source.thumbnail((460,470));front.paste(source.convert("L"),((640-source.width)//2,(480-source.height)//2))
+    intro=b"FRAME\n"+front.tobytes()+bytes([128])*(640*480//2)
+    path.write_bytes(b"YUV4MPEG2 W640 H480 F10:1 Ip A1:1 C420jpeg\n"+intro*16+frame*14)
+
+
+class ScannerTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        class Quiet(AppHandler):
+            def log_message(self,*args): pass
+        cls.server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(ROOT)))
+        Thread(target=cls.server.serve_forever,daemon=True).start()
+        cls.url=f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.driver=sync_playwright().start()
+        cls.temp=TemporaryDirectory();fixture=Path(cls.temp.name)/"barcode.y4m";barcode_video(fixture)
+        cls.browser=cls.driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"),
+            args=["--use-fake-device-for-media-stream","--use-file-for-fake-video-capture="+str(fixture)])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close();cls.driver.stop();cls.server.shutdown();cls.server.server_close();cls.temp.cleanup()
+
+    def setUp(self):
+        self.context=self.browser.new_context(viewport={"width":393,"height":852},is_mobile=True,has_touch=True,reduced_motion="reduce")
+        self.addCleanup(self.context.close)
+        self.context.grant_permissions(["camera"],origin=self.url.rstrip("/"))
+        self.page=self.context.new_page()
+        errors=[]
+        self.page.on("pageerror",lambda e:errors.append(str(e)))
+        self.addCleanup(self.assertEqual,errors,[])
+        self.page.goto(self.url+"#home")
+        self.page.get_by_role("button",name="Scan food",exact=True).click()
+        self.dialog=self.page.locator(".food-scanner")
+
+    def capture(self,name):
+        if dest:=os.getenv("NEXUS_SCREENSHOTS"):
+            self.page.screenshot(path=Path(dest)/(name+".png"))
+
+    def test_meal_photo_to_logged_portion(self):
+        d=self.dialog
+        d.locator("[data-upload]").set_input_files(ROOT/"tacos.webp")
+        expect(d.get_by_label("Food / portion")).to_have_value("Taco, NFS",timeout=30000)
+        self.assertGreater(float(d.get_by_label("Calories",exact=True).input_value()),0)
+        self.capture("20-food-photo-suggestions")
+        d.get_by_text("Other matches",exact=True).click()
+        d.get_by_role("button",name="Taco, fish",exact=True).click()
+        grams=d.get_by_label("Serving grams");grams.fill("150")
+        values=self.page.request.get(self.url+"api/foods?q=tacos").json()["foods"]
+        food=next(x for x in values if x["name"]=="Taco, fish")
+        calories=d.get_by_label("Calories",exact=True).input_value()
+        self.assertAlmostEqual(float(calories),food["per100g"]["c"]*1.5,places=1)
+        self.capture("21-scanner-serving")
+        d.get_by_role("button",name="Confirm and log meal").click()
+        expect(d).to_have_count(0)
+        self.page.reload()
+        entry=self.page.evaluate("log().customFoods.at(-1)")
+        self.assertEqual(entry["c"],float(calories))
+        self.assertEqual(entry["scannerSource"]["id"],food["id"])
+        self.assertEqual(entry["portion"],"150 g")
+        self.assertTrue(entry["foodPhoto201"])
+
+    def test_package_photo_automatically_fills_label_macros(self):
+        d=self.dialog
+        source=Path(__file__).parent/"fixtures/doritos-flamin-hot-limon.jpg"
+        d.locator("[data-camera]").set_input_files(source)
+        expect(d.get_by_label("Food / portion")).to_have_value(re.compile("Doritos.*Flamin.*Hot.*Limon",re.I),timeout=30000)
+        self.assertEqual([d.get_by_label(label,exact=True).input_value() for label in
+            ["Serving grams","Calories","Protein g","Fiber g","Carbs g","Fat g"]],["28","150","2","1","18","8"])
+        self.capture("23-package-photo")
+        self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
+        d.get_by_label("Serving grams").fill("56")
+        d.get_by_role("button",name="Confirm and log meal").click();expect(d).to_have_count(0)
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("log().customFoods.at(-1).scannerSource.grams"),56)
+        self.assertIsNone(products().match_text(["Doritos"])[0])
+
+    def test_live_barcode_camera_reads_and_stops(self):
+        d=self.dialog
+        self.page.evaluate("""() => {
+            const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+            navigator.mediaDevices.getUserMedia=async options=>(window.testStream=await get(options));
+        }""")
+        d.get_by_role("button",name="Barcode",exact=True).click()
+        expect(d.locator("video")).to_be_visible()
+        self.page.wait_for_function("document.querySelector('.food-scanner video').readyState>=2")
+        self.capture("26-barcode-camera")
+        expect(d.get_by_label("Food / portion")).to_have_value(re.compile("Doritos.*Limon",re.I),timeout=18000)
+        expect(d.locator("[data-code19]")).to_have_value("0028400516662")
+        self.assertEqual(d.locator("[data-pane=barcode] input[type=file]").count(),0)
+        self.assertEqual(self.page.evaluate("testStream.getTracks()[0].readyState"),"ended")
+        expect(d.get_by_label("Serving grams")).to_have_value("28")
+        self.capture("24-live-barcode-result")
+
+    def test_lays_tilted_barcode_and_label(self):
+        # Render a retail UPC tilted within a landscape frame, as it can appear on a bag.
+        digits = "0028400160148"
+        left = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"]
+        right = [x.translate(str.maketrans("01","10")) for x in left]
+        stripe = "101"+"".join(left[int(n)] for n in digits[1:7])+"01010"+"".join(right[int(n)] for n in digits[7:])+"101"
+        decoded = self.page.evaluate("""async stripe => {
+          const c=document.createElement('canvas');c.width=660;c.height=540;
+          const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#eee';ctx.fillRect(0,0,660,540);
+          ctx.translate(330,270);ctx.rotate(.32);ctx.fillStyle='#323232';
+          [...stripe].forEach((bit,i)=>{if(bit==='1')ctx.fillRect(i*4-190,-65,4,130)});
+          return decodeRetailFrame14(c);
+        }""",stripe)
+        self.assertEqual(decoded.lstrip("0"),digits.lstrip("0"))
+        for code in ("028400160148",digits,"00028400160148"):
+            response=self.page.request.get(self.url+"api/barcode/"+code)
+            self.assertEqual(response.status,200)
+            product=response.json();self.assertIn("Classic",product["name"]);self.assertEqual(product["servingGrams"],28)
+        self.assertTrue(self.page.request.get(self.url+"api/foods?q=lays%20classic").json()["foods"])
+        self.assertEqual(self.page.evaluate("retailCode14('04252614','upc_e')"),"042100005264")
+
+    def test_switch_tab_while_camera_permission_is_pending(self):
+        d=self.dialog
+        self.page.evaluate("""() => {
+          const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+          navigator.mediaDevices.getUserMedia=async options=>{
+            const stream=await get(options); window.pendingCamera=stream;
+            await new Promise(resolve=>window.finishPermission=resolve); return stream;
+          };
+        }""")
+        d.get_by_role("button",name="Barcode",exact=True).click()
+        self.page.wait_for_function("!!window.finishPermission")
+        d.get_by_role("button",name="Food photo",exact=True).click()
+        self.page.evaluate("finishPermission()")
+        self.page.wait_for_function("pendingCamera.getTracks().every(t=>t.readyState==='ended')")
+        expect(d.get_by_label("Food / portion")).to_have_value("")
+
+    def test_camera_denied_and_upstream_failure(self):
+        d=self.dialog
+        self.page.evaluate("""() => {navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')}}""")
+        d.get_by_role("button",name="Barcode",exact=True).click()
+        expect(d.locator("[data-camera-status]")).to_contain_text("declined")
+        d.locator("[data-code19]").fill("1234567890128")
+        lookup_product.cache_clear()
+        with patch("foods.urlopen",side_effect=TimeoutError()):
+            d.get_by_role("button",name="Look up barcode").click()
+            expect(d.locator("[data-status]")).to_contain_text("temporarily unavailable")
+        self.assertEqual(d.get_by_label("Calories",exact=True).input_value(),"")
+
+    def test_expanded_meal_library(self):
+        self.dialog.locator("[data-close17]").click()
+        self.page.locator("#rb-dock").get_by_role("button",name="Nutrition",exact=True).click()
+        self.page.get_by_role("button",name="Tools",exact=True).click()
+        self.page.get_by_role("button",name="Food & meal library",exact=True).click()
+        library=self.page.locator(".asc11-dialog")
+        library.locator("input[data-search]").fill("Doritos Flamin Hot Limon")
+        row=library.locator(".expanded-food-library > div > div").first
+        expect(row).to_contain_text("Doritos")
+        row.get_by_text("Save to my foods").click()
+        expect(row.get_by_text("Saved",exact=True)).to_be_disabled()
+        self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
+        expect(library.locator("[data-results]")).to_contain_text("Limon")
+        self.capture("25-expanded-food-library")
+        row.get_by_text("Review & log").click()
+        expect(self.page.locator(".food-scanner [name=name]")).to_have_value(re.compile("Doritos"))
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("S.library11.at(-1).scannerSource.name"),"USDA Branded Foods")
+
+    def test_api_validation_and_manual_search(self):
+        api=self.page.request
+        self.assertEqual(api.get(self.url+"api/barcode/abc").status,400)
+        self.assertEqual(api.get(self.url+"api/foods?q=x").status,400)
+        self.assertEqual(api.post(self.url+"api/recognize",headers={"Content-Type":"image/jpeg"},data=b"not a photo").status,422)
+        self.assertEqual(api.post(self.url+"api/recognize",headers={"Content-Type":"text/plain"},data="bad").status,415)
+        d=self.dialog;d.get_by_role("button",name="Food search").click()
+        d.get_by_label("Food name").fill("zzzzzz");d.get_by_role("button",name="Search foods").click()
+        expect(d.locator("[data-status]")).to_contain_text("No matching food")
+        d.get_by_label("Food name").fill("apple")
+        d.get_by_label("Food name").press("Enter")
+        expect(d.locator("[data-results] button").first).to_be_visible()
+
+
+if __name__=="__main__":
+    main(verbosity=2)
