@@ -1,5 +1,13 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.8
+- All 23 mobile regressions and three signed-package tests passed.
+- Two isolated mobile profiles completed invitation sharing, a prefilled request, acceptance, mutual roster updates, viewing progress and reload against the real Friends worker running locally with disposable test credentials. The hosted Friends health endpoint returned HTTP 200.
+- The Android parser passed eight cases for bare codes, complete messages, lowercase text, repeated or ambiguous codes and malformed input. Android sharing and manual or clipboard paste each require explicit request submission.
+- Verified each signed APK's package ID, signing and approval certificates, share-target manifest and empty private seed. The bundled mobile UI retained the 1.4.7 fitness profile, theme, onboarding and cached friend list. A pending invitation survived new-recipient setup in the bundled UI.
+- Verified exact SHA-256 hashes for all three private downloads. The anonymous public-facing check required owner sign-in for each file.
+- The Android 15 software emulator restarted its system services during verification. A complete installation and Messages handoff on a physical Android phone remain unverified.
+
 Android 1.4.7
 - Reviewed the four original design references, the full Friends roster screenshot, and all six mobile destinations. At 320, 393 and 430 CSS pixels the artwork retained its 3:2 ratio and the title and buttons sat below it.
 - The Chromium mobile suite passed 22 tests. Friends opened from the Potara dock and the Home shortcut, kept its own active state, supported reload and Back/Forward, and redirected the 1.4.6 Progress/Friends link. Theme Studio previewed the page and the group artwork could also be selected on Home.
