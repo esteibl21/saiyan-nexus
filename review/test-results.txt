@@ -1,5 +1,12 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.6
+- Reproduced the legacy header and #main painting before the current renderer in the signed 1.4.5 personal APK assets. Slowed the renderer in 1.4.6 and verified that both stay hidden, the requested route opens, and a missing renderer offers a working retry.
+- Chromium 156 mobile suite: 21 passed, including workout/meal storage and migration, offline launch, onboarding, per-action emblems, Studio cancel/apply and the one-tap Friends dock at 320 px.
+- Android 15 emulator accepted in-place updates from 14005 to 14006 for all three package IDs, preserving first-install timestamps. Matching signing and approval certificates verified.
+- Tested each edition’s APK web assets with the same browser storage across the previous and updated release. Workout sets, nutrition, theme and setup persisted. Both fresh recipient editions opened Step 1.
+- Verified separate owner update, seeded owner fresh install and two clean recipient installers. Package name, signing, ZIP alignment, asset integrity, bundled classifier and seed isolation passed.
+
 
 Chromium 156.0.8078.79
 test_add_remove_restore_today (__main__.MobileTests.test_add_remove_restore_today) ... ok

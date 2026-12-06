@@ -80,6 +80,3 @@ window.chamberSetupSteps = (article,preview) => {
   });
   show();
 };
-window.addEventListener('DOMContentLoaded',()=>{
-  if(document.documentElement.hasAttribute('data-android') && chamberEdition==='shared' && !S.setup13)window.nexusFirstSetup();
-});

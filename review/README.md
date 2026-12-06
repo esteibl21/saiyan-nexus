@@ -1,5 +1,8 @@
 # V1.4 review
 
+[Android 1.4.6 launch, button symbols and Friends](1.4.6-android.jpg) · [Five mobile screens](1.4.6-pages.jpg)
+
+
 ## Friends and transformation badges
 
 The mobile review shows a sample accepted friend and their training profile. The rectangular portrait is selected by the member. The round badge shows the form earned from XP, with the numeric level alongside it. [Friends list and profile](friends.jpg)

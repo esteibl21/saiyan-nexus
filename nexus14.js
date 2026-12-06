@@ -405,14 +405,22 @@ function daily(){
  }return c
 }
 function planWeek(){sub.groceries='Meal Plan';go('groceries')}
-function actionPlate(label,action,symbol) {
- const button=btn('',action,'rb-cta action-plate'),mark=el('i','action-seal '+symbol);
- button.setAttribute('aria-label',label);mark.setAttribute('aria-hidden','true');
- button.append(mark,el('span','',label));return button;
+const actionSymbols = [['goku','Goku · 悟'],['kame','Kame · 亀'],['majin','Majin'],['portrait','Goku portrait']];
+let studioSymbols = null;
+function actionSeal(type) {
+ const seal=el('i','action-seal '+type+'-seal');
+ seal.setAttribute('aria-hidden','true');
+ if(type!=='plan')seal.dataset.symbol=(studioSymbols||S.actionSymbols)?.[type]||'goku';
+ return seal;
+}
+function actionPlate(label,action,type) {
+ const button=btn('',action,'rb-cta action-plate');
+ button.setAttribute('aria-label',label);
+ button.append(actionSeal(type),el('span','',label));return button;
 }
 function foodScanner() {
  const panel=card('Food scanner');panel.classList.add('scanner-panel');
- panel.append(actionPlate('Scan food',()=>scan19(),'scan-seal'));return panel;
+ panel.append(actionPlate('Scan food',()=>scan19(),'scan'));return panel;
 }
 function programDay(){
  const {a,d}=dialog('Training week & day'),form=el('form','tracker-form');
@@ -438,6 +446,7 @@ function home(){
  const date=btn('Week '+cycleWeek()+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
  summary.append(date,el('h2','',days[S.day]+' · '+dayName(S.day)),bar(routine.filter((_,i)=>log()['done'+i]).length,routine.length));
  const meter=q('.rb-bar',summary);meter.tabIndex=0;meter.setAttribute('role','button');meter.setAttribute('aria-label','View workout progress');meter.onclick=()=>{sub.training='Today';go('training')};meter.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();meter.click()}};const b=btn(routine.length?(S.nxSessions?.[key()]?.status==='paused'?'Resume workout ▸':'Start workout ▸'):'View week ▸',()=>{if(routine.length)guidedWorkout();else{sub.training='Week';go('training')}},'mini-cta');
+ if(routine.length)b.prepend(actionSeal('workout'));
  const emblem=el('img','workout-emblem');emblem.src='nav1.jpg';emblem.alt='';
  c.append(emblem,summary,b);shell.append(c,daily());
  const slot=trackerSlots().find(s=>s[1]==='dinner');
@@ -571,8 +580,8 @@ function training(){
  const pct=el('b','meter-percent',Math.round(100*done/(target||1))+'%');weekB.append(pct);
  const weight=el('img','mission-emblem');weight.src='nav1.jpg';weight.alt='';mission.append(weight,row,day,weekB);
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
- if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout-seal'));
- else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan-seal'));
+ if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
+ else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
  const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
  const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
@@ -651,7 +660,7 @@ function elements(){
  const counts=new Map();for(const n of entries){
  const group=n.closest('.dashboard-links')?'Food scanner':n.closest('[data-card]')?.dataset.card||page;
  const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('.metric-name')?.lastChild.textContent||n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
- const savedLabel=n.querySelector('.workout-seal')?(label==='Resume workout'?'Resume workout  ▸':'Start workout  ▸'):label;
+ const savedLabel=n.matches('.action-plate')&&n.querySelector('.workout-seal')?(label==='Resume workout'?'Resume workout  ▸':'Start workout  ▸'):label;
  const base=group+' / '+savedLabel,idx=(counts.get(base)||0)+1;counts.set(base,idx);n.dataset.element=base+(idx>1?' '+idx:'');
  const st=theme.cards?.[n.dataset.element];if(st){n.classList.add('styled-element');applyStyle(n,st)}
  }
@@ -672,7 +681,30 @@ function draw(){
  else ({home,training,nutrition,groceries,progress})[page]();
  elements();drawDock();ChamberFriends.trainChanged();
 }
-function drawDock(){const active=page;dock.replaceChildren();Object.keys(pageMap).forEach((p,i)=>{const b=btn('',()=>{const modal=q('#rb-dialog');if(modal?.matches('.nx-session,.studio-dialog'))(modal.querySelector('.studio-head .gear')||q('button',modal))?.click();if(modal?.isConnected) modal.remove();if(active!==p)window.ascShortcut?.(b);if(sub[p]==='Tools')sub[p]=sections[p][0];go(p)},p===active?'rb-selected':'');const icon=el('img','rb-nav-art');icon.src=artURL('nav'+i+'.jpg');icon.alt='';icon.draggable=false;b.append(icon,el('span','',p[0].toUpperCase()+p.slice(1)));b.setAttribute('aria-current',p===active?'page':'false');dock.append(b)})}
+function drawDock(){
+ const entries=Object.keys(pageMap);
+ if(window.ChamberNative)entries.push('friends');
+ const active=page==='progress'&&!tools&&sub.progress==='Friends'?'friends':page;
+ dock.classList.toggle('with-friends',entries.includes('friends'));
+ dock.replaceChildren();
+ entries.forEach((destination,i)=>{
+   const b=btn('',()=>{
+     const modal=q('#rb-dialog');
+     if(modal?.matches('.nx-session,.studio-dialog'))(q('.studio-head .gear',modal)||q('button',modal))?.click();
+     if(modal?.isConnected)modal.remove();
+     if(active!==destination)window.ascShortcut?.(b);
+     if(destination==='friends'){openFriends();return}
+     if(sub[destination]==='Tools'||(destination==='progress'&&sub.progress==='Friends'))sub[destination]=sections[destination][0];
+     go(destination);
+   },destination===active?'rb-selected':'');
+   const icon=el('img','rb-nav-art');
+   icon.src=destination==='friends'?'friends-potara.webp':artURL('nav'+i+'.jpg');
+   icon.alt='';icon.draggable=false;
+   b.append(icon,el('span','',destination[0].toUpperCase()+destination.slice(1)));
+   b.setAttribute('aria-current',destination===active?'page':'false');
+   dock.append(b);
+ });
+}
 
 function studio() {
  const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={};
@@ -685,6 +717,7 @@ function studio() {
  d.classList.add('studio-dialog');
  let all = false, target = 'all', busy = false, uploadVersion = 0;
  draft = copy(pageTheme(page));
+ studioSymbols = {...S.actionSymbols};
  const choices = [
    ['home','Saiyan Ascension','Battlefield · Golden aura','saiyan-highlands.webp','gold'],
    ['training','Gravity Chamber','Capsule Corp · Crimson glow','gravity-room.webp','red'],
@@ -693,6 +726,7 @@ function studio() {
  function cancel() {
    uploadVersion++;
    draft = null;
+   studioSymbols = null;
    d.remove();
    Object.assign(sub,originalSections);
    if(wasEditor)legacy(originView,null,false);else go(origin,false);
@@ -708,6 +742,7 @@ function studio() {
  // Store uploaded images once, including when a theme is applied to all five screens.
  function persist(presetName) {
    const oldThemes = S.rbThemes, oldPresets = S.nexusPresets, oldArt = S.nexusArtwork14;
+   const oldSymbols = S.actionSymbols;
    const assets = {...oldArt};
    function pack(theme) {
      const saved = copy(theme);
@@ -722,9 +757,10 @@ function studio() {
      for (const style of [saved.all,...Object.values(saved.cards || {})]) intern(style,'picture');
      return saved;
    }
-   if (presetName) S.nexusPresets = [...(oldPresets || []), {name:presetName,theme:pack(draft)}];
+   if (presetName) S.nexusPresets = [...(oldPresets || []), {name:presetName,theme:pack(draft),actionSymbols:{...studioSymbols}}];
    else {
      const edits = all ? Object.fromEntries(Object.keys(scenes).map(key => [key,draft])) : {...pending,[page]:draft};
+     S.actionSymbols = {...studioSymbols};
      S.rbThemes = {...oldThemes};
      for (const [key,theme] of Object.entries(edits)) S.rbThemes[key] = pack(theme);
    }
@@ -735,7 +771,7 @@ function studio() {
    }
    S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
    if (save()) return true;
-   S.rbThemes = oldThemes; S.nexusPresets = oldPresets; S.nexusArtwork14 = oldArt;
+   S.rbThemes = oldThemes; S.nexusPresets = oldPresets; S.nexusArtwork14 = oldArt; S.actionSymbols = oldSymbols;
    return false;
  }
  function rebuild() {
@@ -767,6 +803,22 @@ function studio() {
      else {if(all){all=false; draft=copy(pending[page] || pageTheme(page))} switchPage(value)}
    });
    field('Apply to',scope,a);
+   const symbols=group('Button icons · all pages');
+   for(const [type,label] of [['scan','Scan Food'],['workout','Start or resume workout']]){
+     const row=el('fieldset','button-symbols');
+     row.append(el('legend','',label));symbols.append(row);
+     for(const [value,name] of actionSymbols){
+       const option=btn('',()=>{
+         studioSymbols[type]=value;
+         for(const choice of row.querySelectorAll('button'))choice.setAttribute('aria-pressed',String(choice===option));
+         refresh();
+       });
+       const seal=actionSeal(type);seal.dataset.symbol=value;
+       option.setAttribute('aria-label',name);
+       option.setAttribute('aria-pressed',String(value===(studioSymbols[type]||'goku')));
+       option.append(seal,el('small','',name.split(' · ')[0]));row.append(option);
+     }
+   }
    const list = el('div','theme-list');
    for(const [id,title,caption,file,energy] of choices) {
      const choice = btn('',() => {
@@ -1063,7 +1115,7 @@ function studio() {
      if(busy)return;
      if(persist(name.value.trim()))rebuild();else status.textContent='Device storage is full. Choose a smaller image and try again.';
    }));
-   for(const preset of S.nexusPresets||[])presets.append(btn(preset.name,()=>{draft=copy(preset.theme);rebuild()}));
+   for(const preset of S.nexusPresets||[])presets.append(btn(preset.name,()=>{draft=copy(preset.theme);if(preset.actionSymbols)studioSymbols={...preset.actionSymbols};rebuild()}));
    a.append(btn('Sound effects & volume',()=>{
      const current=draft;d.remove();draft=null;effectSettings();
      q('#rb-dialog button').onclick=()=>{q('#rb-dialog').remove();draft=current;document.body.append(d);rebuild()};
@@ -1072,7 +1124,7 @@ function studio() {
    const apply=btn('Apply theme',()=>{
      if(!busy&&persist())cancel();else status.textContent='Unable to save. Try a smaller image or free device storage.';
    },'nx-gold');
-   actions.append(btn('Restore default',()=>{draft={};rebuild()}),apply);a.append(status,actions);
+   actions.append(btn('Restore default',()=>{draft={};studioSymbols={};rebuild()}),apply);a.append(status,actions);
    refresh();fields();
  }
  rebuild();

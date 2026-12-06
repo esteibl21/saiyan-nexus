@@ -2,6 +2,9 @@
 
 ## Android review build
 
+- Android 1.4.6 opens with a black-screen Goku silhouette, a red Kaio-ken aura and a gold Super Saiyan transformation. The current dashboard, first-run setup or activation screen appears when ready. Reduced motion uses a still image.
+- Friends now has a dedicated Potara earrings tab in the Android dock. Theme Studio → Button icons lets you set separate symbols for Scan Food and Start/Resume Workout across pages. Choices include Goku’s 悟, Kame’s 亀, the Majin mark and a Goku portrait.
+
 - Android 1.4.5 adds opt-in Friends for the owner and both recipient editions. Single-use invites, mutual approval and a searchable portrait picker support private training profiles. The dashboard, Friends list and friend profile now show the current transformation and numeric level.
 
 - Android 1.4.4 adds a second clean recipient package and lets the personal app approve one installation per recipient edition with the existing owner key. First-recipient requests, codes and saved approval continue to work.

@@ -83,6 +83,85 @@ class MobileTests(unittest.TestCase):
             "async imgs => (await Promise.all(imgs.map(i => i.decode().then(() => true, () => false)))).filter(ok => !ok).length"
         ), 0)
 
+    def test_startup_shows_only_current_interface(self):
+        # APK launches bypass the PWA worker. Keep the renderer request under test control.
+        context = self.browser.new_context(viewport=MOBILE, service_workers="block")
+        self.addCleanup(context.close)
+        p = context.new_page()
+        held = []
+        p.route("**/nexus14.js", lambda route: held.append(route))
+        p.goto(self.url + "#training", wait_until="commit")
+        p.wait_for_selector(".hero", state="attached")
+        expect(p.locator(".hero").first).to_be_hidden()
+        expect(p.locator("#main")).to_be_hidden()
+        p.wait_for_selector("#chamber-layout", state="attached")
+        for _ in range(100):
+            if held: break
+            p.wait_for_timeout(20)
+        self.assertTrue(held, "The current renderer was not requested")
+        held.pop().continue_()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page", "training")
+        expect(p.locator("#rb-dock")).to_be_visible()
+        expect(p.locator("html")).not_to_have_attribute("data-chamber-starting", "")
+        p.unroute("**/nexus14.js")
+        p.route("**/nexus14.js", lambda route: route.abort())
+        p.reload()
+        expect(p.get_by_role("button", name="Try again")).to_be_visible()
+        expect(p.locator(".hero")).to_have_count(0)
+        p.unroute("**/nexus14.js")
+        p.get_by_role("button", name="Try again").click()
+        expect(p.locator("#rb-screen")).to_have_attribute("data-page", "training")
+
+    def test_action_symbols_and_friends_shortcut(self):
+        p = self.page
+        p.add_init_script("window.ChamberNative={}")
+        p.set_viewport_size({"width":320,"height":740})
+        self.open()
+        p.evaluate("S.day=0;save();render()")
+        bar = p.locator("#rb-screen .scan-seal")
+        workout = p.locator("#rb-screen .mini-cta .workout-seal")
+        expect(bar).to_have_attribute("data-symbol","goku")
+        expect(workout).to_have_attribute("data-symbol","goku")
+
+        def studio():
+            p.get_by_role("button", name="Theme Studio",exact=True).last.click()
+            p.get_by_text("Button icons · all pages",exact=True).click()
+
+        studio()
+        p.get_by_role("group", name="Scan Food",exact=True).get_by_role("button",name="Kame · 亀").click()
+        expect(p.locator(".mini-page .scan-seal")).to_have_attribute("data-symbol","kame")
+        p.get_by_label("Close Theme Studio").click()
+        expect(bar).to_have_attribute("data-symbol","goku")
+        studio()
+        p.get_by_role("group", name="Scan Food",exact=True).get_by_role("button",name="Kame · 亀").click()
+        p.get_by_role("group", name="Start or resume workout").get_by_role("button",name="Majin",exact=True).click()
+        self.capture("36-button-icons")
+        p.get_by_role("button",name="Apply theme",exact=True).click()
+        p.reload()
+        expect(bar).to_have_attribute("data-symbol","kame")
+        expect(workout).to_have_attribute("data-symbol","majin")
+        self.main_tab("Training")
+        expect(p.locator("#rb-screen .workout-seal")).to_have_attribute("data-symbol","majin")
+        p.get_by_role("button",name="Go to today’s workout").click()
+        p.get_by_label("Pause and close workout").click()
+        expect(p.get_by_role("button",name="Resume workout").locator(".workout-seal")).to_have_attribute("data-symbol","majin")
+        self.main_tab("Nutrition")
+        expect(p.locator("#rb-screen .scan-seal")).to_have_attribute("data-symbol","kame")
+        p.get_by_role("button",name="Scan food",exact=True).click()
+        expect(p.locator(".food-scanner")).to_be_visible()
+        p.locator(".food-scanner").get_by_role("button",name="Close").first.click()
+        self.main_tab("Friends")
+        expect(p.locator(".friends-panel")).to_be_visible()
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
+        self.assertTrue(p.url.endswith("#progress/friends"))
+        self.assertTrue(p.locator("#rb-dock button").evaluate_all("buttons=>buttons.length===6 && buttons.every(b=>b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().height>=44)"))
+        self.capture("37-friends-tab")
+        self.main_tab("Progress")
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Progress")
+        expect(p.locator(".friends-panel")).to_have_count(0)
+        p.go_back()
+        expect(p.locator("#rb-dock [aria-current=page]")).to_have_text("Friends")
+
     def test_dashboard_and_navigation(self):
         self.open()
         p = self.page

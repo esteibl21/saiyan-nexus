@@ -1,4 +1,9 @@
-<!doctype html><html lang="en" data-edition="nexus"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="chamber-profile.js"></script><title>Saiyan Training Chamber · V1.4</title><script>
+<!doctype html><html lang="en" data-edition="nexus" data-chamber-starting><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>
+html[data-chamber-starting]{background:#000!important}
+html[data-chamber-starting] body,html[data-chamber-starting] body *{visibility:hidden!important}
+html[data-chamber-starting]:not([data-android])::before{content:"";position:fixed;inset:0;background:#000 url(chamber-power-up.webp) center/min(84vw,320px) auto no-repeat}
+@media(prefers-reduced-motion:reduce){html[data-chamber-starting]:not([data-android])::before{background-image:url(chamber-power-up-still.webp)}}
+</style><script src="chamber-profile.js"></script><title>Saiyan Training Chamber · V1.4</title><script>
 // V1.3 saved these nine bundled scenes under an art/ prefix.
 function nexusAsset(path) {
   return typeof path === 'string' ? path.replace(/^(?:\.\/)?art\/(?=(?:anatomy-[0-4]|battlefield|capsule-horizon|chamber-vegeta|tacos)\.webp$)/, '') : path;
@@ -894,8 +899,24 @@ const nav=document.querySelector('nav[aria-label]');if(nav&&!nav.closest('.x3-mo
 };render();
 })();
 </script>
-<link rel="stylesheet" href="nexus14.css">
+<link id="chamber-layout" rel="stylesheet" href="nexus14.css">
 <script src="movement-thumbnails.js"></script><script src="movement14.js"></script>
 <script src="barcode/reader.js"></script><script src="food-scanner.js"></script>
 <script src="chamber-friends.js"></script>
 <script src="nexus14.js"></script>
+<script>
+// Reveal the current route only after its bundled scripts, styles and first-run setup are ready.
+try {
+  if (!window.rbGo || !document.getElementById('chamber-layout').sheet) throw new Error('Chamber interface unavailable');
+  if (document.documentElement.hasAttribute('data-android') && chamberEdition === 'shared' && !S.setup13) window.nexusFirstSetup();
+} catch (error) {
+  console.error(error);
+  const message = document.createElement('p'), retry = document.createElement('button');
+  message.textContent = 'Training Chamber could not open.';
+  retry.textContent = 'Try again';
+  retry.onclick = () => location.reload();
+  document.body.replaceChildren(message, retry);
+}
+document.documentElement.removeAttribute('data-chamber-starting');
+window.ChamberNative?.interfaceReady?.();
+</script>

@@ -8,6 +8,12 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
+import android.graphics.drawable.Animatable2;
+import android.graphics.drawable.AnimatedImageDrawable;
+import android.graphics.drawable.Drawable;
+import android.animation.ValueAnimator;
+import android.view.Gravity;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -28,6 +34,9 @@ public final class ChamberActivity extends Activity {
     private static final String FRIENDS_HOST="training-chamber-friends.opalhake16384.chatgpt.site";
     private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24,FRIENDS_KEY=25;
     private WebView web;
+    private FrameLayout root, launchScreen;
+    private View currentScreen;
+    private boolean launchSequenceDone, destinationDrawn;
     private DeviceApproval approval;
     private boolean personal,requestCapture,waitingToOpen,imeOpen;
     private int cutoutTop;
@@ -50,16 +59,64 @@ public final class ChamberActivity extends Activity {
         hideSystemBars();
         personal=getPackageName().endsWith(".personal");
         approval=new DeviceApproval(this);
-        if(personal||approval.allowed())prepareApp();else showActivation();
+        root=new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+        showLaunchScreen();
+        if(personal||approval.allowed())prepareApp();
+        else {
+            showActivation();
+            destinationReady();
+        }
+    }
+    private void showLaunchScreen(){
+        launchScreen=new FrameLayout(this);
+        launchScreen.setBackgroundColor(Color.BLACK);
+        launchScreen.setClickable(true);
+        launchScreen.setContentDescription("Opening Training Chamber");
+        root.addView(launchScreen);
+        boolean animate=ValueAnimator.areAnimatorsEnabled();
+        String file=animate?"chamber-power-up.webp":"chamber-power-up-still.webp";
+        try {
+            Drawable art=ImageDecoder.decodeDrawable(ImageDecoder.createSource(getAssets(),"www/"+file));
+            ImageView image=new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setImageDrawable(art);
+            int size=Math.min(getResources().getDisplayMetrics().widthPixels,
+                Math.round(320*getResources().getDisplayMetrics().density));
+            launchScreen.addView(image,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+            if(art instanceof AnimatedImageDrawable){
+                AnimatedImageDrawable sequence=(AnimatedImageDrawable)art;
+                sequence.setRepeatCount(0);
+                sequence.registerAnimationCallback(new Animatable2.AnimationCallback(){
+                    @Override public void onAnimationEnd(Drawable drawable){
+                        launchSequenceDone=true;
+                        revealDestination();
+                    }
+                });
+                sequence.start();
+                // Some WebView/Activity lifecycle transitions suspend drawable callbacks.
+                launchScreen.postDelayed(()->{launchSequenceDone=true;revealDestination();},3000);
+                return;
+            }
+        }catch(IOException ignored){
+            ImageView emblem=new ImageView(this);
+            emblem.setImageResource(getApplicationInfo().icon);
+            launchScreen.addView(emblem,new FrameLayout.LayoutParams(96,96,Gravity.CENTER));
+        }
+        launchSequenceDone=true;
+    }
+    private void destinationReady(){
+        destinationDrawn=true;
+        revealDestination();
+    }
+    private void revealDestination(){
+        if(launchScreen==null||!launchSequenceDone||!destinationDrawn)return;
+        root.removeView(launchScreen);
+        launchScreen=null;
+        if(currentScreen!=null)currentScreen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
     private void prepareApp(){
-        LinearLayout loading=new LinearLayout(this);
-        loading.setOrientation(LinearLayout.VERTICAL);
-        loading.setGravity(android.view.Gravity.CENTER);
-        loading.setBackgroundColor(Color.rgb(9,18,32));
-        loading.addView(new ProgressBar(this));
-        loading.addView(label("Opening Training Chamber…",18));
-        showContent(loading);
         waitingToOpen=true;
         if(hasWindowFocus())scheduleOpen();
     }
@@ -120,7 +177,10 @@ public final class ChamberActivity extends Activity {
             imeOpen=keyboard>0;
             return Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
         });
-        setContentView(frame);
+        if(currentScreen!=null)root.removeView(currentScreen);
+        currentScreen=frame;
+        if(launchScreen!=null)frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        root.addView(frame,0);
         frame.requestApplyInsets();
         hideSystemBars();
     }
@@ -188,9 +248,27 @@ public final class ChamberActivity extends Activity {
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // Installed assets already work offline. Keep the storage origin stable across APK updates.
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.addJavascriptInterface(new NativeActions(),"ChamberNative");
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView view,String url){super.onPageFinished(view,url);applyCutoutTop();}
+            @Override public void onPageFinished(WebView view,String url){
+                super.onPageFinished(view,url);applyCutoutTop();
+                destinationReady();
+            }
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+                if(web==view)web=null;
+                LinearLayout retry=new LinearLayout(ChamberActivity.this);
+                retry.setOrientation(LinearLayout.VERTICAL);
+                retry.setGravity(Gravity.CENTER);
+                retry.addView(label("Training Chamber was interrupted.",18));
+                retry.addView(button("Open Training Chamber again",v->prepareApp()));
+                showContent(retry);
+                ((android.view.ViewGroup)view.getParent()).removeView(view);
+                view.destroy();
+                destinationReady();
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
                 Uri u=req.getUrl();if(local(u))return false;
                 if(req.isForMainFrame()&&req.hasGesture()&&"https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
@@ -275,6 +353,7 @@ public final class ChamberActivity extends Activity {
     }
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
+        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->destinationReady());}
         @JavascriptInterface public String friendsProof(String token){
             try{return approval.friendsProof(token,personal);}catch(Exception e){return "";}
         }

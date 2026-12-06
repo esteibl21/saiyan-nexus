@@ -386,9 +386,22 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
   background: radial-gradient(circle at 32% 26%,#ffd67b,#f79827 62%,#a34a0e);
   box-shadow: inset 0 0 0 1px #642f10,0 1px 3px #150800; flex: none;
 }
-.workout-seal::before { content: '悟'; color: #241607; font: 700 19px/24px serif; text-shadow: none; }
-.plan-seal::before { content: '▦'; color: #241607; font: 700 19px/24px sans-serif; text-shadow: none; }
-.scan-seal::before { content: ''; position: absolute; inset: 5px 4px; border: 1px solid #38200b; background: repeating-linear-gradient(90deg,#311908 0 2px,transparent 2px 4px,#311908 4px 5px,transparent 5px 7px); }
+.action-seal { display:inline-grid;place-items:center;box-sizing:border-box;font-size:19px;line-height:1; }
+.action-seal::before { color:#241607;font:700 1em/1 serif;text-shadow:none; }
+.action-seal[data-symbol]::before { content:'悟'; }
+.action-seal[data-symbol=kame]::before { content:'亀'; }
+.action-seal[data-symbol=majin]::before {
+  content:'';width:87%;height:69%;background:#291507;
+  clip-path:polygon(0 6%,22% 18%,37% 58%,50% 32%,63% 58%,78% 18%,100% 6%,89% 28%,81% 82%,67% 100%,72% 42%,62% 86%,50% 60%,38% 86%,28% 42%,33% 100%,19% 82%,11% 28%);
+}
+.action-seal[data-symbol=portrait] { background:#172131 url(goku.jpg) 50% 25%/cover; }
+.action-seal[data-symbol=portrait]::before { content:none; }
+.plan-seal::before { content:'▦'; }
+.console .mission .mini-cta { display:inline-flex;align-items:center;justify-content:center;gap:4px; }
+.mini-cta .action-seal { width:20px;height:20px;border-width:1px;font-size:14px; }
+.button-symbols { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 0;margin:0;border:0; }
+#rb-dialog .button-symbols button { display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:54px;padding:4px 1px; }
+#rb-dialog .button-symbols button[aria-pressed=true] { border-color:#ffcc60;background:#43301c; }
 .dashboard-links { display: flex; justify-content: center; gap: 18px; }
 .console .dashboard-links button { padding: 3px 8px; border: 0; color: #e0cead; font-size: 12px; background: #08142799; }
 .console [data-card="Exercise list"],.console [data-card="Meals today"] {
@@ -697,3 +710,9 @@ html[data-android] #rb-dialog {padding-top:max(8px,var(--chamber-cutout-top, 0px
 .friend-picker summary,.friend-picker-pages{display:flex;align-items:center;gap:10px}.friend-portraits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .friend-portraits button{display:grid;justify-items:center;gap:4px;width:100%;padding:6px 2px}.friend-editor .friend-portraits .friend-avatar{width:53px;height:53px;margin:0}
 .friend-picker-pages{justify-content:space-between}.friend-editor .friend-picker summary .friend-avatar{margin:0}
+
+#rb-dock.with-friends { grid-template-columns:repeat(6,minmax(0,1fr)); }
+#rb-dock.with-friends button { min-width:0;min-height:44px; }
+#rb-dock.with-friends img { max-width:100%; }
+#rb-dock.with-friends img[src="friends-potara.webp"] { padding:3px;box-sizing:border-box; }
+@media(max-width:360px){#rb-dock.with-friends button{font-size:10px}}
