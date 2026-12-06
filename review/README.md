@@ -1,5 +1,13 @@
 # V1.4 review
 
+## Android 1.4.10
+
+Open **Themes → Customize** and choose the panel under **Element**. Tap one of the six **Panel clips**, or use **Card artwork** for a local image, animated GIF or video. **Border effect** offers SSJ2 lightning, Golden aura, or Golden aura + lightning. **Animate border** switches the selected effect between moving and still. **Apply theme** saves it.
+
+In **Friends → Edit profile → Choose character**, tap a character to browse their forms. The expand control on each form previews it before selection. Friend portraits and the group illustration also support pinch, drag, **+**, **−** and **Fit**. [Friends portrait picker and zoom](1.4.10-friend-portraits.jpg)
+
+[Animated panel preview](1.4.10-panel-preview.webp) · [Three border treatments](1.4.10-border-options.jpg) · [All six screens](1.4.10-mobile.jpg)
+
 ## Android 1.4.9
 
 Home and Friends now draw their artwork from the top edge on Android phones with a camera cutout. The comparison shows the same Gohan portrait and Friends illustration at 393 × 852 with a simulated 36-pixel inset. The menu and theme buttons keep their clearance. Friends displays the full group illustration at its original 3:2 ratio.

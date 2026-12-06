@@ -98,6 +98,74 @@ window.ChamberFriends = (() => {
     img.style.objectPosition=(dedicated[icon]?50:entry?.[2]??50)+'% 25%';
   }
   function avatar(path){const img=node('img','friend-avatar');setPortrait(img,path);img.alt='';return img;}
+  function characterFamilies(characters){
+   const groups=new Map();
+   const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
+   for(const entry of characters){
+     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name;
+     if(!groups.has(group))groups.set(group,[]);
+     groups.get(group).push(entry);
+   }
+   const front=['Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
+   const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
+   return new Map(families.map(name=>[name,groups.get(name)]));
+  }
+  function viewArt(source, label) {
+    const previous=document.activeElement, dialog=node('dialog','friend-art-viewer');
+    const top=node('header'), title=node('h2','',label), close=button('Close',()=>dialog.close());
+    title.id='friend-art-title';dialog.setAttribute('aria-labelledby',title.id);
+    close.setAttribute('aria-label','Close');top.append(title,close);
+    const stage=node('div','friend-art-stage'), img=node('img'), controls=node('div','friend-zoom-controls');
+    img.alt=label;img.draggable=false;stage.append(img);
+    let scale=1, x=0, y=0;
+    const pct=node('output'), points=new Map(), limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+    const out=button('−',()=>zoom(scale-.5)), into=button('+',()=>zoom(scale+.5)), fit=button('Fit',()=>{x=y=0;zoom(1)});
+    out.setAttribute('aria-label','Zoom out');into.setAttribute('aria-label','Zoom in');pct.setAttribute('aria-label','Zoom level');
+    controls.append(out,pct,into,fit);
+    function draw() {
+      pct.value=Math.round(scale*100)+'%';out.disabled=scale<=1;into.disabled=scale>=4;
+      if(!img.naturalWidth||!stage.clientWidth)return;
+      const fitScale=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);
+      const w=img.naturalWidth*fitScale*scale,h=img.naturalHeight*fitScale*scale;
+      const maxX=Math.max(0,(w-stage.clientWidth)/2),maxY=Math.max(0,(h-stage.clientHeight)/2);
+      x=limit(x,-maxX,maxX);y=limit(y,-maxY,maxY);
+      Object.assign(img.style,{width:w+'px',height:h+'px',left:((stage.clientWidth-w)/2+x)+'px',top:((stage.clientHeight-h)/2+y)+'px'});
+    }
+    function zoom(to,fromX=0,fromY=0,toX=fromX,toY=fromY) {
+      const next=limit(to,1,4),factor=next/scale;
+      x=toX-(fromX-x)*factor;y=toY-(fromY-y)*factor;scale=next;draw();
+    }
+    function position(event) {
+      const r=stage.getBoundingClientRect();
+      return {x:event.clientX-r.left-r.width/2,y:event.clientY-r.top-r.height/2};
+    }
+    function gesture() {
+      const [a,b]=points.values();
+      return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:{...a,d:0};
+    }
+    stage.onpointerdown=e=>{if(points.size<2){points.set(e.pointerId,position(e));stage.setPointerCapture(e.pointerId)}};
+    stage.onpointermove=e=>{
+      if(!points.has(e.pointerId))return;
+      const old=gesture();points.set(e.pointerId,position(e));const now=gesture();
+      zoom(old.d&&now.d?scale*now.d/old.d:scale,old.x,old.y,now.x,now.y);
+    };
+    stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>points.delete(e.pointerId);
+    stage.ondblclick=e=>{const p=position(e);zoom(scale===1?2:1,p.x,p.y)};
+    const resize=new ResizeObserver(draw);
+    const leave=()=>dialog.close();
+    dialog.onclose=()=>{
+      resize.disconnect();window.removeEventListener('hashchange',leave);dialog.remove();
+      if(previous?.isConnected)previous.focus({preventScroll:true});
+    };
+    dialog.append(top,stage,controls);document.body.append(dialog);
+    img.onload=draw;img.src=source;dialog.showModal();resize.observe(stage);draw();
+    window.addEventListener('hashchange',leave);
+  }
+  function portraitButton(path,person) {
+    const img=avatar(path),label=options.characters.find(([,file])=>file===knownIcon(path))?.[0]||'Character';
+    const open=button('',()=>viewArt(img.src,label),'friend-portrait-button');
+    open.setAttribute('aria-label','Zoom '+person+'’s portrait · '+label);open.append(img);return open;
+  }
   function labelField(label,field){const wrap=node('label','friend-field',label);wrap.append(field);return wrap;}
   function actionCall(fn){
     return async event=>{
@@ -108,29 +176,51 @@ window.ChamberFriends = (() => {
   function editProfile(){
     const box=node('form','friend-editor'),name=node('input');
     name.required=true;name.maxLength=30;name.value=local.name||'';name.autocomplete='off';
-    let selected=knownIcon(local.icon||options.defaultIcon()),page=0;
+    let selected=knownIcon(local.icon||options.defaultIcon()),page=0,family='',familyPage=0;
     const picker=node('details','friend-picker'),title=node('summary'),portrait=avatar(selected),current=node('span');
     title.append(portrait,current);picker.append(title);
     const search=node('input'),grid=node('div','friend-portraits'),pages=node('div','friend-picker-pages');
     search.type='search';search.placeholder='Search characters or forms';search.setAttribute('aria-label','Find character');
     const names=new Map(options.characters.map(([label,file])=>[file,label]));
+    const groups=characterFamilies(options.characters),path=node('div','friend-picker-path');
+    const preview=button('Enlarge selected portrait',()=>viewArt(portrait.src,names.get(selected)),'friend-enlarge');
+    const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/maji+in/g,'majin').replace(/ssjb/g,'super saiyan blue').replace(/ssj(?:\s*(\d))?/g,(_,n)=>'super saiyan '+(n||'')).trim();
     function choices(){
       current.textContent='Choose character · '+names.get(selected);setPortrait(portrait,selected);
-      const matches=options.characters.filter(([label])=>label.toLowerCase().includes(search.value.trim().toLowerCase()));
-      const count=Math.max(1,Math.ceil(matches.length/6));page=Math.min(page,count-1);
-      grid.replaceChildren();
-      for(const [label,file] of matches.slice(page*6,page*6+6)){
-        const pick=button('',()=>{selected=file;choices();picker.open=false;});
-        pick.setAttribute('aria-label',label);pick.setAttribute('aria-pressed',String(selected===file));
-        pick.append(avatar(file),node('small','',label));grid.append(pick);
+      const query=normalize(search.value), terms=query.split(/\s+/);
+      const match=label=>terms.every(word=>normalize(label).includes(word));
+      const families=[...groups].filter(([name,forms])=>match(name)||forms.some(([label])=>match(label)));
+      const specific=query&&families.length===1&&!match(families[0][0])?families[0][0]:'';
+      const versions=family||specific;
+      const rows=versions?groups.get(versions).filter(([name])=>family||match(name)):families.map(([name,forms])=>[name,forms[0][1]]);
+      const count=Math.max(1,Math.ceil(rows.length/6));page=Math.max(0,Math.min(page,count-1));
+      path.replaceChildren();
+      if(versions){
+        const back=button('‹ All characters',()=>{family='';if(specific)search.value='';page=familyPage;choices()});
+        path.append(back,node('strong','',versions+' versions'));
       }
-      if(!matches.length)grid.append(node('small','','No matching characters.'));
+      grid.replaceChildren();
+      for(const [label,file] of rows.slice(page*6,page*6+6)){
+        const pick=button('',()=>{
+          if(!versions){familyPage=page;family=label;page=0;choices();path.querySelector('button').focus({preventScroll:true});return}
+          selected=file;choices();picker.open=false;title.focus({preventScroll:true});
+        });
+        pick.setAttribute('aria-label',label);
+        if(versions)pick.setAttribute('aria-pressed',String(selected===file));
+        const pic=avatar(file);pick.append(pic,node('small','',label));
+        if(versions){
+          const tile=node('div','friend-form'),enlarge=button('⛶',()=>viewArt(pic.src,label),'form-zoom');
+          enlarge.setAttribute('aria-label','Preview '+label+' portrait');
+          tile.append(pick,enlarge);grid.append(tile);
+        }else grid.append(pick);
+      }
+      if(!rows.length)grid.append(node('small','','No matching characters.'));
       const prev=button('Previous',()=>{page--;choices();}),next=button('Next',()=>{page++;choices();});
       prev.disabled=page===0;next.disabled=page===count-1;
       pages.replaceChildren(prev,node('span','',(page+1)+' / '+count),next);pages.hidden=count===1;
     }
-    search.oninput=()=>{page=0;choices();};picker.append(search,grid,pages);choices();
-    box.append(labelField('Nickname',name),picker,
+    search.oninput=()=>{family='';page=familyPage=0;choices()};picker.append(search,path,grid,pages);choices();
+    box.append(labelField('Nickname',name),picker,preview,
       node('p','friend-note','Accepted friends can see your Saiyan form, XP, program week and completed workout counts.'));
     const submit=node('button','friend-primary',local.enabled?'Save profile':'Enable Friends');submit.type='submit';box.append(submit);
     const choose=button('Choose owner key',()=>window.ChamberNative?.friendsOwnerKey(),'friends-key');
@@ -147,9 +237,9 @@ window.ChamberFriends = (() => {
     return box;
   }
   function row(p){
-    const form=rank(p.xp), b=button('',()=>{details=p.id;renderList();},'friend-row');
+    const form=rank(p.xp), line=node('div','friend-row'),b=button('',()=>{details=p.id;renderList();},'friend-open');
     const copy=node('span','friend-name');copy.append(node('strong','',p.name),node('small','',form.name+' · Lv '+form.level));
-    b.append(avatar(p.icon),copy,badge(p.xp));b.setAttribute('aria-label','View '+p.name+'’s progress');return b;
+    b.append(copy,badge(p.xp));b.setAttribute('aria-label','View '+p.name+'’s progress');line.append(portraitButton(p.icon,p.name),b);return line;
   }
   function remove(id){return actionCall(async()=>{record(await api('remove',{id}));details='';renderList();});}
   function renderList(){
@@ -159,7 +249,7 @@ window.ChamberFriends = (() => {
     const roster=state(), p=roster.friends.find(f=>f.id===details);
     if(p){
       const summary=node('div','friend-profile'), form=rank(p.xp), grid=node('div','friend-stats');
-      summary.append(button('Back to friends',()=>{details='';renderList();}),avatar(p.icon),node('h3','',p.name),
+      summary.append(button('Back to friends',()=>{details='';renderList();}),portraitButton(p.icon,p.name),node('h3','',p.name),
         badge(p.xp),node('p','',form.name+' · Level '+form.level));
       for(const [label,value] of [['Total XP',p.xp],['Completed workouts',p.workouts],['Program week',p.week],['Workouts this week',p.thisWeek]]){
         const stat=node('div');stat.append(node('strong','',value.toLocaleString()),node('small','',label));grid.append(stat);
@@ -175,7 +265,7 @@ window.ChamberFriends = (() => {
       if(!people.length)return;
       area.append(node('h3','',inbound?'Friend requests':'Sent requests'));
       for(const who of people){
-        const line=node('div','friend-request');line.append(avatar(who.icon),node('strong','',who.name));
+        const line=node('div','friend-request');line.append(portraitButton(who.icon,who.name),node('strong','',who.name));
         if(inbound)line.append(button('Accept',actionCall(async()=>record(await api('accept',{id:who.id})))));
         line.append(button(inbound?'Decline':'Cancel request',remove(who.id)));area.append(line);
       }
@@ -264,7 +354,7 @@ window.ChamberFriends = (() => {
     if(!local.enabled||edit){host.append(status,editProfile());}
     else{
       const me=profile(),head=node('div','friend-self');
-      head.append(avatar(me.icon),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
+      head.append(portraitButton(me.icon,me.name),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
       host.append(head);connections();host.append(status,node('div','friend-list'));renderList();
       const manage=node('details','friend-manage');manage.append(node('summary','','Sharing settings'));
       manage.append(button('Turn off sharing',e=>{
@@ -279,5 +369,5 @@ window.ChamberFriends = (() => {
     window.addEventListener('chamberfriendinvite',receiveInvite);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}
-  return {rank,badge,init,mount,trainChanged};
+  return {rank,badge,init,mount,trainChanged,characterFamilies,viewArt};
 })();

@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-e733170d96f7';
+const release = prefix + '1.4-41e653afb335';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -10,6 +10,7 @@ const FILES = [
   "movement-thumbnails.js",
   "manifest.json",
   "nexus14.js",
+  "theme-media.js",
   "chamber-friends.js",
   "nexus14.css",
   "movement14.js",
@@ -243,7 +244,25 @@ const FILES = [
   "portraits/vegeta-ultra-ego.webp",
   "portraits/vegito-base.webp",
   "portraits/vegito-blue.webp",
-  "portraits/zamasu.webp"
+  "portraits/zamasu.webp",
+  "motion-art/buu.webm",
+  "motion-art/fei.webm",
+  "motion-art/goku.webm",
+  "motion-art/masenko.webm",
+  "motion-art/pico.webm",
+  "motion-art/teste.webm",
+  "motion-art/buu.webp",
+  "motion-art/fei.webp",
+  "motion-art/goku.webp",
+  "motion-art/masenko.webp",
+  "motion-art/pico.webp",
+  "motion-art/rim-aura-still.webp",
+  "motion-art/rim-aura.webp",
+  "motion-art/rim-charged-still.webp",
+  "motion-art/rim-charged.webp",
+  "motion-art/rim-lightning-still.webp",
+  "motion-art/rim-lightning.webp",
+  "motion-art/teste.webp"
 ];
 
 self.addEventListener('install', event => {

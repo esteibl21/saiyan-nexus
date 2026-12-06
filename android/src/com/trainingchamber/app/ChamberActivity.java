@@ -324,7 +324,11 @@ public final class ChamberActivity extends Activity {
                     if(params.isCaptureEnabled()&&Arrays.stream(params.getAcceptTypes()).anyMatch(x->x.startsWith("image"))){
                         requestCapture=true;cameraPermission();
                     }else{
-                        Intent i=params.createIntent();i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK);
+                        Intent i=params.createIntent();
+                        if(Arrays.asList(String.join(",",params.getAcceptTypes()).split(",")).containsAll(Arrays.asList("image/*","video/*"))){
+                            i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+                        }
+                        i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK);
                     }
                 }catch(Exception e){finishChooser(null);message("No compatible file picker or camera is available.");}
                 return true;

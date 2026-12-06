@@ -519,8 +519,11 @@ class MobileTests(unittest.TestCase):
         page.get_by_role("button",name="Enable Friends").click()
         friend=page.get_by_role("button",name="View Korin’s progress")
         expect(friend).to_contain_text("Super Saiyan · Lv 3")
-        expect(friend.locator(".friend-avatar")).to_have_attribute("src","korin-header.webp")
+        expect(page.get_by_role("button",name="Zoom Korin’s portrait · Korin").locator("img")).to_have_attribute("src","korin-header.webp")
         expect(friend.locator(".saiyan-badge")).to_have_attribute("data-tier","3")
+        page.get_by_role("button",name="Zoom Korin’s portrait · Korin").click()
+        expect(page.get_by_role("dialog",name="Korin")).to_be_visible()
+        page.get_by_role("button",name="Close",exact=True).click()
         self.capture("34-friends")
         friend.click()
         expect(page.locator(".friend-profile")).to_contain_text("1,100")
@@ -587,6 +590,131 @@ class MobileTests(unittest.TestCase):
         self.capture("38-add-friend")
         p.get_by_role("button",name="Cancel",exact=True).click()
         self.assertEqual(posted,[code,code])
+
+    def test_motion_panel_artwork_and_borders(self):
+        self.open()
+        p=self.page
+        p.emulate_media(reduced_motion="no-preference")
+        studio=p.locator(".studio")
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio.locator("summary").filter(has_text="Customize").click()
+        studio.get_by_label("Element",exact=True).select_option("Today’s workout")
+        fill=studio.get_by_label("Background",exact=True)
+        rim=studio.get_by_label("Border effect",exact=True)
+        for name in ["Goku","Buu","Masenko","Fei","Pico","Teste"]:
+            studio.get_by_role("button",name=name,exact=True).filter(visible=True).last.click()
+            expect(fill).to_have_value("motion-art/"+name.lower()+".webm")
+        studio.get_by_label("Artwork horizontal position",exact=True).fill("72")
+        for edge in ["lightning","aura","charged"]:
+            rim.select_option(edge)
+            expect(studio.locator('.mini-page [data-card="Today’s workout"]')).to_have_attribute("data-rim",edge)
+        if dest:=os.getenv("NEXUS_SCREENSHOTS"):
+            cfg=studio.locator("details").filter(has=p.locator("select[aria-label=Element]"))
+            cfg.locator(".character-gallery").screenshot(path=str(Path(dest)/"50-panel-clip-options.png"))
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        panel=p.locator('#rb-screen [data-card="Today’s workout"]')
+        video=panel.locator("chamber-motion video")
+        expect(video).to_be_visible()
+        p.wait_for_function("document.querySelector('#rb-screen .panel-picture').shadowRoot.querySelector('video').currentTime>0")
+        self.assertTrue(video.evaluate("v=>v.loop && v.muted && v.playsInline && v.currentTime>0"))
+        self.assertEqual(panel.locator("chamber-motion").evaluate("n=>n.style.objectPosition"),"72% 50%")
+        if dest:
+            self.capture("51-motion-border-home")
+        p.emulate_media(reduced_motion="reduce")
+        expect(video).to_have_js_property("paused",True)
+        self.assertIn("rim-charged-still.webp",panel.locator(".ki-rim").evaluate("n=>getComputedStyle(n).borderImageSource"))
+        p.reload()
+        expect(panel).to_have_attribute("data-rim","charged")
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Today’s workout'].picture"),"motion-art/teste.webm")
+
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio.get_by_text("Artwork & crop",exact=True).click()
+        # Two frames with different colors. The saved upload must remain a GIF.
+        from PIL import Image
+        gif=io.BytesIO()
+        Image.new("RGB",(40,24),"red").save(gif,format="GIF",save_all=True,append_images=[Image.new("RGB",(40,24),"blue")],duration=120,loop=0)
+        studio.get_by_label("Upload artwork",exact=True).set_input_files({"name":"training.gif","mimeType":"image/gif","buffer":gif.getvalue()})
+        expect(studio.locator(".crop-preview chamber-motion.scene-art")).to_have_attribute("data-source",re.compile("^nx-media:gif:"))
+        studio.get_by_text("Background artwork",exact=True).click()
+        studio.get_by_label("Upload background",exact=True).set_input_files(ROOT/"motion-art"/"goku.webm")
+        expect(studio.locator(".mini-page .backdrop-media")).to_have_attribute("data-source",re.compile("^nx-media:video:"))
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        expect(studio).to_have_count(0)
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art img")).to_be_visible()
+        result=p.evaluate("""async() => {
+          const snapshot=await ChamberArt.withBackup(structuredClone(S));
+          const files=Object.values(snapshot.themeMediaFiles);
+          await ChamberArt.restoreFiles(snapshot);
+          const restored=await ChamberArt.withBackup(snapshot);
+          return [files.some(x=>x.startsWith('data:image/gif;')),files.some(x=>x.startsWith('data:video/webm;')),
+            files.sort().join()===Object.values(restored.themeMediaFiles).sort().join(),snapshot.rbThemes.home.art!==S.rbThemes.home.art];
+        }""")
+        self.assertEqual(result,[True]*4)
+        p.wait_for_function("!!navigator.serviceWorker.controller")
+        self.context.set_offline(True)
+        p.reload()
+        p.emulate_media(reduced_motion="no-preference")
+        expect(panel.locator("video")).to_be_visible()
+        p.wait_for_function("document.querySelector('#rb-screen .panel-picture').shadowRoot.querySelector('video').currentTime>0")
+
+    def test_friends_portrait_families_and_zoom(self):
+        p=self.page
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        self.main_tab("Friends")
+        p.get_by_text("Choose character ·",exact=False).click()
+        grid=p.locator(".friend-portraits")
+        expect(grid.get_by_role("button",name="Vegeta",exact=True)).to_be_visible()
+        self.assertLessEqual(grid.get_by_role("button").count(),6)
+        grid.get_by_role("button",name="Vegeta",exact=True).click()
+        expect(p.locator(".friend-picker-path")).to_contain_text("Vegeta versions")
+        expect(grid.get_by_role("button",name="Majin Vegeta",exact=True)).to_be_visible()
+        if os.getenv("NEXUS_SCREENSHOTS"):
+            self.capture("52-friend-versions")
+        grid.get_by_role("button",name="Preview Majin Vegeta portrait",exact=True).click()
+        viewer=p.get_by_role("dialog",name="Majin Vegeta")
+        expect(viewer).to_be_visible()
+        stage=viewer.locator(".friend-art-stage")
+        expect(stage.locator("img")).to_have_attribute("alt","Majin Vegeta")
+        viewer.get_by_role("button",name="Zoom in").click()
+        expect(viewer.locator("output")).to_have_text("150%")
+        rect=stage.bounding_box();x=rect["x"]+rect["width"]/2;y=rect["y"]+rect["height"]/2
+        cdp=self.context.new_cdp_session(p)
+        def pinch(kind,distance):
+            points=[] if kind=="touchEnd" else [{"x":x-distance,"y":y},{"x":x+distance,"y":y}]
+            cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":points})
+        pinch("touchStart",30);pinch("touchMove",65);pinch("touchEnd",0)
+        self.assertGreater(int(viewer.locator("output").text_content().strip("%")),200)
+        viewer.get_by_role("button",name="Fit",exact=True).click()
+        expect(viewer.locator("output")).to_have_text("100%")
+        viewer.get_by_role("button",name="Zoom in").click()
+        if os.getenv("NEXUS_SCREENSHOTS"):
+            self.capture("53-friend-zoom")
+        viewer.get_by_role("button",name="Close").click()
+        expect(p.locator(".friend-picker-path")).to_contain_text("Vegeta versions")
+        p.get_by_role("button",name="‹ All characters").click()
+        p.get_by_label("Find character").fill("majiin vegeta")
+        grid.get_by_role("button",name="Majin Vegeta",exact=True).click()
+        expect(p.locator(".friend-picker summary")).to_contain_text("Majin Vegeta")
+        p.get_by_role("button",name="Zoom Friends group artwork").click()
+        expect(p.get_by_role("dialog",name="Z Fighters reunion")).to_be_visible()
+        p.keyboard.press("Escape")
+        expect(p.locator("dialog.friend-art-viewer")).to_have_count(0)
+
+    def test_friends_keeps_panel_art_when_roster_renders(self):
+        self.page.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        self.main_tab("Friends")
+        p=self.page
+        p.evaluate("""() => {
+            S.rbThemes.friends={cards:{Friends:{fill:'art',picture:'motion-art/pico.webm',rim:'lightning'}}};
+            save();render();
+        }""")
+        panel=p.locator('#rb-screen [data-card=Friends]')
+        expect(panel.locator(".surface-art video")).to_have_count(1)
+        expect(panel.locator(".ki-rim")).to_have_count(1)
+        expect(panel.get_by_role("button",name="Enable Friends")).to_be_visible()
 
     def test_android_edge_to_edge_artwork(self):
         self.context.add_init_script("window.ChamberNative={friendsProof:()=>''}")

@@ -1,5 +1,13 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.10
+- Passed all 27 mobile tests and all three signed Android package tests. Visually reviewed all six destinations with the supplied clips applied to real panels.
+- Played Goku, Buu, Masenko, Fei, Pico and Teste in the Studio panel preview. Also played the original uploaded Goku MP4. Verified muted looping, crop position, offline reload, moving and reduced-motion artwork, both still and animated border assets, and cancellation without changing the saved theme.
+- A two-frame GIF and video upload persisted across reload and a progress-backup round trip with identical media bytes. All three signed downloads contained the same six bundled clips and the original approval certificate, with matching upgrade signers and empty private data seeds.
+- Drove the Friends family picker, six-photo pages, form search, portrait preview and selection. Tested real touch pinch events, 4x zoom limits, drag, Fit, returning to the grid, roster progress and the group illustration. The picker and viewer fit 320, 393 and 430 CSS pixel screens.
+- Loaded each edition’s 1.4.9 and 1.4.10 signed web assets with the same profile storage. Workout sets, hydration, theme, onboarding and friend credentials survived. Confirmed both clean recipient editions still support setup.
+- Read back all three standalone APK downloads and matched their complete SHA-256 hashes to the signed outputs. The authenticated owner portal rejected anonymous requests for each installer. Browser tests used Chromium mobile emulation. A physical Android phone was unavailable.
+
 Android 1.4.9
 - Reproduced a 29 CSS pixel strip on the custom Gohan Home portrait and the Friends illustration in 1.4.8 with a 36-pixel Android camera inset. In 1.4.9 both images begin at y=0. The menu and theme controls clear the inset.
 - Checked all six main screens at 320 × 740, 393 × 852 and 430 × 932, with simulated top insets of 0, 36 and 52 CSS pixels. At each width, the first 64 pixels of the Friends image matched the zero-inset rendering, and the illustration retained its 3:2 ratio. The saved Home theme was identical before and after navigation.

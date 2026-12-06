@@ -2,6 +2,10 @@
 
 ## Android review build
 
+- Android 1.4.10 adds six offline panel video backgrounds in Theme Studio: Goku, Buu, Masenko, Fei, Pico and Teste. Choose a clip for one panel or all panels, or upload a video, GIF or still image as panel, character or background artwork. Set the crop and opacity in the live preview. Uploaded animations are stored on the device and included in progress backups.
+- Friends now groups the portrait picker by character, with photo tiles for their forms. Tap a portrait or the group illustration’s expand button to zoom from 100% to 400% and pan. The name and level in each roster row still open training progress.
+- Border effects add branching blue-white SSJ2 lightning, a golden aura and a combined aura with lightning. Each can be animated or still. Videos play muted and loop while visible. Reduced motion and the app’s motion setting also apply to the new artwork and borders.
+
 - Android 1.4.9 restores edge-to-edge header artwork on phones with camera cutouts. Custom Home portraits and the Friends group illustration reach the top of the screen. Header buttons and titles keep their cutout clearance, and Friends keeps its full group portrait above the title.
 
 - Android 1.4.8 brings **Invite a friend** and **Add friend** to the top of Friends. Invite opens the Android share sheet in one tap. Add friend accepts a full invitation message or a code. Sharing a message directly to Training Chamber opens a prefilled request after activation and profile setup. The recipient reviews it before sending, and the inviting friend still accepts the request.

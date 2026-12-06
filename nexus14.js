@@ -118,6 +118,10 @@ function card(id,frame=false){
  const c=el('div','rb-panel'+(frame?' rb-frame':''));c.dataset.card=id;applyStyle(c,styleFor(id));return c
 }
 function applyStyle(c,st){
+ if(['lightning','aura','charged'].includes(st.rim)){
+   c.dataset.rim=st.rim;c.dataset.rimMotion=String(st.rimAnimated!==false);
+   const edge=el('span','ki-rim');edge.setAttribute('aria-hidden','true');c.append(edge);
+ }
  const opacity = (st.alpha ?? 90) + '%';
  const tint = color => 'color-mix(in srgb,' + color + ' ' + opacity + ',transparent)';
  if(st.border)c.dataset.border=st.border;
@@ -131,7 +135,9 @@ function applyStyle(c,st){
  if(st.fill==='gradient')c.style.background='linear-gradient(125deg,'+tint(st.background||'#101a2d')+','+tint(st.end||'#394a68')+')';
  if(st.fill==='art'&&st.picture){
    const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
-   art.style.backgroundImage='url('+JSON.stringify(artURL(st.picture))+')';
+   const media=ChamberArt.element(artURL(st.picture),'panel-picture');
+   media.style.objectPosition=media.style.transformOrigin=(st.pictureX??50)+'% '+(st.pictureY??50)+'%';
+   media.style.transform='scale('+(st.pictureZoom??1)+')';art.append(media);
    art.style.opacity=(st.alpha??100)/100;c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
  }
  if(st.energy&&st.energy!=='none'){
@@ -286,11 +292,13 @@ function backdrop(){
  const t=draft||pageTheme(page),scene=scenes[page];
  shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
  const src=artURL(t.art||scene[4]);
- const picture='url('+JSON.stringify(sceneBackground(t))+')';
+ const background=sceneBackground(t),moving=ChamberArt.isMotion(background);
+ const picture=moving?'none':'url('+JSON.stringify(background)+')';
  shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
  shell.dataset.world=String((worldArt.has(src)||!!t.background)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
  document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
  const layer=el('div','environment');layer.style.backgroundImage=picture;
+ if(moving&&!t.pageEnergy&&!t.plain&&t.fullPage!==false)layer.append(ChamberArt.element(background,'backdrop-media'));
  if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}
  applyBackdropCrop(layer,t);shell.append(layer)
 }
@@ -305,9 +313,9 @@ function header(){
  if(page==='home' && chamberEdition==='shared' && !chamberInstalled()){
    const install=btn('Install app',installChamber,'chamber-install'); install.dataset.chamberInstall='';shell.append(install);
  }
- const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene'),im=el('img','scene-art');
+ const t=draft||pageTheme(page),scene=scenes[page],h=el('header','scene');
  const frame=characterScene(t);
- im.src=frame?frame[0]:artURL(t.art||scene[3]);if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ const im=ChamberArt.element(frame?frame[0]:artURL(t.art||scene[3]),'scene-art');if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
  if(src==='gravity-room.webp')h.classList.add('chamber-scene');
  if(characters.some(([,file,x])=>file===src&&x===undefined))h.classList.add('portrait-scene');
@@ -319,7 +327,12 @@ function header(){
    const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
  }else if(page==='friends' && src===reunionArt){
    h.classList.add('reunion-scene');
-   const panorama=el('div','reunion-art');panorama.append(im);h.append(panorama);
+   const panorama=el('div','reunion-art');panorama.append(im);
+   if(!draft){
+     const enlarge=btn('⛶',()=>ChamberFriends.viewArt(reunionArt,'Z Fighters reunion'),'reunion-zoom');
+     enlarge.setAttribute('aria-label','Zoom Friends group artwork');panorama.append(enlarge);
+   }
+   h.append(panorama);
  }else h.append(im);
  h.append(logo,menuButton);
  const shortcuts = {
@@ -656,9 +669,9 @@ function measurementValue(key,value) {
 function trend(k='weight'){const title=k==='weight'?'Body weight':'Body fat';let c=card(title+' trend',true);c.append(el('h2','',title+' trend'));let data=recent(k).slice(0,12).reverse().map(x=>({...x,value:measurementValue(k,x.value)}));if(data.length<2){c.append(el('p','rb-note','Record two measurements to see your trend.'));return c}const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('class','rb-trend');svg.setAttribute('viewBox','0 0 320 115');let lo=Math.min(...data.map(x=>x.value))-1,hi=Math.max(...data.map(x=>x.value))+1;function add(tag,a,t){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(a))e.setAttribute(k,v);if(t)e.textContent=t;svg.append(e)}for(let i=0;i<3;i++){let y=12+i*40;add('line',{x1:28,x2:309,y1:y,y2:y,stroke:'#345674'});add('text',{x:0,y:y+3,fill:'#d2e0ee','font-size':10},(hi-i*(hi-lo)/2).toFixed(0))}let pts=data.map((x,i)=>[30+i*275/(data.length-1),12+(hi-x.value)*80/(hi-lo)]);add('polygon',{points:'30,92 '+pts.map(p=>p.join(',')).join(' ')+' 305,92',fill:'#8066e3','fill-opacity':'.25'});add('polyline',{points:pts.map(p=>p.join(',')).join(' '),stroke:'#b79bff','stroke-width':2.5,fill:'none'});const readout=el('small','');pts.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:6,fill:'#54d5ef',stroke:'#eee0ff'});const dot=svg.lastChild;dot.setAttribute('tabindex','0');const label=data[i].key+' · '+fmt(data[i].value)+' '+measurementUnit(k);dot.setAttribute('aria-label',label);dot.onclick=dot.onfocus=()=>readout.textContent=label});c.append(svg,readout);return c}
 function galleryCard(){let c=card('Progress photos',true),r=el('div','rb-row rb-between');r.append(el('h2','','Transformation'),btn('View all ›',()=>gallery19(),'rb-link'));c.append(r);let grid=el('div','rb-photos');for(const label of ['Front','Side','Back'])grid.append(btn('＋\n'+label,()=>gallery19()));c.append(grid);try{const req=chamberDatabase(nexus?'saiyanNexusPhotos17':'ascensionXPhotos17',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos',{keyPath:'id'});req.onsuccess=()=>{const db=req.result,tx=db.transaction('photos','readonly'),get=tx.objectStore('photos').getAll();get.onsuccess=()=>{const photos=get.result.sort((a,b)=>b.date.localeCompare(a.date));if(!grid.isConnected)return;for(const [i,pose] of ['Front','Side','Back'].entries()){const photo=photos.find(x=>x.pose===pose);if(photo&&/^data:image\//.test(photo.data)){const image=el('img');image.src=artURL(photo.data);image.alt=pose+' · '+photo.date;image.onclick=()=>gallery19();const button=grid.children[i];button.replaceChildren(image);button.setAttribute('aria-label','Open '+pose+' progress photo')}}};tx.oncomplete=()=>db.close()}}catch(e){}return c}
 function friends(){
- const panel=card('Friends',true);
- shell.append(panel);
- ChamberFriends.mount(panel,{preview:!!draft});
+ const panel=card('Friends',true),content=el('div');
+ panel.append(content);shell.append(panel);
+ ChamberFriends.mount(content,{preview:!!draft});
 }
 function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
@@ -727,7 +740,7 @@ function drawDock(){
 }
 
 function studio() {
- const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={};
+ const origin=page, originView=view, wasEditor=tools, originalSections={...sub}, pending={}, uploads=new Set();
  tools=false;document.body.classList.remove('rb-tools');
  for(const p of Object.keys(sub))if(sub[p]==='Tools')sub[p]=sections[p][0];
  view=pageMap[page];
@@ -745,6 +758,7 @@ function studio() {
  ];
  function cancel() {
    uploadVersion++;
+   for(const key of uploads)ChamberArt.discard(key);
    draft = null;
    studioSymbols = null;
    d.remove();
@@ -760,7 +774,15 @@ function studio() {
    rebuild();
  }
  // Store uploaded images once, including when a theme is applied to all screens.
- function persist(presetName) {
+ async function persist(presetName) {
+   const seq=uploadVersion;
+   const oldIds=ChamberArt.ids(S);
+   const edits=presetName?[draft]:[...Object.values(pending),draft];
+   const required=ChamberArt.ids({nexusPresets:edits.map(theme=>({theme}))});
+   try { await ChamberArt.store(required); }
+   catch { return false; }
+   const rollbackUploads=()=>ChamberArt.remove([...required].filter(key=>!ChamberArt.ids(S).has(key))).catch(()=>{});
+   if(seq!==uploadVersion||!d.isConnected){await rollbackUploads();return false;}
    const oldThemes = S.rbThemes, oldPresets = S.nexusPresets, oldArt = S.nexusArtwork14;
    const oldSymbols = S.actionSymbols;
    const assets = {...oldArt};
@@ -790,9 +812,13 @@ function studio() {
      for (const style of [t?.all,...Object.values(t?.cards || {})]) used.add(style?.picture);
    }
    S.nexusArtwork14 = Object.fromEntries(Object.entries(assets).filter(([key]) => used.has(key)));
-   if (save()) return true;
+   if (save()) {
+     const current=ChamberArt.ids(S);
+     ChamberArt.remove([...oldIds].filter(key=>!current.has(key))).catch(()=>{});
+     return true;
+   }
    S.rbThemes = oldThemes; S.nexusPresets = oldPresets; S.nexusArtwork14 = oldArt; S.actionSymbols = oldSymbols;
-   return false;
+   await rollbackUploads();return false;
  }
  function rebuild() {
    if(characterScene(draft))draft.portraitLayout=true;
@@ -890,7 +916,7 @@ function studio() {
          const button=btn('',()=>pick(file,x), 'character-option');
          button.dataset.file=file;button.setAttribute('aria-label',name);
          button.setAttribute('aria-pressed',String(file===current()));
-         const img=el('img');img.alt='';img.src=file||defaultArt();img.loading='lazy';
+         const img=el('img');img.alt='';img.src=ChamberArt.isMotion(file)?file.replace(/\.webm$/,'.webp'):file||defaultArt();img.loading='lazy';
          img.style.objectPosition=(x??50)+'% '+(x===undefined?14:50)+'%';
          button.append(img,el('span','',name));grid.append(button);
        }
@@ -899,15 +925,7 @@ function studio() {
    }
    const foreground=()=>draft.plain||draft.pageEnergy?null:artURL(draft.art||'');
    const gallery=el('div','character-browser');
-   const groups=new Map();
-   const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
-   for(const entry of characters){
-     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name;
-     if(!groups.has(group))groups.set(group,[]);
-     groups.get(group).push(entry);
-   }
-   const front=['Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
-   const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
+   const groups=ChamberFriends.characterFamilies(characters),families=[...groups.keys()];
    const familyEntries=families.map(name=>[name,...groups.get(name)[0].slice(1)]);
    const familyFor=file=>families.find(name=>groups.get(name).some(row=>row[1]===file));
    let familyPage;
@@ -962,21 +980,25 @@ function studio() {
    const library=el('details','art-library');library.append(el('summary','','Choose a scene'),sceneGallery);art.append(library);
    const status=el('p','studio-status');status.setAttribute('role','status');
    function upload(label,parent,size,accept) {
-     const input=el('input');input.type='file';input.accept='image/*';
+     const input=el('input');input.type='file';input.accept='image/*,video/*';
      input.onchange=async()=>{
        if(!input.files.length)return;
        const seq=++uploadVersion;busy=true;status.textContent='Reading artwork…'; apply.disabled=true;
        try {
-         const image=await compactPhoto201(input.files[0],size);
-         if(seq===uploadVersion && d.isConnected){accept(image);status.textContent=''}
+         const file=input.files[0],type=ChamberArt.kind(file);
+         const image=type?await ChamberArt.prepare(file,type):await compactPhoto201(file,size);
+         if(seq===uploadVersion && d.isConnected){
+           if(type)uploads.add(image);
+           accept(image);status.textContent='';
+         }else if(type)ChamberArt.discard(image);
        } catch(error){if(seq===uploadVersion)status.textContent=error.message}
-       finally {if(seq===uploadVersion){busy=false;apply.disabled=false}}
+       finally {input.value='';if(seq===uploadVersion){busy=false;apply.disabled=false}}
      };
      field(label,input,parent);
    }
-   upload('Upload artwork',art,1100,useImage);
+   upload('Upload artwork',art,1100,file=>ChamberArt.isMotion(file)?useCharacter(file,50,50):useImage(file));
    const bgEditor=group('Background artwork');
-   const bgFiles=[...originalScenes,...characters.map(([label,file])=>[label,file]),...pagePortraits];
+   const bgFiles=[...originalScenes,...ChamberArt.clips,...characters.map(([label,file])=>[label,file]),...pagePortraits];
    const bgGallery=photoGallery('Background image',[['Follow scene',''],...bgFiles],file=>{
      if(file)draft.background={art:file};else delete draft.background;
      draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh();
@@ -1012,25 +1034,50 @@ function studio() {
      cropControls[key]=range(label,key,min,max,step,draft,initial,art,updateCrop);
    }
    const cfg=group('Customize selected element');
+   const sampleHolder=el('div','panel-art-preview');
+   function previewPanel(){
+     const sample=el('div','rb-panel');
+     applyStyle(sample,styleFor(target));
+     sample.append(el('b','',target==='all'?'All panels':target));
+     sampleHolder.replaceChildren(sample);
+   }
    function fields() {
      cfg.replaceChildren(el('summary','','Customize · '+(target==='all'?'All panels':target)));
      const components=qa('[data-card],[data-element]',shell).filter(n=>!n.matches('.scene-art')).map(n=>n.dataset.element||n.dataset.card);
      field('Element',select([['all','All panels'],...[...new Set(components)].map(key=>[key,key])],target,id=>{
-       target=id;fields();refresh();
+       uploadVersion++;busy=false;apply.disabled=false;target=id;fields();refresh();
      }),cfg);
      const style=target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
      function property(label,key,options,initial) {
-       return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh()}),cfg);
+       return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh();if(key==='rim')fields()}),cfg);
      }
      property('Border','border',[['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['plain','Plain'],['none','None']],'original');
+     property('Border effect','rim',[['none','None'],['lightning','SSJ2 lightning'],['aura','Golden aura'],['charged','Golden aura + lightning']],'none');
+     if(style.rim&&style.rim!=='none'){
+       const toggle=el('input');toggle.type='checkbox';toggle.checked=style.rimAnimated!==false;
+       toggle.onchange=()=>{style.rimAnimated=toggle.checked;refresh()};
+       field('Animate border',toggle,cfg);
+     }
+     cfg.append(sampleHolder);previewPanel();
      property('Energy','energy',[['none','None'],['gold','Super Saiyan aura'],['storm','SSJ2 lightning'],['blue','Kamehameha'],['violet','Special Beam Cannon'],['final','Final Flash'],['disc','Destructo Disc'],['red','Kaio-ken'],['green','Legendary aura']],'none');
-     const fill=property('Background','fill',[['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork']],'default');
+     const fill=field('Background',select([['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork'],...ChamberArt.clips.map(([label,file])=>[file,label+' · video'])],style.fill==='art'&&ChamberArt.isMotion(style.picture)&&ChamberArt.clips.some(([,id])=>id===style.picture)?style.picture:style.fill||'default',value=>{
+       if(ChamberArt.clips.some(([,id])=>id===value)){style.picture=value;style.fill='art'}
+       else style.fill=value;
+       refresh();fields();
+     }),cfg);
      for(const [key,label,initial] of [['background','Color','#101a2d'],['end','Gradient end','#394a68']]){
        const input=el('input');input.type='color';input.value=style[key]||initial;
        input.oninput=()=>{style[key]=input.value;if(!style.fill||style.fill==='default')style.fill='solid';fill.value=style.fill;refresh()};
        field(label,input,cfg);
      }
-     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh()});
+     const pickClip=file=>{uploadVersion++;busy=false;apply.disabled=false;style.picture=file;style.fill='art';refresh();fields()};
+     cfg.append(photoGallery('Panel clips',ChamberArt.clips,pickClip,()=>style.fill==='art'?style.picture:null,true));
+     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh();fields()});
+     if(style.fill==='art'&&style.picture){
+       range('Artwork zoom','pictureZoom',1,4,.05,style,1,cfg,refresh);
+       range('Artwork horizontal position','pictureX',0,100,1,style,50,cfg,refresh);
+       range('Artwork vertical position','pictureY',0,100,1,style,50,cfg,refresh);
+     }
      range('Border thickness','thickness',0,5,.5,style,1,cfg,refresh);
      range('Glow strength','glow',0,24,1,style,4,cfg,refresh);
      range('Background opacity','alpha',0,100,1,style,90,cfg,refresh);
@@ -1080,7 +1127,7 @@ function studio() {
      bgFit.value=q('.environment',shell).dataset.widthFit==='true'?'width':'cover';
      for(const [key,value] of Object.entries({zoom:1,x:50,y:0}))bgControls[key].value=draft.background?.[key]??value;
      plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
-     nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();
+     nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();previewPanel();
    }
    const pointers=new Map();let last,dragged=false;
    function geometry() {
@@ -1112,6 +1159,7 @@ function studio() {
      const zoom=draft.zoom??1,rect=plane.getBoundingClientRect();
      const width=rect.width/zoom,height=rect.height/zoom;
      const fit=img.closest('.portrait-window')?Math.min:Math.max;
+     if(!img.naturalWidth||!img.naturalHeight)return;
      const scale=fit(width/img.naturalWidth,height/img.naturalHeight)*zoom;
      const maxX=img.naturalWidth*scale-width,maxY=img.naturalHeight*scale-height;
      if(Math.abs(maxX)>1)draft.x=clamp((draft.x??sceneX(draft))-100*dx/maxX,0,100);
@@ -1131,10 +1179,11 @@ function studio() {
    },true);
    const presets=group('Saved presets'),name=el('input');name.placeholder='Preset name';
    field('Name',name,presets);
-   presets.append(btn('Save preset',()=>{
+   presets.append(btn('Save preset',async()=>{
      if(!name.value.trim()){name.focus();return}
      if(busy)return;
-     if(persist(name.value.trim()))rebuild();else status.textContent='Device storage is full. Choose a smaller image and try again.';
+     busy=true;apply.disabled=true;
+     if(await persist(name.value.trim()))rebuild();else {busy=false;apply.disabled=false;status.textContent='Could not save the preset. Check device storage and retry.'}
    }));
    for(const preset of S.nexusPresets||[])presets.append(btn(preset.name,()=>{draft=copy(preset.theme);if(preset.actionSymbols)studioSymbols={...preset.actionSymbols};rebuild()}));
    a.append(btn('Sound effects & volume',()=>{
@@ -1142,8 +1191,9 @@ function studio() {
      q('#rb-dialog button').onclick=()=>{q('#rb-dialog').remove();draft=current;document.body.append(d);rebuild()};
    }));
    const actions=el('div','studio-actions');
-   const apply=btn('Apply theme',()=>{
-     if(!busy&&persist())cancel();else status.textContent='Unable to save. Try a smaller image or free device storage.';
+   const apply=btn('Apply theme',async()=>{
+     if(busy)return;busy=true;apply.disabled=true;
+     if(await persist())cancel();else {busy=false;apply.disabled=false;status.textContent='Unable to save. Check device storage and try again.'}
    },'nx-gold');
    actions.append(btn('Restore default',()=>{draft={};studioSymbols={};rebuild()}),apply);a.append(status,actions);
    refresh();fields();
