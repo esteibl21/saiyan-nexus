@@ -1,10 +1,11 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-d46b5c866e59';
+const release = prefix + '1.4-da2f87d98c48';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
   "chamber-profile.js",
+  "launch-scenes.js",
   "barcode/reader.js",
   "barcode/zxing_reader.wasm",
   "movement-thumbnails.js",
@@ -40,6 +41,8 @@ const FILES = [
   "charge202.wav",
   "chi-chi.jpg",
   "energy-plate.webp",
+  "entry-arcs.svg",
+  "entry-power.wav",
   "friends-potara.webp",
   "friends-reunion.webp",
   "frieza.jpg",
@@ -66,6 +69,7 @@ const FILES = [
   "logo.jpg",
   "lookout-terrace.webp",
   "majin-buu.jpg",
+  "nav-transmission.wav",
   "nav0.jpg",
   "nav1.jpg",
   "nav2.jpg",
@@ -251,9 +255,18 @@ const FILES = [
   "motion-art/masenko.webm",
   "motion-art/pico.webm",
   "motion-art/teste.webm",
+  "motion-art/launch-gohan.mp4",
+  "motion-art/launch-goku.mp4",
+  "motion-art/launch-vegeta.mp4",
   "motion-art/buu.webp",
   "motion-art/fei.webp",
   "motion-art/goku.webp",
+  "motion-art/launch-gohan-start.webp",
+  "motion-art/launch-gohan.webp",
+  "motion-art/launch-goku-start.webp",
+  "motion-art/launch-goku.webp",
+  "motion-art/launch-vegeta-start.webp",
+  "motion-art/launch-vegeta.webp",
   "motion-art/masenko.webp",
   "motion-art/pico.webp",
   "motion-art/rim-aura-still.webp",

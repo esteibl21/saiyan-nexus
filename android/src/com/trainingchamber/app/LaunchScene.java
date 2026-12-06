@@ -1,0 +1,136 @@
+package com.trainingchamber.app;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** Plays a bundled, synchronized transformation while the app opens underneath. */
+final class LaunchScene extends FrameLayout {
+    private static final String[] FIGHTERS={"goku","vegeta","gohan"};
+    private final Runnable onDone;
+    private final String path;
+    private final ImageView poster;
+    private final boolean sound;
+    private MediaPlayer player;
+    private Surface surface;
+    private AudioFocusRequest focus;
+    private boolean finished;
+    private final Runnable timeout=this::finish;
+
+    static SharedPreferences preferences(Context context){
+        return context.getSharedPreferences("launch-scene",Context.MODE_PRIVATE);
+    }
+    static boolean valid(String id){
+        return "rotate".equals(id)||"goku".equals(id)||"vegeta".equals(id)||"gohan".equals(id);
+    }
+    LaunchScene(Context context,Runnable onDone) {
+        super(context);
+        this.onDone=onDone;
+        SharedPreferences prefs=preferences(context);
+        String fighter=prefs.getString("fighter","rotate");
+        if("rotate".equals(fighter)||!valid(fighter)){
+            int next=Math.floorMod(prefs.getInt("next",0),FIGHTERS.length);
+            fighter=FIGHTERS[next];
+            prefs.edit().putInt("next",(next+1)%FIGHTERS.length).apply();
+        }
+        path="www/motion-art/launch-"+fighter;
+        sound=prefs.getBoolean("sound",true);
+        setBackgroundColor(Color.BLACK);
+        setClickable(true);
+        setContentDescription("Opening Training Chamber");
+        LayoutParams bounds=new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT);
+        boolean animate=ValueAnimator.areAnimatorsEnabled();
+        poster=new ImageView(context);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        try(InputStream in=context.getAssets().open(path+(animate?"-start.webp":".webp"))){
+            poster.setImageBitmap(BitmapFactory.decodeStream(in));
+        }catch(IOException ignored){poster.setImageResource(context.getApplicationInfo().icon);}
+        addView(poster,bounds);
+        if(!animate){post(this::finish);return;}
+        TextureView movie=new TextureView(context);
+        addView(movie,0,bounds);
+        Button skip=new Button(context);
+        skip.setText("Skip");skip.setAllCaps(false);skip.setTextColor(Color.WHITE);
+        skip.setBackgroundColor(0xAA171717);
+        LayoutParams action=new LayoutParams(dp(84),dp(48),Gravity.END|Gravity.BOTTOM);
+        action.bottomMargin=dp(24);action.setMarginEnd(dp(16));addView(skip,action);
+        skip.setOnClickListener(v->finish());
+        movie.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+            public void onSurfaceTextureAvailable(SurfaceTexture texture,int w,int h){fillScreen(movie,w,h);start(texture);}
+            public void onSurfaceTextureSizeChanged(SurfaceTexture texture,int w,int h){fillScreen(movie,w,h);}
+            public void onSurfaceTextureUpdated(SurfaceTexture texture){}
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture texture){finish();return true;}
+        });
+        postDelayed(timeout,14500);
+    }
+    private void fillScreen(TextureView movie,int width,int height){
+        if(width==0||height==0)return;
+        // Center-crop only the peripheral aura. Both orientations share one uninterrupted soundtrack.
+        float ratio=(1728f/720f)*height/width;
+        Matrix transform=new Matrix();
+        transform.setScale(Math.max(1,ratio),Math.max(1,1/ratio),width/2f,height/2f);
+        movie.setTransform(transform);
+    }
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private void start(SurfaceTexture texture){
+        if(finished)return;
+        AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build();
+        try(AssetFileDescriptor fd=getContext().getAssets().openFd(path+".mp4")){
+            player=new MediaPlayer();
+            surface=new Surface(texture);
+            player.setSurface(surface);
+            player.setAudioAttributes(attributes);
+            player.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+            player.setOnInfoListener((p,code,extra)->{
+                if(code==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START)poster.setVisibility(View.INVISIBLE);
+                return false;
+            });
+            player.setOnCompletionListener(p->finish());
+            player.setOnErrorListener((p,a,b)->{finish();return true;});
+            player.setOnPreparedListener(p->{
+                if(finished)return;
+                boolean audible=false;
+                if(sound){
+                    AudioManager manager=getContext().getSystemService(AudioManager.class);
+                    focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(attributes).setOnAudioFocusChangeListener(change->{
+                            if(change<0&&player!=null)player.setVolume(0,0);
+                        }).build();
+                    audible=manager.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+                }
+                p.setVolume(audible?1:0,audible?1:0);
+                p.start();
+            });
+            player.prepareAsync();
+        }catch(IOException|RuntimeException error){finish();}
+    }
+    void finish(){
+        if(finished)return;
+        finished=true;
+        removeCallbacks(timeout);
+        if(player!=null){player.release();player=null;}
+        if(surface!=null){surface.release();surface=null;}
+        if(focus!=null){getContext().getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);focus=null;}
+        poster.setVisibility(View.VISIBLE);
+        onDone.run();
+    }
+}

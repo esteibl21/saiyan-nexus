@@ -8,11 +8,6 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.graphics.ImageDecoder;
-import android.graphics.drawable.Animatable2;
-import android.graphics.drawable.AnimatedImageDrawable;
-import android.graphics.drawable.Drawable;
-import android.animation.ValueAnimator;
 import android.view.Gravity;
 import android.net.Uri;
 import android.os.Bundle;
@@ -34,9 +29,10 @@ public final class ChamberActivity extends Activity {
     private static final String FRIENDS_HOST="training-chamber-friends.opalhake16384.chatgpt.site";
     private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24,FRIENDS_KEY=25;
     private WebView web;
-    private FrameLayout root, launchScreen;
+    private FrameLayout root;
+    private LaunchScene launchScreen;
     private View currentScreen;
-    private boolean launchSequenceDone, destinationDrawn;
+    private boolean launchSequenceDone, destinationDrawn, appInterfaceReady, entrySent, resumed;
     private DeviceApproval approval;
     private boolean personal,requestCapture,waitingToOpen,imeOpen;
     private int cutoutTop;
@@ -96,41 +92,8 @@ public final class ChamberActivity extends Activity {
             web.evaluateJavascript("window.dispatchEvent(new Event('chamberfriendinvite'))",null);
     }
     private void showLaunchScreen(){
-        launchScreen=new FrameLayout(this);
-        launchScreen.setBackgroundColor(Color.BLACK);
-        launchScreen.setClickable(true);
-        launchScreen.setContentDescription("Opening Training Chamber");
+        launchScreen=new LaunchScene(this,()->{launchSequenceDone=true;revealDestination();});
         root.addView(launchScreen);
-        boolean animate=ValueAnimator.areAnimatorsEnabled();
-        String file=animate?"chamber-power-up.webp":"chamber-power-up-still.webp";
-        try {
-            Drawable art=ImageDecoder.decodeDrawable(ImageDecoder.createSource(getAssets(),"www/"+file));
-            ImageView image=new ImageView(this);
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setImageDrawable(art);
-            int size=Math.min(getResources().getDisplayMetrics().widthPixels,
-                Math.round(320*getResources().getDisplayMetrics().density));
-            launchScreen.addView(image,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
-            if(art instanceof AnimatedImageDrawable){
-                AnimatedImageDrawable sequence=(AnimatedImageDrawable)art;
-                sequence.setRepeatCount(0);
-                sequence.registerAnimationCallback(new Animatable2.AnimationCallback(){
-                    @Override public void onAnimationEnd(Drawable drawable){
-                        launchSequenceDone=true;
-                        revealDestination();
-                    }
-                });
-                sequence.start();
-                // Some WebView/Activity lifecycle transitions suspend drawable callbacks.
-                launchScreen.postDelayed(()->{launchSequenceDone=true;revealDestination();},3000);
-                return;
-            }
-        }catch(IOException ignored){
-            ImageView emblem=new ImageView(this);
-            emblem.setImageResource(getApplicationInfo().icon);
-            launchScreen.addView(emblem,new FrameLayout.LayoutParams(96,96,Gravity.CENTER));
-        }
-        launchSequenceDone=true;
     }
     private void destinationReady(){
         destinationDrawn=true;
@@ -141,6 +104,12 @@ public final class ChamberActivity extends Activity {
         root.removeView(launchScreen);
         launchScreen=null;
         if(currentScreen!=null)currentScreen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        enterApp();
+    }
+    private void enterApp(){
+        if(entrySent||!appInterfaceReady||launchScreen!=null||web==null||!resumed||!hasWindowFocus())return;
+        entrySent=true;
+        web.evaluateJavascript("window.ChamberLaunch?.enter("+android.animation.ValueAnimator.areAnimatorsEnabled()+")",null);
     }
     private void prepareApp(){
         waitingToOpen=true;
@@ -148,7 +117,7 @@ public final class ChamberActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){
         super.onWindowFocusChanged(hasFocus);
-        if(hasFocus){hideSystemBars();scheduleOpen();}
+        if(hasFocus){hideSystemBars();scheduleOpen();enterApp();}
     }
     private void scheduleOpen(){
         if(!waitingToOpen)return;
@@ -160,7 +129,14 @@ public final class ChamberActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();
+        resumed=true;
         hideSystemBars();
+        enterApp();
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        if(launchScreen!=null)launchScreen.finish();
+        super.onPause();
     }
     private void hideSystemBars(){
         Window window=getWindow();
@@ -265,12 +241,47 @@ public final class ChamberActivity extends Activity {
         if(p.endsWith(".mjs")||p.endsWith(".js"))return "text/javascript";
         if(p.endsWith(".wasm"))return "application/wasm";
         if(p.endsWith(".webp"))return "image/webp";
+        if(p.endsWith(".wav"))return "audio/wav";
         String type=MimeTypeMap.getSingleton().getMimeTypeFromExtension(p.substring(p.lastIndexOf('.')+1));
         return type==null?"application/octet-stream":type;
     }
     private WebResourceResponse missing(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
+    private void attachPanelGestures(WebView view){
+        class Hold implements View.OnTouchListener,Runnable {
+            int generation;
+            float downX,downY;
+            boolean eligible;
+            final int slop=Math.max(android.view.ViewConfiguration.get(ChamberActivity.this).getScaledTouchSlop(),
+                Math.round(16*getResources().getDisplayMetrics().density));
+            void cancel(){generation++;eligible=false;view.removeCallbacks(this);}
+            String hit(boolean finish){
+                return "window.chamberPanelContact?.("+(downX/Math.max(1,view.getWidth()))+","
+                    +(downY/Math.max(1,view.getHeight()))+","+finish+")";
+            }
+            public void run(){if(eligible&&view.hasWindowFocus())view.evaluateJavascript(hit(true),null);}
+            public boolean onTouch(View v,android.view.MotionEvent event){
+                switch(event.getActionMasked()){
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        cancel();downX=event.getX();downY=event.getY();
+                        final int current=generation;
+                        view.evaluateJavascript(hit(false),answer->{if(current==generation)eligible="true".equals(answer);});
+                        view.postDelayed(this,3000);break;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        if(Math.hypot(event.getX()-downX,event.getY()-downY)>slop)cancel();
+                        break;
+                    case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                    case android.view.MotionEvent.ACTION_UP:cancel();break;
+                    default:break;
+                }
+                return false;
+            }
+        }
+        Hold hold=new Hold();view.setOnTouchListener(hold);
+        view.setOnLongClickListener(v->hold.eligible);
+    }
     private void openApp(){
-        web=new WebView(this);showContent(web);web.setBackgroundColor(Color.rgb(9,18,32));
+        web=new WebView(this);attachPanelGestures(web);showContent(web);web.setBackgroundColor(Color.rgb(9,18,32));
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -383,7 +394,12 @@ public final class ChamberActivity extends Activity {
     }
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
-        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->{destinationReady();notifyFriendInvite();});}
+        @JavascriptInterface public String launchFighter(){return LaunchScene.preferences(ChamberActivity.this).getString("fighter","rotate");}
+        @JavascriptInterface public boolean launchSound(){return LaunchScene.preferences(ChamberActivity.this).getBoolean("sound",true);}
+        @JavascriptInterface public void setLaunchOptions(String fighter,boolean sound){
+            if(LaunchScene.valid(fighter))LaunchScene.preferences(ChamberActivity.this).edit().putString("fighter",fighter).putBoolean("sound",sound).apply();
+        }
+        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->{appInterfaceReady=true;destinationReady();enterApp();notifyFriendInvite();});}
         @JavascriptInterface public String pendingFriendInvite(){
             return getSharedPreferences("friend-inbox",MODE_PRIVATE).getString("code","");
         }
@@ -442,6 +458,7 @@ public final class ChamberActivity extends Activity {
         }
     }
     @Override public void onBackPressed(){
+        if(launchScreen!=null&&!launchSequenceDone){launchScreen.finish();return;}
         if(web==null){super.onBackPressed();return;}
         web.evaluateJavascript("window.chamberBack ? chamberBack() : false",handled->{
             if(!"true".equals(handled)){if(web.canGoBack())web.goBack();else super.onBackPressed();}

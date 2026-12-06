@@ -35,7 +35,7 @@ window.ChamberFriends = (() => {
   let options, edit=false, adding=false, sharedCode='', inviteText='', waitForClose=null;
   function store(next){chamberStorage.setItem(key,JSON.stringify(next));local=next;}
   function profile(settings=local){
-    return {name:settings.name,icon:settings.icon,...options.summary()};
+    return {name:settings.name,icon:settings.icon,...options.summary(),...(settings.crop?{crop:settings.crop}:{})};
   }
   function state(){return local.roster||{friends:[],incoming:[],outgoing:[]};}
   function apiError(message,status){return Object.assign(new Error(message),{status});}
@@ -58,7 +58,7 @@ window.ChamberFriends = (() => {
     const box=host?.querySelector('.friend-invite');
     if(box){box.hidden=!invite;box.querySelector('input').value=invite?.code||'';}
     const {name,icon,xp,week,workouts,thisWeek}=roster.self;
-    lastCheck=Date.now();store({...local,roster,lastSent:{name,icon,xp,week,workouts,thisWeek},checked:lastCheck,invite});
+    lastCheck=Date.now();store({...local,roster,lastSent:{name,icon,xp,week,workouts,thisWeek,...(local.crop?{crop:local.crop}:{})},checked:lastCheck,invite});
     setStatus('');renderList();
   }
   function token(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');}
@@ -91,13 +91,27 @@ window.ChamberFriends = (() => {
     if(Date.now()-lastCheck>60000 || JSON.stringify(profile())!==JSON.stringify(local.lastSent))schedule();
   }
   function knownIcon(path){return options.characters.some(([,file])=>file===path)?path:'goku.jpg';}
-  function setPortrait(img,path){
+  function setPortrait(img,path,crop){
     const icon=knownIcon(path), entry=options.characters.find(([,file])=>file===icon);
     const dedicated={'korin.jpg':'korin-header.webp','bulma.jpg':'bulma-header.webp'};
-    img.src=dedicated[icon]||icon;
+    img.onload=null;
+    img.style.removeProperty('object-view-box');
+    function frame(){
+      if(!crop||!img.naturalWidth)return;
+      const w=img.naturalWidth,h=img.naturalHeight,side=Math.min(w,h)/crop.zoom;
+      const left=Math.max(0,Math.min(w-side,w*crop.x-side/2)),top=Math.max(0,Math.min(h-side,h*crop.y-side/2));
+      if(CSS.supports('object-view-box','inset(0%)')){
+        img.style.objectViewBox='inset('+[top/h,(w-left-side)/w,(h-top-side)/h,left/w].map(n=>(Math.max(0,n)*100)+'%').join(' ')+')';
+      }else{
+        const thumb=document.createElement('canvas');thumb.width=thumb.height=192;
+        thumb.getContext('2d').drawImage(img,left,top,side,side,0,0,192,192);
+        img.onload=null;img.src=thumb.toDataURL('image/png');
+      }
+    }
+    img.dataset.fullSource=dedicated[icon]||icon;img.onload=frame;img.src=img.dataset.fullSource;if(img.complete)frame();
     img.style.objectPosition=(dedicated[icon]?50:entry?.[2]??50)+'% 25%';
   }
-  function avatar(path){const img=node('img','friend-avatar');setPortrait(img,path);img.alt='';return img;}
+  function avatar(path,crop){const img=node('img','friend-avatar');setPortrait(img,path,crop);img.alt='';return img;}
   function characterFamilies(characters){
    const groups=new Map();
    const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
@@ -110,25 +124,40 @@ window.ChamberFriends = (() => {
    const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
    return new Map(families.map(name=>[name,groups.get(name)]));
   }
-  function viewArt(source, label) {
+  function viewArt(source, label, editor) {
     const previous=document.activeElement, dialog=node('dialog','friend-art-viewer');
     const top=node('header'), title=node('h2','',label), close=button('Close',()=>dialog.close());
     title.id='friend-art-title';dialog.setAttribute('aria-labelledby',title.id);
     close.setAttribute('aria-label','Close');top.append(title,close);
+    if(editor)dialog.dataset.crop='true';
     const stage=node('div','friend-art-stage'), img=node('img'), controls=node('div','friend-zoom-controls');
     img.alt=label;img.draggable=false;stage.append(img);
-    let scale=1, x=0, y=0;
+    let scale=editor?.crop?.zoom||1, x=0, y=0, initial=true, framing;
     const pct=node('output'), points=new Map(), limit=(v,min,max)=>Math.max(min,Math.min(max,v));
     const out=button('−',()=>zoom(scale-.5)), into=button('+',()=>zoom(scale+.5)), fit=button('Fit',()=>{x=y=0;zoom(1)});
     out.setAttribute('aria-label','Zoom out');into.setAttribute('aria-label','Zoom in');pct.setAttribute('aria-label','Zoom level');
     controls.append(out,pct,into,fit);
+    if(editor){
+      const done=button('Done',()=>{
+        if(!framing)return;
+        try{editor.done(framing);dialog.close();}
+        catch{title.textContent='Could not save the crop. Check device storage and retry.';}
+      },'friend-crop-done');
+      controls.append(done);
+    }
     function draw() {
       pct.value=Math.round(scale*100)+'%';out.disabled=scale<=1;into.disabled=scale>=4;
       if(!img.naturalWidth||!stage.clientWidth)return;
-      const fitScale=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);
+      const fitScale=(editor?Math.max:Math.min)(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);
       const w=img.naturalWidth*fitScale*scale,h=img.naturalHeight*fitScale*scale;
       const maxX=Math.max(0,(w-stage.clientWidth)/2),maxY=Math.max(0,(h-stage.clientHeight)/2);
+      if(editor&&initial){
+        if(editor.crop){x=(.5-editor.crop.x)*w;y=(.5-editor.crop.y)*h;}
+        else {x=maxX*(1-2*(editor.focalX??.5));y=maxY*.5;}
+        initial=false;
+      }
       x=limit(x,-maxX,maxX);y=limit(y,-maxY,maxY);
+      framing={zoom:+scale.toFixed(3),x:+(.5-x/w).toFixed(5),y:+(.5-y/h).toFixed(5)};
       Object.assign(img.style,{width:w+'px',height:h+'px',left:((stage.clientWidth-w)/2+x)+'px',top:((stage.clientHeight-h)/2+y)+'px'});
     }
     function zoom(to,fromX=0,fromY=0,toX=fromX,toY=fromY) {
@@ -161,9 +190,9 @@ window.ChamberFriends = (() => {
     img.onload=draw;img.src=source;dialog.showModal();resize.observe(stage);draw();
     window.addEventListener('hashchange',leave);
   }
-  function portraitButton(path,person) {
-    const img=avatar(path),label=options.characters.find(([,file])=>file===knownIcon(path))?.[0]||'Character';
-    const open=button('',()=>viewArt(img.src,label),'friend-portrait-button');
+  function portraitButton(path,person,crop,onCrop) {
+    const img=avatar(path,crop),label=options.characters.find(([,file])=>file===knownIcon(path))?.[0]||'Character';
+    const open=button('',()=>viewArt(img.dataset.fullSource,label,onCrop?{crop,focalX:parseFloat(img.style.objectPosition)/100,done:onCrop}:null),'friend-portrait-button');
     open.setAttribute('aria-label','Zoom '+person+'’s portrait · '+label);open.append(img);return open;
   }
   function labelField(label,field){const wrap=node('label','friend-field',label);wrap.append(field);return wrap;}
@@ -183,10 +212,20 @@ window.ChamberFriends = (() => {
     search.type='search';search.placeholder='Search characters or forms';search.setAttribute('aria-label','Find character');
     const names=new Map(options.characters.map(([label,file])=>[file,label]));
     const groups=characterFamilies(options.characters),path=node('div','friend-picker-path');
-    const preview=button('Enlarge selected portrait',()=>viewArt(portrait.src,names.get(selected)),'friend-enlarge');
+    let crop=local.crop||null;
+    function cropPortrait(file, image){
+      viewArt(image.dataset.fullSource,names.get(file),{
+        crop:selected===file?crop:null,focalX:parseFloat(image.style.objectPosition)/100,
+        done:value=>{
+          store({...local,icon:file,crop:value});
+          selected=file;crop=value;choices();picker.open=false;setStatus('Portrait crop saved.');schedule(true);
+        }
+      });
+    }
+    const preview=button('Crop selected portrait',()=>cropPortrait(selected,portrait),'friend-enlarge');
     const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/maji+in/g,'majin').replace(/ssjb/g,'super saiyan blue').replace(/ssj(?:\s*(\d))?/g,(_,n)=>'super saiyan '+(n||'')).trim();
     function choices(){
-      current.textContent='Choose character · '+names.get(selected);setPortrait(portrait,selected);
+      current.textContent='Choose character · '+names.get(selected);setPortrait(portrait,selected,crop);
       const query=normalize(search.value), terms=query.split(/\s+/);
       const match=label=>terms.every(word=>normalize(label).includes(word));
       const families=[...groups].filter(([name,forms])=>match(name)||forms.some(([label])=>match(label)));
@@ -203,13 +242,13 @@ window.ChamberFriends = (() => {
       for(const [label,file] of rows.slice(page*6,page*6+6)){
         const pick=button('',()=>{
           if(!versions){familyPage=page;family=label;page=0;choices();path.querySelector('button').focus({preventScroll:true});return}
-          selected=file;choices();picker.open=false;title.focus({preventScroll:true});
+          if(selected!==file)crop=null;selected=file;choices();picker.open=false;title.focus({preventScroll:true});
         });
         pick.setAttribute('aria-label',label);
         if(versions)pick.setAttribute('aria-pressed',String(selected===file));
         const pic=avatar(file);pick.append(pic,node('small','',label));
         if(versions){
-          const tile=node('div','friend-form'),enlarge=button('⛶',()=>viewArt(pic.src,label),'form-zoom');
+          const tile=node('div','friend-form'),enlarge=button('⛶',()=>cropPortrait(file,pic),'form-zoom');
           enlarge.setAttribute('aria-label','Preview '+label+' portrait');
           tile.append(pick,enlarge);grid.append(tile);
         }else grid.append(pick);
@@ -228,7 +267,7 @@ window.ChamberFriends = (() => {
     if(local.enabled)box.append(button('Cancel',()=>{edit=false;render();}));
     box.onsubmit=async e=>{
       e.preventDefault();if(!name.value.trim())return name.focus();submit.disabled=true;
-      const settings={name:name.value.trim(),icon:selected};
+      const settings={name:name.value.trim(),icon:selected,crop};
       try{await enqueue(async()=>{
         const roster=local.enabled?await api('sync',{profile:profile(settings)}):await enroll(settings);
         store({...local,...settings});edit=false;record(roster);render();
@@ -239,7 +278,7 @@ window.ChamberFriends = (() => {
   function row(p){
     const form=rank(p.xp), line=node('div','friend-row'),b=button('',()=>{details=p.id;renderList();},'friend-open');
     const copy=node('span','friend-name');copy.append(node('strong','',p.name),node('small','',form.name+' · Lv '+form.level));
-    b.append(copy,badge(p.xp));b.setAttribute('aria-label','View '+p.name+'’s progress');line.append(portraitButton(p.icon,p.name),b);return line;
+    b.append(copy,badge(p.xp));b.setAttribute('aria-label','View '+p.name+'’s progress');line.append(portraitButton(p.icon,p.name,p.crop),b);return line;
   }
   function remove(id){return actionCall(async()=>{record(await api('remove',{id}));details='';renderList();});}
   function renderList(){
@@ -249,7 +288,7 @@ window.ChamberFriends = (() => {
     const roster=state(), p=roster.friends.find(f=>f.id===details);
     if(p){
       const summary=node('div','friend-profile'), form=rank(p.xp), grid=node('div','friend-stats');
-      summary.append(button('Back to friends',()=>{details='';renderList();}),portraitButton(p.icon,p.name),node('h3','',p.name),
+      summary.append(button('Back to friends',()=>{details='';renderList();}),portraitButton(p.icon,p.name,p.crop),node('h3','',p.name),
         badge(p.xp),node('p','',form.name+' · Level '+form.level));
       for(const [label,value] of [['Total XP',p.xp],['Completed workouts',p.workouts],['Program week',p.week],['Workouts this week',p.thisWeek]]){
         const stat=node('div');stat.append(node('strong','',value.toLocaleString()),node('small','',label));grid.append(stat);
@@ -265,7 +304,7 @@ window.ChamberFriends = (() => {
       if(!people.length)return;
       area.append(node('h3','',inbound?'Friend requests':'Sent requests'));
       for(const who of people){
-        const line=node('div','friend-request');line.append(portraitButton(who.icon,who.name),node('strong','',who.name));
+        const line=node('div','friend-request');line.append(portraitButton(who.icon,who.name,who.crop),node('strong','',who.name));
         if(inbound)line.append(button('Accept',actionCall(async()=>record(await api('accept',{id:who.id})))));
         line.append(button(inbound?'Decline':'Cancel request',remove(who.id)));area.append(line);
       }
@@ -354,7 +393,7 @@ window.ChamberFriends = (() => {
     if(!local.enabled||edit){host.append(status,editProfile());}
     else{
       const me=profile(),head=node('div','friend-self');
-      head.append(portraitButton(me.icon,me.name),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
+      head.append(portraitButton(me.icon,me.name,local.crop,crop=>{store({...local,crop});render();schedule(true);}),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
       host.append(head);connections();host.append(status,node('div','friend-list'));renderList();
       const manage=node('details','friend-manage');manage.append(node('summary','','Sharing settings'));
       manage.append(button('Turn off sharing',e=>{

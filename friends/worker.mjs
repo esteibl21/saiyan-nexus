@@ -45,7 +45,13 @@ function cleanProfile(input) {
   requireValue(typeof icon==="string" && /^(?:portraits\/)?[a-z0-9-]{1,65}\.(?:webp|jpg)$/.test(icon),400,"Choose a character portrait.");
   for(const [number,min,max] of [[xp,0,100000000],[week,1,100000],[workouts,0,1000000],[thisWeek,0,7]])
     requireValue(Number.isSafeInteger(number)&&number>=min&&number<=max,400,"Invalid training summary.");
-  return {name:name.trim(),icon,xp,week,workouts,thisWeek};
+  const profile={name:name.trim(),icon,xp,week,workouts,thisWeek};
+  if(input.crop!=null){
+    const {x,y,zoom}=input.crop;
+    requireValue([x,y,zoom].every(Number.isFinite)&&x>=0&&x<=1&&y>=0&&y<=1&&zoom>=1&&zoom<=4,400,"Choose a valid portrait crop.");
+    profile.crop={zoom,x,y};
+  }
+  return profile;
 }
 function present(state,id) {
   const {profiles,edges}=state, me=profiles[id], friends=[], incoming=[], outgoing=[];
@@ -53,7 +59,7 @@ function present(state,id) {
     if (edge.from!==id && edge.to!==id) continue;
     const other=edge.from===id?edge.to:edge.from, p=profiles[other];
     if(!p)continue;
-    const identity={id:other,name:p.data.name,icon:p.data.icon};
+    const identity={id:other,name:p.data.name,icon:p.data.icon,...(p.data.crop?{crop:p.data.crop}:{})};
     if(edge.accepted)friends.push({...p.data,id:other,updated:p.updated});
     else (edge.to===id?incoming:outgoing).push(identity);
   }

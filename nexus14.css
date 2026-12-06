@@ -841,3 +841,54 @@ dialog.quick-panel-picker[data-side=top] { top:max(8px,var(--chamber-cutout-top,
 .quick-panel-picker .quick-upload {margin-right:auto;}
 .quick-panel-status {margin:6px 0 0;font-size:13px;}
 .quick-panel-status:empty,.quick-panel-picker [hidden]{display:none!important;}
+
+dialog.launch-cinema[open] {
+  position: fixed; inset: 0; box-sizing: border-box; margin: 0; border: 0;
+  padding: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  display: grid; place-items: center; background: #000; color: white; overflow: hidden;
+}
+.launch-cinema::backdrop { background: #000; }
+.launch-cinema video { width: 100%; height: 100%; display: block; object-fit: cover; }
+.launch-cinema div { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 10px; }
+.launch-cinema button { min-width: 78px; min-height: 44px; background: #171717; color: white; border: 1px solid #505050; border-radius: 6px; }
+
+dialog.friend-art-viewer[data-crop] { height:auto; max-height:96dvh; width:min(96vw,500px); overflow:auto; }
+.friend-art-viewer[data-crop] .friend-art-stage { width:min(100%,max(90px,calc(100dvh - 160px))); aspect-ratio:1; justify-self:center; outline:1px solid #af9764; }
+.friend-art-viewer[data-crop] .friend-zoom-controls { flex-wrap:wrap; gap:4px; }
+.friend-art-viewer .friend-crop-done { color:#241708; font-weight:700; background:linear-gradient(#ffdf88,#e8a535); }
+
+.console [data-card], .console .action-plate { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.console [data-card] :is(input,textarea,[contenteditable=true]) { -webkit-user-select:text; user-select:text; }
+.friend-art-viewer[data-crop] .friend-art-stage { border-radius:50%; outline:0; box-shadow:0 0 0 2px #ddbe78; }
+.friends-panel .friend-avatar { border-radius:50%; aspect-ratio:1; }
+
+[data-border=red] { --finish:#ff5264; --metal-filter:hue-rotate(315deg) saturate(1.65); }
+[data-border=white] { --finish:#f5f7ff; --metal-filter:grayscale(1) brightness(1.35); }
+[data-border=green] { --finish:#6de78d; --metal-filter:hue-rotate(70deg) saturate(1.4); }
+:is(.console,.studio,.quick-panel-picker) :is([data-border=red],[data-border=white],[data-border=green]) {
+  --edge:var(--finish); border-color:var(--finish);
+}
+:is(.console,.studio,.quick-panel-picker) .rb-frame:is([data-border=red],[data-border=white],[data-border=green])::before {
+  border-image-source:url(rb-frame.svg);filter:var(--metal-filter);
+}
+.studio-border-swatches { display:flex; gap:6px; flex-wrap:wrap; }
+.studio .studio-border-swatches button { min-width:42px; min-height:40px; padding:7px; margin:0; background:#0b1523; }
+.studio-border-swatches button::before { content:""; display:block; width:21px; height:21px; margin:auto; border-radius:50%; background:var(--finish); }
+.studio-border-swatches [data-border=gold] { --finish:#ffca63; }
+.studio-border-swatches [data-border=blue] { --finish:#71bfff; }
+.studio-border-swatches [aria-pressed=true] { outline:2px solid #fff; outline-offset:1px; }
+
+dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-rows:auto auto auto; }
+
+.entry-arcs {
+  position:fixed; inset:0; pointer-events:none; z-index:99998;
+  background:center / 100% 100% no-repeat url(entry-arcs.svg);
+  filter:drop-shadow(0 0 3px #55aaff);
+  animation:entry-arcs-reveal .85s ease-out both;
+}
+@keyframes entry-arcs-reveal {
+  0% {opacity:0;transform:scale(.98)}
+  18%,36% {opacity:.9}
+  100% {opacity:0;transform:scale(1.035)}
+}
+@media (prefers-reduced-motion:reduce) { .entry-arcs {display:none} }

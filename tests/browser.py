@@ -83,6 +83,72 @@ class MobileTests(unittest.TestCase):
             "async imgs => (await Promise.all(imgs.map(i => i.decode().then(() => true, () => false)))).filter(ok => !ok).length"
         ), 0)
 
+    def test_loading_scene_choices_audio_and_skip(self):
+        self.open("training")
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.get_by_role("button", name="Menu", exact=True).click()
+        self.page.get_by_role("button",name="Screen effects & sound",exact=True).click()
+        fighter = self.page.get_by_label("Loading screen", exact=True)
+        sound = self.page.get_by_label("Loading screen audio")
+        for name in ("vegeta", "gohan", "goku"):
+            fighter.select_option(name)
+            self.page.get_by_role("button",name="Preview loading screen").click()
+            video = self.page.locator(".launch-cinema video")
+            self.page.wait_for_function("document.querySelector('.launch-cinema video')?.currentTime > 0.15")
+            self.assertIn("launch-" + name + ".mp4", video.get_attribute("src"))
+            self.assertFalse(video.evaluate("v => v.muted"))
+            self.page.get_by_role("button",name="Skip",exact=True).click()
+            expect(video).to_have_count(0)
+        sound.uncheck()
+        fighter.select_option("gohan")
+        self.page.get_by_role("button",name="Preview loading screen").click()
+        video = self.page.locator(".launch-cinema video")
+        self.assertTrue(video.evaluate("v => v.muted"))
+        self.page.wait_for_function("document.querySelector('.launch-cinema video')?.readyState >= 2")
+        video.evaluate("v => v.addEventListener('ended', () => { window.launchFinished = true }, {once:true})")
+        expect(video).to_have_count(0, timeout=14500)
+        self.assertTrue(self.page.evaluate("window.launchFinished"))
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("JSON.parse(chamberStorage.getItem('launch-options'))"), {"fighter":"gohan","sound":False})
+        expect(self.page.locator("#rb-screen")).to_have_attribute("data-page","training")
+
+    def test_entry_and_bottom_tab_sounds(self):
+        p = self.page
+        p.emulate_media(reduced_motion="no-preference")
+        p.add_init_script("""Object.defineProperty(navigator,'standalone',{value:true});
+          window.cues = [];
+          const original = HTMLMediaElement.prototype.play;
+          HTMLMediaElement.prototype.play = function() {
+            if (this instanceof HTMLAudioElement) window.cues.push(this);
+            return original.call(this);
+          };""")
+        self.open()
+        expect(p.locator(".launch-cinema")).to_be_visible()
+        self.assertEqual(p.evaluate("cues.length"), 0)
+        p.get_by_role("button", name="Skip", exact=True).click()
+        expect(p.locator(".entry-arcs")).to_be_attached()
+        p.wait_for_function("cues[0]?.currentTime > 0")
+        self.assertTrue(p.evaluate("cues.length===1 && cues[0].src.endsWith('/entry-power.wav') && cues[0].duration>7.3 && cues[0].duration<7.4"))
+        p.evaluate("ChamberLaunch.enter()")
+        self.main_tab("Home")
+        self.assertEqual(p.evaluate("cues.length"), 1)
+        self.main_tab("Training")
+        p.wait_for_function("cues[1]?.currentTime > 0")
+        self.main_tab("Nutrition")
+        self.assertTrue(p.evaluate("cues.length===3 && cues[0].paused && cues[1]===cues[2] && cues[2].src.endsWith('/nav-transmission.wav') && cues[2].volume===.45"))
+        p.get_by_role("button", name="Menu", exact=True).click()
+        p.get_by_role("button", name="Screen effects & sound", exact=True).click()
+        p.get_by_label("Bottom tab sound").select_option("off")
+        p.get_by_label("Loading screen audio").uncheck()
+        p.reload()
+        p.get_by_role("button", name="Skip", exact=True).click()
+        self.main_tab("Training")
+        self.assertEqual(p.evaluate("cues.length"), 0)
+        p.emulate_media(reduced_motion="reduce")
+        p.reload()
+        self.assertEqual(p.evaluate("cues.length"), 0)
+        expect(p.locator(".entry-arcs,.launch-cinema")).to_have_count(0)
+
     def test_startup_shows_only_current_interface(self):
         # APK launches bypass the PWA worker. Keep the renderer request under test control.
         context = self.browser.new_context(viewport=MOBILE, service_workers="block")
@@ -96,9 +162,9 @@ class MobileTests(unittest.TestCase):
         expect(p.locator("#main")).to_be_hidden()
         launch_art = "getComputedStyle(document.documentElement, '::before').backgroundImage"
         p.emulate_media(reduced_motion="no-preference")
-        self.assertIn("chamber-power-up.webp", p.evaluate(launch_art))
+        self.assertIn("launch-goku-start.webp", p.evaluate(launch_art))
         p.emulate_media(reduced_motion="reduce")
-        self.assertIn("chamber-power-up-still.webp", p.evaluate(launch_art))
+        self.assertIn("launch-goku.webp", p.evaluate(launch_art))
         p.wait_for_selector("#chamber-layout", state="attached")
         for _ in range(100):
             if held: break
@@ -717,6 +783,39 @@ class MobileTests(unittest.TestCase):
         expect(panel).to_have_attribute("data-rim","aura")
         self.assertTrue(p.url.endswith("#nutrition"))
 
+    def test_native_panel_contact_and_menu_fallback(self):
+        self.open()
+        p = self.page
+        panel = p.locator('[data-card="Today’s workout"]').first
+        x,y = panel.evaluate("n=>{const r=n.getBoundingClientRect();return [(r.x+r.width/2)/innerWidth,(r.y+r.height/2)/innerHeight]}")
+        p.evaluate("([x,y])=>window.chamberPanelContact(x,y,false)", [x,y])
+        p.evaluate("([x,y])=>window.chamberPanelContact(x,y,true)", [x,y])
+        picker=p.locator("dialog.quick-panel-picker")
+        expect(picker.get_by_role("heading")).to_have_text("Today’s workout")
+        picker.get_by_role("button",name="Cancel").click()
+        p.get_by_role("button",name="Menu",exact=True).click()
+        p.get_by_role("button",name="Customize a panel",exact=True).click()
+        p.get_by_role("dialog",name="Customize a panel").get_by_role("button",name="Today’s workout",exact=True).click()
+        expect(picker.get_by_role("heading")).to_have_text("Today’s workout")
+        picker.get_by_role("button",name="Borders",exact=True).click()
+        picker.get_by_role("button",name="SSJ2 lightning",exact=True).click()
+        for color in ("Red","White","Green"):
+            picker.get_by_role("button",name=color,exact=True).click()
+            expect(panel).to_have_attribute("data-border",color.lower())
+            expect(panel).to_have_attribute("data-rim","lightning")
+        picker.get_by_role("button",name="Apply",exact=True).click()
+        p.reload()
+        expect(panel).to_have_attribute("data-border","green")
+        p.get_by_role("button",name="Theme Studio",exact=True).last.click()
+        studio=p.locator(".studio")
+        studio.locator("summary").filter(has_text="Customize").click()
+        studio.get_by_label("Element",exact=True).select_option("Today’s workout")
+        for color in ("Green","White","Red"):
+            studio.get_by_role("group",name="Border colors").get_by_role("button",name=color,exact=True).click()
+            expect(studio.get_by_label("Border",exact=True)).to_have_value(color.lower())
+            expect(studio.locator('.mini-page [data-card="Today’s workout"]')).to_have_attribute("data-border",color.lower())
+
+
     def test_friends_portrait_families_and_zoom(self):
         p=self.page
         p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
@@ -756,6 +855,24 @@ class MobileTests(unittest.TestCase):
         p.get_by_label("Find character").fill("majiin vegeta")
         grid.get_by_role("button",name="Majin Vegeta",exact=True).click()
         expect(p.locator(".friend-picker summary")).to_contain_text("Majin Vegeta")
+        p.get_by_role("button",name="Crop selected portrait").click()
+        expect(viewer).to_be_visible()
+        self.assertEqual(stage.evaluate("el => getComputedStyle(el).borderTopLeftRadius"),"50%")
+        viewer.get_by_role("button",name="Zoom in").click()
+        viewer.get_by_role("button",name="Done").click()
+        expect(viewer).to_have_count(0)
+        stored = p.evaluate("JSON.parse(chamberStorage.getItem('friends-v1'))")
+        self.assertEqual(stored["crop"]["zoom"],1.5)
+        p.reload()
+        expect(p.locator(".friend-picker summary")).to_contain_text("Majin Vegeta")
+        avatar = p.locator(".friend-picker summary img")
+        expect(avatar).to_have_css("border-top-left-radius","50%")
+        self.assertTrue(avatar.evaluate("i=>i.style.objectViewBox.startsWith('inset(')"))
+        p.get_by_role("button",name="Crop selected portrait").click()
+        expect(viewer.locator("output")).to_have_text("150%")
+        viewer.get_by_role("button",name="Zoom out").click()
+        viewer.get_by_role("button",name="Close").click()
+        self.assertEqual(p.evaluate("JSON.parse(chamberStorage.getItem('friends-v1')).crop"),stored["crop"])
         p.get_by_role("button",name="Zoom Friends group artwork").click()
         expect(p.get_by_role("dialog",name="Z Fighters reunion")).to_be_visible()
         p.keyboard.press("Escape")

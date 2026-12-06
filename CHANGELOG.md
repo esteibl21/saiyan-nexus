@@ -1,5 +1,14 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.12
+
+- Added red, white and green metallic borders to the panel picker and Theme Studio. Border colors can be paired with the existing aura and lightning effects.
+- Fixed Android panel holds and added **Menu → Customize a panel** as a second way to open the same picker.
+- Friends portrait cropping now has a circular preview matching the profile and list icons and a **Done** button that saves framing on the device.
+- Cold launches rotate through full-body Goku, Majin Vegeta and teen Gohan. The aura fills the viewport in portrait and landscape. Each silhouette powers up with its own recorded audio and rising aura waves. Lightning accompanies Vegeta and Gohan’s Super Saiyan 2 reveal.
+- On entering the app, the original power-up sample plays with a brief blue-white lightning visual. Switching bottom tabs plays Instant Transmission. Both sounds are bundled for offline use. The volume control applies to both cues, and the tab sound selector also offers the saved fighter effect or Off.
+- Select a fighter, toggle intro audio or preview a scene under **Screen effects & sound**. Skip goes straight to the current destination. Reduced-motion launches use a still.
+
 ## Android review build
 
 - Android 1.4.11 adds a three-second hold on panels. A compact picker shows clip, photo and border thumbnails on the current page. Preview a choice on the panel, then apply or cancel. Local images, GIFs and videos can also be selected from the picker.

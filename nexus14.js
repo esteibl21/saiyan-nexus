@@ -96,6 +96,7 @@ function menu(){
      grid.append(b);
    }
  }
+ grid.prepend(btn('Customize a panel',()=>{d.remove();pickPanelByName()}));
  a.append(grid,restoreField(()=>d.remove()));
 }
 function featurePage(){
@@ -680,7 +681,7 @@ function exercisePicture(name){
  const demo = el('exercise-demo'); demo.setAttribute('name', name); return demo;
 }
 function mealPicture(slot,r){if(!r)return null;let idx=-1;const name=String(r[0]||'').toLowerCase();if(slot[1]==='shakeChoice'){idx=12+Math.max(0,Math.min(2,slot[3].indexOf(r)))}else if(/snack|extra/i.test(slot[0])&&/snack mix/i.test(name))idx=15;else{idx=D.names.findIndex(n=>String(n).toLowerCase()===name);if(idx<0)idx=D.names.findIndex(n=>name.includes(String(n).toLowerCase())&&String(n).length>7)}let src=/hard.shell beef tacos/i.test(name)?'art/tacos.webp':idx>=0?photoAssets[idx]:null;if(!src){if(/breakfast/i.test(slot[0])&&/egg/i.test(name))src='r4-food0.jpg';else if(/chicken/i.test(name)&&/potato/i.test(name))src='r4-food1.jpg';else if(/steak/i.test(name))src='r4-food3.jpg'}if(!src)return null;let im=el('img','nx-mealpic');im.src=artURL(src);im.alt='Illustrative serving: '+r[0];return im}
-function effectSettings(){const {a,d}=dialog('Screen effects & sound');a.append(el('p','rb-note','These controls use the original Saiyan power-up preferences. Built-in sounds are synthetic; imported audio remains on this device.'));for(const [id,label] of [['power-work','Workout fighter'],['power-mode','Workout effect'],['power-nav','Navigation fighter'],['power-navmode','Navigation effect'],['power-volume','Volume'],['power-visual','Visual energy aura']]){const orig=document.getElementById(id);if(!orig)continue;const field=orig.cloneNode(true);field.removeAttribute('id');field.value=orig.value;field.checked=orig.checked;const lab=el('label','',label);lab.append(field);field.onchange=()=>{orig.value=field.value;orig.checked=field.checked;orig.dispatchEvent(new Event('change',{bubbles:true}))};a.append(lab)}a.append(btn('Preview workout effect',()=>window.ascAchievement?.('preview',a)),btn('Preview navigation effect',()=>window.ascShortcut?.(a)),btn('Advanced audio & imported clips',()=>{d.remove();legacy(pageMap[page]);q('.asc-settings')?.click()}))}
+function effectSettings(){const {a,d}=dialog('Screen effects & sound');window.ChamberLaunch.settings(a);a.append(el('p','rb-note','Volume applies to the entry cue and tab effects. Choose Saved navigation effect to use your fighter’s sound on the bottom tabs.'));for(const [id,label] of [['power-work','Workout fighter'],['power-mode','Workout effect'],['power-nav','Navigation fighter'],['power-navmode','Navigation effect'],['power-volume','Volume'],['power-visual','Visual energy aura']]){const orig=document.getElementById(id);if(!orig)continue;const field=orig.cloneNode(true);field.removeAttribute('id');field.value=orig.value;field.checked=orig.checked;const lab=el('label','',label);lab.append(field);field.onchange=()=>{orig.value=field.value;orig.checked=field.checked;orig.dispatchEvent(new Event('change',{bubbles:true}))};a.append(lab)}a.append(btn('Preview workout effect',()=>window.ascAchievement?.('preview',a)),btn('Preview navigation effect',()=>ChamberLaunch.navigation(a)),btn('Advanced audio & imported clips',()=>{d.remove();legacy(pageMap[page]);q('.asc-settings')?.click()}))}
 function previousSets(name){let entries=Object.entries(S.logs||{}).sort((a,b)=>{const [w,d]=a[0].split('-').map(Number),[x,y]=b[0].split('-').map(Number);return x-w||y-d});for(const [k,l] of entries){const [w,d]=k.split('-').map(Number);if(w>S.week||(w===S.week&&d>=S.day))continue;let i=dayRoutine(d,w).findIndex(r=>r[0]===name);if(i<0)continue;let sets=(l['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r));if(sets.length)return sets;const match=String(l['lift'+i]||'').match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+)/i);if(match)return [{w:+match[1],r:+match[2]}]}return []}
 function guidedWorkout(){const k=key(),routine=dayRoutine(S.day).map(r=>[...r]),record=log(),sessions=S.nxSessions??={};let st=sessions[k];if(!st||st.status==='finished'||!Array.isArray(st.names)||st.names.join('|')!==routine.map(r=>r[0]).join('|'))st=sessions[k]={status:'active',names:routine.map(r=>r[0]),index:Math.max(0,routine.findIndex((_,i)=>!record['done'+i])),elapsed:0,started:Date.now(),restEnd:0,restSeconds:90};if(st.status==='paused'){st.status='active';st.started=Date.now();st.restEnd=Date.now()+(st.restLeft||0)}save();const {a,d}=dialog('Active training · '+dayName(S.day));d.classList.add('nx-session');const close=q('button',a);close.setAttribute('aria-label','Pause and close workout');st.drafts??={};let body=el('div','nx-session-body');a.append(body);let timer=0;const unit=()=>S.liftUnit19==='kg'?'kg':'lb',factor=()=>unit()==='kg'?.45359237:1,sec=()=>Math.floor((st.elapsed||0)+(st.status==='active'?(Date.now()-st.started)/1000:0)),clock=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;function pause(){if(st.status==='active'){st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());st.restEnd=0;st.elapsed=sec();st.status='paused';st.started=0;save()}clearInterval(timer);d.remove();render()}close.onclick=pause;let elapsed,rest,progress,selection,controls;
 function required(i){return Math.max(1,Math.min(20,parseInt(routine[i][1])||3))}function sets(i){return (record['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r)&&+x.r>0)}function nextIncomplete(i){for(let j=1;j<=routine.length;j++){let x=(i+j)%routine.length;if(!record['done'+x])return x}return (i+1)%routine.length}function updateClock(){if(!d.isConnected){clearInterval(timer);return}if(elapsed)elapsed.textContent=clock(sec());if(rest){let n=Math.max(0,Math.ceil(((st.restEnd||0)-Date.now())/1000));rest.textContent=n?'Rest · '+clock(n):'Ready for next set'}}
@@ -726,7 +727,7 @@ function drawDock(){
      const modal=q('#rb-dialog');
      if(modal?.matches('.nx-session,.studio-dialog'))(q('.studio-head .gear',modal)||q('button',modal))?.click();
      if(modal?.isConnected)modal.remove();
-     if(active!==destination)window.ascShortcut?.(b);
+     if(active!==destination)ChamberLaunch.navigation(b);
      if(sub[destination]==='Tools')sub[destination]=sections[destination][0];
      go(destination);
    },destination===active?'rb-selected':'');
@@ -755,8 +756,11 @@ function usedArtwork(themes,presets){
  return used;
 }
 
+const borderFinishes=[
+ ['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['red','Red'],['white','White'],['green','Green']
+];
 const quickBorders=[
- ['Page metal','original','none'],['Gold alloy','gold','none'],['Blue steel','blue','none'],
+ ...borderFinishes.map(([value,label])=>[label,value,'none']),
  ['SSJ2 lightning','','lightning'],['Golden aura','','aura'],['Aura + lightning','','charged']
 ];
 const quickPhotos=[
@@ -805,10 +809,10 @@ function quickPanel(panel) {
        const swatch=el('span','quick-rim-sample rb-panel rb-frame');
        applyStyle(swatch,{border:border||effective.border,rim,rimAnimated:false});
        const b=btn('',()=>{
-         if(border)settings.border=border;settings.rim=rim;
+         if(border)settings.border=border;else settings.rim=effective.rim===rim?'none':rim;
          preview();drawOptions();
        });
-       b.setAttribute('aria-pressed',String((effective.rim||'none')===rim&&(!border||border===(effective.border||'original'))));
+       b.setAttribute('aria-pressed',String(border?border===(effective.border||'original'):(effective.rim||'none')===rim));
        b.append(swatch,el('span','',label));choices.append(b);
      }
    }else{
@@ -876,38 +880,71 @@ function quickPanel(panel) {
 
 function enablePanelHold() {
  const selector='[data-card],.tiles button[data-element],.action-plate[data-element]';
- let press=null,blockClick=false;
+ let press=null,blockClick=false,nativeStart=null;
+ document.addEventListener('pointerdown',()=>{blockClick=false},true);
+ const blocked=()=>draft||[...document.querySelectorAll('#rb-dialog,dialog[open],.asc11-dialog')].some(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden');
+ function panelAt(node){
+   if(!shell.contains(node)||node.closest('input,textarea,select,a,[contenteditable=true]'))return null;
+   return node.closest(selector)||node.closest('[data-element]');
+ }
  function stop(){
    if(!press)return;
    clearTimeout(press.timer);press.target.classList.remove('panel-holding');press=null;
  }
- const blocked=()=>draft||q('#rb-dialog,dialog[open],.asc11-dialog');
- document.addEventListener('pointerdown',e=>{
-   blockClick=false;
-   if(press){stop();return}
-   if(!e.isPrimary||e.button!==0||blocked()||!shell.contains(e.target)||e.target.closest('input,textarea,select,a,[contenteditable=true]'))return;
-   const target=e.target.closest(selector);if(!target)return;
-   const timer=setTimeout(()=>{
-     if(!target.isConnected||blocked()||document.hidden){stop();return}
-     stop();blockClick=true;quickPanel(target);
-   },3000);
-   press={pointer:e.pointerId,x:e.clientX,y:e.clientY,target,timer};
-   target.classList.add('panel-holding');
- },true);
- document.addEventListener('pointermove',e=>{
-   if(press?.pointer===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)stop();
+ function open(target){
+   if(!target?.isConnected||blocked()||document.hidden)return;
+   stop();blockClick=true;quickPanel(target);
+ }
+ function begin(target,x,y,id){
+   blockClick=false;stop();
+   if(!target||blocked())return;
+   const timer=setTimeout(()=>open(target),3000);
+   press={id,x,y,target,timer};target.classList.add('panel-holding');
+ }
+ function moved(x,y){if(press&&Math.hypot(x-press.x,y-press.y)>16)stop();}
+ shell.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1){stop();return}
+   const t=e.touches[0];begin(panelAt(e.target),t.clientX,t.clientY,'touch');
  },{capture:true,passive:true});
- for(const event of ['pointerup','pointercancel','dragstart'])document.addEventListener(event,stop,true);
- window.addEventListener('scroll',stop,{capture:true,passive:true});
- window.addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);
- shell.addEventListener('contextmenu',e=>{if(press||blockClick)e.preventDefault()});
+ document.addEventListener('touchmove',e=>{
+   if(press?.id==='touch'&&e.touches.length===1)moved(e.touches[0].clientX,e.touches[0].clientY);
+ },{capture:true,passive:true});
+ for(const type of ['touchend','touchcancel'])document.addEventListener(type,stop,{capture:true,passive:true});
+ shell.addEventListener('pointerdown',e=>{
+   if(e.pointerType==='touch')return;
+   if(e.isPrimary&&e.button===0)begin(panelAt(e.target),e.clientX,e.clientY,e.pointerId);
+ },true);
+ document.addEventListener('pointermove',e=>{if(press?.id===e.pointerId)moved(e.clientX,e.clientY)},{capture:true,passive:true});
+ for(const event of ['pointerup','pointercancel'])document.addEventListener(event,e=>{if(press?.id===e.pointerId)stop()},true);
+ function cancel(){stop();nativeStart=null}
+ window.addEventListener('scroll',cancel,{capture:true,passive:true});
+ window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',cancel);
+ shell.addEventListener('dragstart',e=>{if(press&&panelAt(e.target))e.preventDefault()},true);
+ shell.addEventListener('contextmenu',e=>{if(panelAt(e.target)&&(press||nativeStart||blockClick))e.preventDefault()},true);
  document.addEventListener('click',e=>{
    if(blockClick&&e.detail){blockClick=false;e.preventDefault();e.stopImmediatePropagation()}
  },true);
  shell.addEventListener('keydown',e=>{
    if(blocked()||!(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')))return;
-   const target=e.target.closest(selector);if(target){e.preventDefault();quickPanel(target)}
+   const target=panelAt(e.target);if(target){e.preventDefault();quickPanel(target)}
  });
+ // Android WebView can cancel DOM contacts when it recognizes a native long click.
+ // Its real finger-down timer still observes release, multi-touch and movement.
+ window.chamberPanelContact=(u,v,finish)=>{
+   const vp=window.visualViewport;
+   const target=panelAt(document.elementFromPoint(u*(vp?.width||innerWidth),v*(vp?.height||innerHeight)));
+   if(!finish){nativeStart=blocked()?null:target;return Boolean(nativeStart);}
+   if(target&&target===nativeStart)open(target);
+   nativeStart=null;return false;
+ };
+}
+function pickPanelByName(){
+ const {d,a}=dialog('Customize a panel');
+ const items=[...shell.querySelectorAll('[data-card],.tiles button[data-element],.action-plate[data-element]')].filter(n=>n.getClientRects().length);
+ for(const target of items){
+   const name=(target.dataset.card||target.dataset.element).split(' / ').at(-1);
+   a.append(btn(name,()=>{d.remove();target.scrollIntoView({block:'nearest'});quickPanel(target)}));
+ }
 }
 
 function studio() {
@@ -1211,7 +1248,15 @@ function studio() {
      function property(label,key,options,initial) {
        return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh();if(key==='rim')fields()}),cfg);
      }
-     property('Border','border',[['original','Page metal'],['gold','Gold alloy'],['blue','Blue steel'],['plain','Plain'],['none','None']],'original');
+     property('Border','border',[...borderFinishes,['plain','Plain'],['none','None']],'original');
+     const swatches=el('div','studio-border-swatches');
+     swatches.setAttribute('role','group');swatches.setAttribute('aria-label','Border colors');
+     for(const [value,label] of borderFinishes.slice(1)){
+       const swatch=btn('',()=>{style.border=value;fields();refresh()});
+       swatch.dataset.border=value;swatch.title=label;swatch.setAttribute('aria-label',label);
+       swatch.setAttribute('aria-pressed',String(style.border===value));swatches.append(swatch);
+     }
+     cfg.append(swatches);
      property('Border effect','rim',[['none','None'],['lightning','SSJ2 lightning'],['aura','Golden aura'],['charged','Golden aura + lightning']],'none');
      if(style.rim&&style.rim!=='none'){
        const toggle=el('input');toggle.type='checkbox';toggle.checked=style.rimAnimated!==false;

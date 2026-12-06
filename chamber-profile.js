@@ -8,6 +8,17 @@ const chamberStorage = {
 };
 const chamberDatabase = (name, version) => indexedDB.open(chamberKey(name), version);
 
+// Show the next scene edge to edge even while the web interface is loading.
+if (!document.documentElement.hasAttribute('data-android')) {
+  try {
+    const ids=['goku','vegeta','gohan'];
+    const selected=JSON.parse(chamberStorage.getItem('launch-options')||'{}').fighter;
+    const id=ids.includes(selected)?selected:ids[Number(chamberStorage.getItem('launch-next'))%ids.length]||ids[0];
+    document.documentElement.style.setProperty('--launch-first','url(motion-art/launch-'+id+'-start.webp)');
+    document.documentElement.style.setProperty('--launch-still','url(motion-art/launch-'+id+'.webp)');
+  } catch { /* The static Goku poster works without local storage. */ }
+}
+
 let chamberInstallPrompt;
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();

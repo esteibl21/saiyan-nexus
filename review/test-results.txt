@@ -1,5 +1,14 @@
 Saiyan Training Chamber V1.4 · Android review
 
+Android 1.4.12
+- All 31 mobile Chromium tests and all three Android package tests passed. The Friends worker tests passed with a local disposable roster.
+- Played the original power-up cue after dismissing the intro and verified a second entry callback did not replay it. Staying on the active tab produced no sound. Changing tabs played Instant Transmission at the saved volume and interrupted the entry cue. Muting the intro and the tabs persisted after reload.
+- The bundled entry cue matches the approved sample's decoded audio (7.341 s). The tab cue lasts 1.093 s. Both are bundled in each signed offline installer. The three transformation movies also retained the uploaded recording envelopes (correlations 0.998, 0.996 and 0.993).
+- Captured Home, Training, Nutrition, Groceries, Progress and Friends at 393 × 852 and compared their character framing and panels with the four design references. Confirmed edge-to-edge video at 320 × 740, 393 × 852, 740 × 320, 852 × 393 and 768 × 1024. Checked four consecutive launches for rotation, Skip and reduced-motion behavior.
+- Verified that a three-second hold opened the quick picker, shorter taps still worked, and scrolling canceled the hold. Verified red, white and green frame choices, and checked that Done persisted the same circular crop shown in the Friends editor.
+- Verified the signing and approval certificates and version-code path for all three 1.4.11 to 1.4.12 updates. Exercised the signed bundles against existing workout, meal and theme storage and a cached Friends profile. Both recipient packages retain first-run setup. All three private downloads matched the SHA-256 digests of the signed installers, and the download service rejected anonymous requests.
+- Mobile interactions used Chromium touch emulation. The Android emulator did not complete boot. Playback on a physical handset and cross-device synchronization of new portrait crop coordinates on the hosted service remain unverified.
+
 Android 1.4.11
 - All 28 Chromium mobile regression tests and all three Android package tests passed.
 - Verified the picker stays closed at 2.45 seconds and opens after a three-second pointer hold. Touch release leaves it open. Movement cancels the pending hold, a short tap still opens the normal workout control and Shift+F10 opens the same picker from a panel control.

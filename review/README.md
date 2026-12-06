@@ -1,5 +1,13 @@
 # V1.4 review
 
+## Android 1.4.12
+
+Goku, Majin Vegeta and teen Gohan each have an edge-to-edge transformation with matching audio. The motion fills the display in either orientation. **Menu → Screen effects & sound → Loading screen** selects a fighter or rotates through all three.
+
+After the intro, a blue-white arc accompanies the original power-up sound. Bottom tabs play Instant Transmission when switching pages. Adjust either under **Menu → Screen effects & sound**.
+
+Hold a card for three seconds or use **Menu → Customize a panel**. Red, white and green metallic frames work alongside lightning and aura. In Friends, **Done** saves the circular crop to your device. [All six mobile screens](1.4.12-mobile.jpg) · [Portrait loading screens](1.4.12-loading-screens.jpg) · [Landscape](1.4.12-landscape.jpg) · [Border choices](1.4.12-border-colors.jpg) · [Circular portrait crop](1.4.12-portrait-crop.jpg)
+
 ## Android 1.4.11
 
 Hold a panel for three seconds to open a small thumbnail picker on the current screen. Choose **Clips**, **Photos** or **Borders**. Tap a thumbnail to preview it on that panel, then **Apply** or **Cancel**. **Upload artwork** accepts a local image, GIF or video. [The inline picker](1.4.11-panel-picker.jpg) · [All six screens](1.4.11-mobile.jpg)

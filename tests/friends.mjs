@@ -50,7 +50,10 @@ try{
  await call('request',c,{code},404);
  await call('accept',b,{id:a.proof.request},403);
  await call('accept',a,{id:b.proof.request});
- await call('sync',b,{profile:{...b.profile,xp:1100,workouts:9,privateMeal:'never returned'}});
+ await call('sync',b,{profile:{...b.profile,crop:{x:2,y:0.5,zoom:2}}},400);
+ const crop={zoom:2,x:0.43,y:0.57};
+ await call('sync',b,{profile:{...b.profile,crop,xp:1100,workouts:9,privateMeal:'never returned'}});
+ assert.deepEqual((await call('list',a)).friends[0].crop,crop);
  let list=await call('list',a);assert.equal(list.friends[0].xp,1100);assert.equal(list.friends[0].privateMeal,undefined);
  assert.equal((await call('list',b)).friends[0].name,a.profile.name);
  await call('remove',c,{id:a.proof.request});
