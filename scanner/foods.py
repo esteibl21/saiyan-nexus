@@ -10,6 +10,7 @@ import math
 import re
 import unicodedata
 
+from ingredient_vision import ingredient_scores
 from package_foods import KEYS, products
 
 ROOT = Path(__file__).resolve().parent
@@ -23,7 +24,14 @@ def tokens(name):
 
 @lru_cache(maxsize=1)
 def catalog():
-    return [(row, tokens(row[1])) for row in json.loads((ROOT / "foods.json").read_text())]
+    return [(row, tokens(row[1])) for filename in ("foods.json","legacy-foods.json") for row in json.loads((ROOT / filename).read_text())]
+
+
+def reference_food(row):
+    food = {"id":row[0],"name":row[1],"source":"USDA FoodData Central","per100g":dict(zip(KEYS,row[2:12]))}
+    if len(row)>12:
+        food.update(group=row[12],gramsPerFlOz=row[13],portionGrams=row[14],servingGrams=row[14] if row[12] else None)
+    return food
 
 
 def dishes(query, group=None):
@@ -38,12 +46,34 @@ def dishes(query, group=None):
             # Prefer the dish itself over a sauce, filling or side mentioning it.
             base = set(tokens(row[1].split(",")[0]))
             matches.append(((base != terms, words[0] not in terms, not ({"nfs","ns"} & set(words)), len(words), row[1]), row))
-    return [{"id": row[0], "name": row[1], "source": "USDA FoodData Central",
-             "per100g": dict(zip(KEYS, row[2:12])),
-             **({"group":row[12], "gramsPerFlOz":row[13], "portionGrams":row[14], "servingGrams":row[14] if row[12] else None} if len(row)>12 else {})} for _, row in sorted(matches)[:12]]
+    return [reference_food(row) for _,row in sorted(matches)[:12]]
 
 
-def search(query, group=None):
+def search(query, group=None, minimum=None):
+    if minimum:
+        from heapq import nsmallest
+        terms = set(tokens(query))
+        offsets = [(KEYS.index(k),v) for k,v in minimum.items()]
+        def score(row, start, portion):
+            differences=[]
+            for index,target in offsets:
+                value=row[start+index]
+                if value is None or value*portion/100 < target:
+                    return None
+                differences.append(value*portion/100/target-1)
+            return sum(differences)
+        def candidates():
+            for row,labels in catalog():
+                if terms and not terms.issubset(labels):continue
+                size = row[14] if len(row)>14 and row[14] else 100
+                distance = score(row,2,size)
+                if distance is not None:yield distance,len(row[1]),0,row[0],row
+            for i,row in enumerate(products().rows):
+                if terms and not terms.issubset(tokens(row[1]+' '+row[2])):continue
+                distance = score(row,5,row[4] or 100)
+                if distance is not None:yield distance,len(row[2]),1,i,row
+        return [products().product(i) if brand else reference_food(row)
+                for _,_,brand,i,row in nsmallest(24,candidates())]
     packaged = products().search(query, group=group)
     prepared = dishes(query,group)
     if not packaged or not prepared:
@@ -162,6 +192,8 @@ def recognize(content):
             substantial_text = len(lines)>=3 and sum(len(line) for line in lines)>=24
             if branded or substantial_text or any(re.search(r"nutrition facts|serving size|ingredients|net w[et]|flavo[u]?red",line,re.I) for line in lines):
                 return {"kind":"package", "match":match, "alternatives":options, "suggestions":[]}
+            with _model_lock:
+                candidates = ingredient_scores(image)
             image = image.resize((224, 224), Image.Resampling.BICUBIC)
             pixels = np.asarray(image, dtype=np.float32) / 255
     except (OSError, ValueError, Image.DecompressionBombError) as error:
@@ -175,6 +207,13 @@ def recognize(content):
     suggestions = [labels[index].replace("_"," ") for index in order]
     prob = np.exp(scores-scores.max())
     prob /= prob.sum()
-    options = dishes(suggestions[0])
-    match = options[0] if options and prob[order[0]] >= .65 and prob[order[0]]-prob[order[1]] >= .2 else None
-    return {"kind":"dish", "match":match, "alternatives":options[:5], "suggestions":suggestions}
+    best = suggestions[0]
+    # Confirm prepared dishes across models. Plain ingredients remain reviewable
+    # suggestions because appearance alone cannot establish a cut or preparation.
+    agreement = any(name == best for name, _ in candidates[:3])
+    if agreement and prob[order[0]] >= .65 and prob[order[0]]-prob[order[1]] >= .2:
+        options = dishes(best)
+        return {"kind":"dish","match":options[0] if options else None,"alternatives":options[:5],"suggestions":[best]}
+    suggestions = [name for name,score in candidates[:3] if score >= .39 and candidates[0][1]-score <= .023
+                   and name not in {"food package","empty bowl"}]
+    return {"kind":"dish","match":None,"alternatives":[],"suggestions":suggestions}

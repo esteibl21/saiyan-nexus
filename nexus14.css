@@ -1217,3 +1217,9 @@ label.rest-alert-toggle{display:flex;align-items:center;gap:.6rem;min-height:44p
 .consumed-nutrient summary {cursor:pointer}
 .consumed-nutrient summary .rb-row {display:inline-flex;width:calc(100% - 1.3rem)}
 .consumed-nutrient p {margin:.4rem 1rem;font-size:.9rem}
+
+.food-needs{margin:.5rem 0;padding:.5rem .65rem}
+.food-needs-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.4rem}
+.food-needs-fields input{width:100%;min-width:0}
+.scan-results button small,.meal-search-results button small,[data-plate-list] strong,.rb-shoprow div small{display:block}
+[data-plate-list]>div{padding:.5rem 0;border-bottom:1px solid #41556a}

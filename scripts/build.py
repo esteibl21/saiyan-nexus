@@ -36,7 +36,7 @@ if args.edition != "upgrade":
 files = json.loads(re.search(r"const FILES = (\[.*?\]);", worker, re.S)[1])
 files += ["sw.js", "fonts/OFL.txt", "barcode/ZXing-WASM-LICENSE", "barcode/Apache-2.0.txt", "barcode/NOTICE.txt", "demos/SOURCES.md",
           "scanner/README.md", "scanner/requirements.txt", "scanner/prepare_model.py", "scanner/server.py",
-          "scanner/foods.py", "scanner/package_foods.py", "scanner/branded.json.gz", "scanner/foods.json", "scanner/labels.json"]
+          "scanner/ingredient_vision.py", "scanner/legacy-foods.json", "scanner/ingredient-vision.onnx", "scanner/ingredient-labels.json", "scanner/TinyCLIP-LICENSE.txt", "scanner/foods.py", "scanner/package_foods.py", "scanner/branded.json.gz", "scanner/foods.json", "scanner/labels.json"]
 overrides = {"chamber-profile.js":cfg.encode(), "manifest.json":json.dumps(manifest,indent=2).encode(), "sw.js":worker.encode()}
 stamp = subprocess.check_output(["git","show","-s","--format=%ct","HEAD"],cwd=root,text=True)
 when = datetime.fromtimestamp(int(stamp),timezone.utc).timetuple()[:6]

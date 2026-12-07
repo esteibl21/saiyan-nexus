@@ -4,7 +4,7 @@ const engine = new URL('./engine/', import.meta.url);
 const words = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/['’]s\b/g,'s').match(/[a-z0-9]+/g)||[];
 const nutrients = ['c','p','f','carb','fat','caffeine','sugar','sodium','satFat','alcohol'];
 const values = row => Object.fromEntries(nutrients.map((key,i)=>[key,row[i]??null]));
-let catalogPromise, packageReader, sessionPromise;
+let catalogPromise, packageReader, sessionPromise, ingredientModel, ingredientLabels;
 async function fetchAsset(name) {
   const r=await fetch(new URL(name,engine));
   if(!r.ok)throw Error('Scanner download unavailable. Reconnect and try again.');
@@ -30,14 +30,31 @@ function packaged(row) {
   return {id:row[0],name:row[2].toLowerCase().includes(row[1].toLowerCase())?row[2]:row[1]+' · '+row[2],
     barcode:row[3],packageAmount:row[17],group:row[16],basis:row[15]==='ml'?'ml':'g',servingMl:row[15]==='ml'?row[4]:null,servingGrams:row[15]==='ml'?null:row[4],source:'USDA Branded Foods',per100g:values(row.slice(5))};
 }
+function referenceFood(row){return {id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2,12)),group:row[12],gramsPerFlOz:row[13],portionGrams:row[14],servingGrams:row[12]?row[14]:null};}
 function dishMatches(query,data,group) {
   const singular = s=>s.replace(/s$/,'');
   const target=words(query).map(singular);
   const matches=data.dishes.filter(row=>(group!=='drinks'||row[12])&&target.every(w=>words(row[1]).some(x=>singular(x)===w)));
   const score=row=>(target.join(' ')===words(row[1].split(',')[0]).map(singular).join(' ')?0:1000)+row[1].length-(/, nfs/i.test(row[1])?12:0);
-  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(row=>({id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2,12)),group:row[12],gramsPerFlOz:row[13],portionGrams:row[14],servingGrams:row[12]?row[14]:null}));
+  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(referenceFood);
 }
-function search(query,data,group){
+function search(query,data,group,minimum=[]){
+  if(minimum.length){
+    const target=words(query),hits=[];
+    function consider(row,index,start,portion,brand){
+      let distance=0;
+      for(const [key,min] of minimum){
+        const n=row[start+nutrients.indexOf(key)];
+        if(n==null||n*portion/100<min)return;
+        distance+=n*portion/100/min-1;
+      }
+      hits.push({distance,index,brand,name:brand?row[2]:row[1]});
+    }
+    data.dishes.forEach((r,i)=>{if(target.every(w=>words(r[1]).includes(w)))consider(r,i,2,r[14]||100,false);});
+    data.rows.forEach((r,i)=>{if(target.every(w=>data.terms[i].has(w)))consider(r,i,5,r[4]||100,true);});
+    hits.sort((a,b)=>a.distance-b.distance||a.name.length-b.name.length);
+    return {total:hits.length,foods:hits.slice(0,24).map(({index,brand})=>brand?packaged(data.rows[index]):referenceFood(data.dishes[index]))};
+  }
   const target=words(query);
   const indices=[];
   data.terms.forEach((set,i)=>{if((group!=='drinks'||data.rows[i][16])&&target.length&&target.every(w=>set.has(w)))indices.push(i);});
@@ -103,6 +120,25 @@ async function classifier(ort){
   }
   return ort.InferenceSession.create(bytes,{executionProviders:['wasm']});
 }
+async function rankIngredients(ort,bitmap){
+  const session=await (ingredientModel??=ort.InferenceSession.create(new URL('ingredient-vision.onnx',engine).href,{executionProviders:['wasm']}).catch(e=>{ingredientModel=null;throw e;}));
+  const labels=await (ingredientLabels??=fetchAsset('ingredient-labels.json').then(r=>r.json()).catch(e=>{ingredientLabels=null;throw e;}));
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=224;
+  const ctx=canvas.getContext('2d'),side=Math.min(bitmap.width,bitmap.height);
+  ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,224,224);
+  const image=ctx.getImageData(0,0,224,224).data,n=224*224,input=new Float32Array(3*n);
+  const mean=[.48145466,.4578275,.40821073],std=[.26862954,.26130258,.27577711];
+  for(let i=0;i<n;i++)for(let c=0;c<3;c++)input[c*n+i]=(image[i*4+c]/255-mean[c])/std[c];
+  const tensor=new ort.Tensor('float32',input,[1,3,224,224]);
+  try{
+    const output=(await session.run({pixel_values:tensor})).image_embeds;
+    try{
+      const v=output.data,length=Math.hypot(...v)||1;
+      const similarity=w=>w.reduce((sum,x,i)=>sum+x*v[i],0)/length;
+      return labels.map(([name,w,ref])=>[name,similarity(w)+(ref?1.25*Math.max(0,similarity(ref)-.88):0)]).sort((a,b)=>b[1]-a[1]);
+    }finally{output.dispose();}
+  }finally{tensor.dispose();}
+}
 async function recognize(blob,data,signal){
   signal.throwIfAborted();
   const bitmap=await createImageBitmap(blob);
@@ -135,13 +171,17 @@ async function recognize(blob,data,signal){
     const suggestions=rank.map(i=>labels[i].replaceAll('_',' '));
     const total=scores.reduce((n,x)=>n+Math.exp(x-scores[rank[0]]),0);
     const p=1/total,second=Math.exp(scores[rank[1]]-scores[rank[0]])/total;
-    const alternatives=dishMatches(suggestions[0],data);
-    return {kind:'dish',match:p>=.65&&p-second>=.2?alternatives[0]:null,alternatives,suggestions};
+    const candidates=(await rankIngredients(ort,bitmap)).slice(0,3),best=suggestions[0];
+    if(candidates.some(([name])=>name===best)&&p>=.65&&p-second>=.2){
+      const alternatives=dishMatches(best,data);
+      return {kind:'dish',match:alternatives[0]||null,alternatives,suggestions:[best]};
+    }
+    return {kind:'dish',match:null,alternatives:[],suggestions:candidates.filter(([name,score])=>score>=.39&&candidates[0][1]-score<=.023&&!['food package','empty bowl'].includes(name)).map(([name])=>name)};
   } finally {bitmap.close();}
 }
 export async function scannerRequest(path,signal,body){
   const data=await catalog();signal.throwIfAborted();
-  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);return search(q.get('q')||'',data,q.get('group'));}
+  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);return search(q.get('q')||'',data,q.get('group'),['c','p','f','carb','fat'].filter(k=>+q.get(k)>0).map(k=>[k,+q.get(k)]));}
   if(path.startsWith('barcode/'))return product(path.slice(8),data,signal);
   return recognize(body,data,signal);
 }

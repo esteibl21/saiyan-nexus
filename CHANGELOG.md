@@ -1,5 +1,14 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.33
+
+- Checking off an exercise estimates active calories from body weight, sets, reps or hold time, and rest. Unchecking it updates the estimate. Timed lifting and watch measurements cover overlapping minutes first.
+- Training, Home, Cardio and Progress show the updated calorie totals. The Cardio tab now shows today’s burned calories.
+
+- Edit individual ingredients and portions, including steak cuts and cooked weight. Food and meal search results show macros and support combined nutrient minimums.
+- Build a plate from multiple foods. Photo recognition considers plain ingredients, including turkey, and lets you correct a match while keeping the photo. Search includes USDA SR Legacy foods and products.
+- Daily nutrient trackers calculate available nutrients from consumed portions. The weekly grocery list combines ingredient amounts and shows planned, on-hand and buy quantities.
+
 ## Android 1.4.32
 
 - Training supports multiple named workout plans. Edit your current routine, choose exercises by focus and equipment, name each day, and assign plans by day, week, or default.

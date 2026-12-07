@@ -33,6 +33,9 @@ index.write_text(index.read_text().replace('data-edition="nexus"', 'data-edition
 engine=dist/"engine";engine.mkdir()
 for src,dst in [("branded.json.gz","products.gz"),("foods.json","foods.json"),("labels.json","labels.json"),("ocr-keys.json","ocr-keys.json"),("BROWSER-NOTICES.txt","NOTICES.txt"),("ONNX-LICENSE.txt","ONNX-LICENSE.txt"),("ONNX-NOTICES.txt","ONNX-NOTICES.txt")]:
     shutil.copyfile(root/"scanner"/src,engine/dst)
+(engine/"foods.json").write_text(json.dumps(json.loads((engine/"foods.json").read_text())+json.loads((root/"scanner/legacy-foods.json").read_text()),separators=(",",":")))
+for name in ("ingredient-vision.onnx","ingredient-labels.json","TinyCLIP-LICENSE.txt"):
+    shutil.copyfile(root/"scanner"/name,engine/name)
 for script in ("portable-scanner.js","portable-ocr.js"):
     shutil.copyfile(root/script,dist/script)
 config=json.loads((root/"scripts/browser-engine.json").read_text())
@@ -56,7 +59,7 @@ from prepare_model import URL, DIGEST
 (engine/"model.json").write_text(json.dumps({"parts":[URL],"sha256":DIGEST}))
 worker=dist/"sw.js"
 # The application and catalogs install offline. Large photo models are fetched on first use.
-files+=["portable-scanner.js","portable-ocr.js","engine/products.gz","engine/foods.json","engine/labels.json"]
+files+=["engine/ingredient-vision.onnx","engine/ingredient-labels.json","engine/TinyCLIP-LICENSE.txt","portable-scanner.js","portable-ocr.js","engine/products.gz","engine/foods.json","engine/labels.json"]
 s=worker.read_text()
 # The invite-only host must authorize each launch, even if this device has a cached shell.
 # Other assets keep the app responsive during an open session.

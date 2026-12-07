@@ -1078,15 +1078,15 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("total201().totals[0]"),calories)
         p.locator(".rb-tabs").get_by_text("Today",exact=True).click()
         # A logged plan and its daily row refer to the same serving.
-        p.locator(".rb-foodrow").first.click()
+        p.locator(".rb-foodrow").filter(has_text=p.evaluate("currentPlans201()[0].name")).first.click()
         p.get_by_role("button",name="Update food log",exact=True).click()
         self.assertEqual(p.evaluate("total201().totals[0]"),calories)
-        p.locator(".rb-foodrow").first.click()
+        p.locator(".rb-foodrow").filter(has_text=p.evaluate("currentPlans201()[0].name")).first.click()
         p.get_by_label("Meal time hour",exact=True).select_option("7")
         p.get_by_label("Meal time minute",exact=True).select_option("15")
         p.get_by_label("Meal time AM or PM",exact=True).select_option("AM")
         p.get_by_role("button",name="Save to plan",exact=True).click()
-        expect(p.locator(".rb-foodrow").first).to_contain_text("7:15 AM")
+        expect(p.locator(".rb-foodrow").filter(has_text=p.evaluate("currentPlans201()[0].name")).first).to_contain_text("7:15 AM")
         p.get_by_role("button", name="Scan Food").click()
         self.capture("11-food-scanner")
         p.get_by_role("button",name="Enter label manually").click()
@@ -1500,6 +1500,125 @@ class MobileTests(unittest.TestCase):
         expect(panel).to_contain_text("Yard House · Poke Nachos")
         expect(panel).to_contain_text("585 mg")
         self.capture("consumed-meal-nutrients")
+
+    def test_ingredient_portions_nutrients_and_groceries(self):
+        p=self.page
+        self.open("nutrition")
+        meal=p.evaluate("""() => recipesFor201().find(r=>r.name.toLowerCase()==='steak and potatoes')?.name""")
+        self.assertTrue(meal)
+        p.evaluate("""() => {const r=recipesFor201().find(r=>r.name.toLowerCase()==='steak and potatoes');
+          const plan=createPlan201(r,S.day,1);S.weekPlans201={[S.week]:[plan]};save();render()}""")
+        p.get_by_role("button",name="Change "+meal,exact=True).click()
+        p.get_by_role("button",name="Edit ingredients & portions").click()
+        scanner=p.locator(".food-scanner")
+        scanner.get_by_role("button",name="Edit",exact=True).first.click()
+        scanner.get_by_label("Steak cut (cooked weight)").select_option(label="Ribeye")
+        scanner.get_by_label("Serving ounces").fill("8")
+        scanner.get_by_role("button",name="Save ingredient").click()
+        scanner.get_by_role("button",name="Review plate").click()
+        calories=float(scanner.locator('[name=c]').input_value())
+        self.assertGreater(calories,300)
+        scanner.get_by_role("button",name="Use this portion in meal").click()
+        p.get_by_role("button",name="Save to plan",exact=True).click()
+        plan=p.evaluate("currentPlans201()[0]")
+        self.assertEqual(plan["nutrition"][0],calories)
+        self.assertAlmostEqual(plan["parts"][0]["amount"],226.796,places=2)
+        p.get_by_role("button",name="Log as eaten").click()
+        result=p.evaluate("""() => {const plan=currentPlans201()[0], food=log().customFoods.find(f=>f.id==='plan_'+plan.id);
+          S.trackedNutrients=['sodium'];const sodium=dailyExtraNutrients().reduce((n,f)=>n+(f.sodium||0),0);
+          const rib=plan.parts[0];S.pantry201={'ribeye|oz':{name:'Ribeye',amount:4,unit:'oz'}};
+          const need=required201([plan,{...plan,servings:2}]).find(p=>p.name==='Ribeye');
+          return [food.c,sodium,need.amount-stock201(need)];}""")
+        self.assertEqual(result[0],calories)
+        self.assertGreater(result[1],0)
+        self.assertAlmostEqual(result[2],20*28.349523125,places=2)
+
+    def test_daily_nutrients_from_consumed_servings(self):
+        self.open("nutrition")
+        results=self.page.evaluate("""() => {
+          const slot=trackerSlots().find(s=>s[1]==='breakfastChoice'),l=log();
+          l[slot[1]]=slot[4];l[slot[2]]=true;
+          const first=dailyExtraNutrients().find(f=>f.name===slot[3][0][0]);
+          l.labelNutrients={[slot[2]]:{sodium:0}};
+          l.customFoods=[{id:'coffee',name:'Coffee',portion:'8 fl oz'},{id:'later',name:'Coffee',portion:'16 fl oz'}];
+          l.custom_coffee=true;S.trackedNutrients=['sodium','caffeine'];
+          const rows=dailyExtraNutrients();
+          return [first.sodium,rows.map(f=>[f.name,f.sodium,f.caffeine]),nutrientTotal(rows,'caffeine')];
+        }""")
+        self.assertGreater(results[0],0)
+        self.assertEqual(len(results[1]),2)
+        self.assertEqual(results[1][0][1],0)
+        self.assertGreater(results[1][1][2],30)
+        self.assertNotIn('unreported',results[2])
+
+    def test_filter_meal_suggestions_by_multiple_nutrients(self):
+        p=self.page;self.open("nutrition")
+        p.locator(".rb-foodrow").first.click()
+        box=p.locator(".meal-picker")
+        box.get_by_text("Search by nutrition",exact=True).click()
+        box.get_by_label("Protein (g)").fill("25")
+        box.get_by_label("Fiber (g)").fill("5")
+        options=p.get_by_label("Meal choice",exact=True).locator("option").all_text_contents()
+        self.assertTrue(options)
+        import re
+        for text in options:
+            self.assertGreaterEqual(float(re.search(r"([\d.]+) g protein",text)[1]),25)
+            self.assertGreaterEqual(float(re.search(r"([\d.]+) g fiber",text)[1]),5)
+        box.get_by_label("Protein (g)").fill("9999")
+        expect(p.get_by_label("Meal choice",exact=True)).to_contain_text("No meals meet")
+
+    def test_checked_workouts_update_cardio_without_doubling_timer(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        self.open("training")
+        p.evaluate("""S.startDate='2026-11-30';S.week=2;S.day=0;S.profile14={...S.profile14,weight:160};
+          log().workout14=[['Dumbbell Bench press','3 × 10','15 lb'],['Dumbbell Fly','3 × 10',''],['Dumbbell Incline press','3 × 10','']];
+          save();render()""")
+        check=p.locator(".rb-exrow input[type=checkbox]")
+        calories=p.locator(".exercise-cardio-summary .cardio-glance-metric b").nth(1)
+        check.nth(0).check()
+        expect(calories).to_have_text("~17")
+        check.nth(1).check();check.nth(2).check()
+        expect(calories).to_have_text("~46")
+        self.capture("checked-workout-calories")
+        p.evaluate("""const end=Date.now();const id='fixture-timer';
+          S.nxSessions={[key()]:{status:'paused',names:dayRoutine(S.day).map(r=>r[0]),energyId:id,elapsed:28}};
+          S.liftingIntervals32=[{source:'lifting',workoutId:id,name:'Weight lifting',start:end-28000,minutes:28/60,calories:1.48,estimated:true}];
+          save();render()""")
+        expect(calories).to_have_text("~46")
+        p.locator(".rb-tabs").get_by_role("button",name="Cardio",exact=True).click()
+        card=p.locator('[data-card="Cardio & sports"]')
+        expect(card.locator(".cardio-glance-metric b").nth(1)).to_have_text("~46")
+        self.capture("cardio-today-calories")
+        self.main_tab("Home")
+        expect(p.locator(".cardio-home-button .cardio-glance-metric b").nth(1)).to_have_text("~46")
+        self.main_tab("Training")
+        p.locator(".rb-tabs").get_by_role("button",name="Today",exact=True).click()
+        check.nth(2).uncheck()
+        expect(calories).to_have_text("~29")
+        p.reload();expect(calories).to_have_text("~29")
+        p.evaluate("""S.cardioSessions=[{id:'watch',source:'health',name:'Strength training',type:45,
+         start:Date.now()-20*60000,minutes:20,calories:100,link:{week:2,day:0}}];save();render()""")
+        expect(calories).to_have_text("100")
+        p.locator(".action-plate").filter(has_text="workout").first.click()
+        expect(p.locator("[data-lifting-calories]")).to_have_text("100 burned calories")
+
+    def test_checked_exercise_archive_dates_and_reset(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        self.open("training")
+        p.evaluate("""S.startDate='2026-11-30';S.week=2;S.day=0;S.profile14={...S.profile14,weight:160};
+          S.logs={'2-0':{workout14:[['Plank','2 × 30 sec','']],done0:true,savedWorkouts32:{other:{fields:{workout14:[['Bench press','3 × 10','']],done0:true}}}},
+          '1-6':{workout14:[['Bench press','3 × 10','']],done0:true}};save();render()""")
+        tracker=p.locator(".exercise-cardio-summary .cardio-glance-metric b").nth(1)
+        expect(tracker).to_have_text("~24")
+        self.main_tab("Home");p.get_by_role("button",name="Settings",exact=True).click()
+        p.once("dialog",lambda dialog:dialog.accept());p.get_by_role("button",name="Reset cardio",exact=True).click()
+        p.reload();self.main_tab("Training")
+        expect(tracker).to_have_text("0")
+        check=p.locator(".rb-exrow input[type=checkbox]").first
+        check.uncheck();p.clock.fast_forward(1000);check.check()
+        expect(tracker).to_have_text("~6")
 
     def test_lifting_energy_and_cardio_reset(self):
         self.open("training")
@@ -2245,9 +2364,9 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("currentPlans201().length"),0)
         search.fill("french toast")
         result=form.locator(".meal-search-results button").first
-        chosen=result.inner_text()
+        chosen=result.inner_text().splitlines()[0]
         result.click()
-        expect(form.get_by_role("combobox",name="Meal",exact=True).locator("option:checked")).to_have_text(chosen)
+        expect(form.get_by_role("combobox",name="Meal",exact=True).locator("option:checked")).to_contain_text(chosen)
         form.get_by_label("Servings").fill("2")
         form.get_by_role("button",name="Add meal").click()
         self.assertEqual(p.evaluate("currentPlans201().map(p=>[p.name,p.servings])"),[[chosen,2]])
