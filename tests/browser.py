@@ -445,6 +445,51 @@ class MobileTests(unittest.TestCase):
         p.reload()
         expect(water).to_contain_text("473 mL")
 
+    def test_quick_entries_add_to_existing_day(self):
+        self.open()
+        p=self.page
+        p.evaluate("""() => {
+          const id='nexus_quick_intake';
+          log().customFoods=[{id,name:'Quick intake',time:'Dashboard',c:240,p:12,f:0,carb:0,fat:0}];
+          log()['custom_'+id]=true;save();render();
+        }""")
+        tracker=p.get_by_role("button",name="Track calories",exact=True)
+        amount=p.get_by_label("Amount to add")
+        submit=p.get_by_role("button",name="Save entry",exact=True)
+        tracker.click()
+        expect(amount).to_have_value("")
+        expect(p.locator(".tracker-summary")).to_contain_text("240 calories consumed")
+        for invalid in ["","0","-1"]:
+            amount.fill(invalid)
+            expect(submit).to_be_disabled()
+        amount.fill("100")
+        p.evaluate("window.originalSave=save; save=()=>false; void 0")
+        submit.click()
+        expect(p.get_by_role("status").filter(has_text="Could not save")).to_be_visible()
+        self.assertEqual(p.evaluate("log().customFoods.length"),1)
+        p.evaluate("save=window.originalSave; void 0")
+        submit.click()
+        expect(p.locator(".tracker-receipt")).to_have_text("Added 100 calories · daily total 340 calories")
+        self.main_tab("Training")
+        tracker.click()
+        expect(amount).to_have_value("")
+        amount.fill("100")
+        submit.click()
+        expect(tracker).to_contain_text("440")
+        p.get_by_role("button",name="Track protein",exact=True).click()
+        amount.fill("7.5")
+        submit.click()
+        p.reload()
+        self.assertEqual(p.evaluate("total201().totals"),[440,19.5,0,0,0])
+        self.assertEqual(p.evaluate("new Set(log().customFoods.map(x=>x.id)).size"),4)
+        tracker.click()
+        expect(amount).to_have_value("")
+        self.capture("add-quick-entry")
+        p.get_by_role("button",name="View food log").click()
+        rows=p.locator('[data-card="Consumed foods"] p')
+        expect(rows.filter(has_text="Quick calories · 100 calories")).to_have_count(2)
+        expect(rows.filter(has_text="Quick protein · 7.5 g")).to_have_count(1)
+
     def test_dashboard_and_navigation(self):
         self.open()
         p = self.page
@@ -452,9 +497,9 @@ class MobileTests(unittest.TestCase):
         values = [("calories", 100), ("protein", 12), ("fiber", 2), ("carbs", 30), ("fat", 4)]
         for name, value in values:
             p.get_by_role("button", name="Track " + name, exact=True).click()
-            p.get_by_label("Quick entry").fill(str(value))
+            p.get_by_label("Amount to add").fill(str(value))
             p.get_by_role("button", name="Save entry").click()
-            expect(p.locator(".tracker-receipt")).to_contain_text("saved · daily total")
+            expect(p.locator(".tracker-receipt")).to_contain_text("Added "+str(value))
         self.assertEqual(p.evaluate("total201().totals"), [100, 12, 2, 30, 4])
         p.get_by_role("button", name="Track water").click()
         p.locator(".asc11-dialog [data-n='0.5']").click()
@@ -468,7 +513,7 @@ class MobileTests(unittest.TestCase):
         p.locator(".asc11-dialog [data-close]").click()
         p.reload()
         self.assertEqual(p.evaluate("log().water"), .25)
-        self.assertEqual(p.evaluate("log().customFoods.length"), 1)
+        self.assertEqual(p.evaluate("log().customFoods.length"), len(values))
         self.main_tab("Training")
         p.locator(".rb-tabs").get_by_text("Week", exact=True).click()
         p.get_by_text("Edit weekly routine").click()
@@ -579,6 +624,7 @@ class MobileTests(unittest.TestCase):
 
     def test_device_calendar_rollover_and_open_editor(self):
         p=self.page
+        p.set_default_timeout(20000)
         self.context.new_cdp_session(p).send("Emulation.setTimezoneOverride",{"timezoneId":"America/Los_Angeles"})
         p.clock.install(time="2026-12-07T07:59:30Z")
         self.open("nutrition")
@@ -595,7 +641,7 @@ class MobileTests(unittest.TestCase):
         p.get_by_label("Training day").select_option("4")
         p.evaluate("dispatchEvent(new Event('chamberresume'))")
         self.assertEqual(p.evaluate("S.day"),4)
-        p.reload()
+        p.reload(wait_until="domcontentloaded")
         self.assertEqual(p.evaluate("[S.week,S.day]"),[2,0])
         self.assertEqual(p.get_by_label("Training day").input_value(),"0")
         p.clock.set_system_time("2026-12-09T12:00:00Z")
@@ -724,7 +770,7 @@ class MobileTests(unittest.TestCase):
         self.main_tab("Home")
         check("90%",[20,20,10,20,20])
         p.get_by_role("button",name="Track protein",exact=True).click()
-        p.get_by_label("Quick entry").fill(str(p.evaluate("lows()[1]/2")))
+        p.get_by_label("Amount to add").fill(str(p.evaluate("lows()[1]/2")))
         p.get_by_role("button",name="Save entry",exact=True).click()
         check("100%",[20]*5)
         meter.click()
@@ -733,8 +779,24 @@ class MobileTests(unittest.TestCase):
         checks.last.uncheck()
         check("98%",[17.5,20,20,20,20])
         checks.last.check()
-        p.evaluate("log().water=waterGoal()*0.999;save();render()")
+        p.evaluate("S.units16={...S.units16,water:'fl oz'};log().water=0;save();render()")
+        water=p.get_by_role("button",name="Track water",exact=True)
+        hydration=p.get_by_role("dialog",name="Hydration")
+        def add_water(amount):
+            water.click()
+            hydration.locator("input").fill(amount)
+            hydration.get_by_role("button",name="Save entry").click()
+            hydration.get_by_role("button",name="Close").click()
+        add_water("101.43")
+        expect(water).to_contain_text("Goal 101.44 fl oz")
         expect(meter.locator(".meter-percent")).to_have_text("99%")
+        add_water("0.01")
+        check("100%",[20]*5)
+        self.main_tab("Home")
+        check("100%",[20]*5)
+        expect(water.locator(".metric-percent")).to_have_text("100%")
+        self.main_tab("Training")
+        self.capture("training-water-goal")
         p.get_by_label("Training day").select_option("1")
         check("0%",[0]*5)
         p.get_by_label("Training day").select_option("2")
@@ -745,7 +807,7 @@ class MobileTests(unittest.TestCase):
         check("100%",[25]*4)
         p.get_by_label("Training day").select_option("0")
         p.reload()
-        expect(meter.locator(".meter-percent")).to_have_text("99%")
+        expect(meter.locator(".meter-percent")).to_have_text("100%")
         meter.click()
         expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Week")
 
@@ -1130,6 +1192,26 @@ class MobileTests(unittest.TestCase):
         expect(page.locator(".friend-profile")).to_contain_text("1,100")
         expect(page.locator(".friend-stats")).to_contain_text("Completed workouts")
         self.capture("35-friend-profile")
+        # My stats use the workout saved on this device, even before the next sync.
+        page.evaluate("""() => {
+          S.week=2; S.day=0;
+          dayRoutine(0,2).forEach((_,i)=>{log()['done'+i]=true;});save();
+        }""")
+        self.context.set_offline(True)
+        own=page.get_by_role("button",name="View my stats")
+        own.locator("img.friend-avatar").click()
+        detail=page.locator(".friend-profile")
+        expect(detail.get_by_role("heading",name="Vegeta")).to_be_visible()
+        self.assertEqual(detail.locator(".friend-stats strong").all_text_contents(),["100","1","2","1"])
+        expect(detail).to_contain_text("400 XP to level 2")
+        expect(detail.get_by_role("button",name="Remove friend")).to_have_count(0)
+        expect(detail.get_by_role("button",name="Zoom Vegeta’s portrait · Majin Vegeta")).to_be_visible()
+        detail.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        self.capture("my-training-stats")
+        self.context.set_offline(False)
+        page.get_by_role("button",name="Back to friends").click()
+        own.get_by_text("Vegeta",exact=True).click()
+        expect(detail.get_by_role("heading",name="Vegeta")).to_be_visible()
         page.get_by_role("button",name="Back to friends").click()
         people[0]["xp"]=1600
         page.get_by_role("button",name="Refresh",exact=True).click()

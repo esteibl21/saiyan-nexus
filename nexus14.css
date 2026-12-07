@@ -726,7 +726,8 @@ html[data-android] #rb-dialog {padding-top:max(8px,var(--chamber-cutout-top, 0px
 .friend-field{display:grid;gap:5px;margin:8px 0;font-weight:600}.friend-editor .friend-avatar{display:block;margin:8px 0}
 .friend-avatar{width:44px;height:44px;object-fit:cover;object-position:center 25%;border-radius:7px;border:1px solid #c6a36d;background:#172237}
 .friends-panel .friend-row,.friend-self,.friend-request{display:flex;gap:10px;align-items:center;width:100%;padding:7px 9px;margin:5px 0;text-align:left;background:#0c1b2c;border:1px solid #50627a;border-radius:8px}
-.friend-row .friend-name,.friend-self>strong,.friend-request>strong{flex:1;min-width:0;overflow-wrap:anywhere}.friend-name strong,.friend-name small,.friend-note,.friend-profile>small{display:block}
+.friend-row .friend-name,.friend-self .friend-name,.friend-request>strong{flex:1;min-width:0;overflow-wrap:anywhere}.friend-name strong,.friend-name small,.friend-note,.friend-profile>small{display:block}
+.friend-self .friend-name small{color:#f4cc7e}.friend-self .friend-avatar{flex:none}
 .friend-note,.friends-status{font:14px/1.45 system-ui;color:#c9d4e2;margin:9px 0}.friends-status:empty{display:none}
 .friend-profile{margin:10px 0}.friend-profile>.friend-avatar{display:block;width:68px;height:68px;margin-top:12px}
 .friend-profile>progress{display:block;width:100%;accent-color:#edb844}.friend-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}

@@ -30,6 +30,7 @@ window.ChamberFriends = (() => {
     pic.src=form.image;pic.alt='';number.setAttribute('aria-hidden','true');frame.append(pic,number);return frame;
   }
   const key='friends-v1';
+  const myProfile=Symbol('my profile');
   function load(){try{return JSON.parse(chamberStorage.getItem(key))||{};}catch{return {};}}
   let local=load(), host=null, details='', statusText='', lastCheck=0, timer, chain=Promise.resolve();
   let options, edit=false, adding=false, sharedCode='', inviteText='', waitForClose=null;
@@ -294,16 +295,18 @@ window.ChamberFriends = (() => {
     if(!host?.isConnected || edit)return;
     const area=host.querySelector('.friend-list');if(!area)return;
     area.replaceChildren();
-    const roster=state(), p=roster.friends.find(f=>f.id===details);
+    const roster=state(), mine=details===myProfile, p=mine?profile():roster.friends.find(f=>f.id===details);
     if(p){
       const summary=node('div','friend-profile'), form=rank(p.xp), grid=node('div','friend-stats');
-      summary.append(button('Back to friends',()=>{details='';renderList();}),portraitButton(p.icon,p.name,p.crop),node('h3','',p.name),
+      const saveCrop=mine?crop=>{store({...local,crop});render();schedule(true);}:undefined;
+      summary.append(button('Back to friends',()=>{details='';renderList();if(mine)host.querySelector('.friend-self .friend-open')?.focus();}),portraitButton(p.icon,p.name,p.crop,saveCrop),node('h3','',p.name),
         badge(p.xp),node('p','',form.name+' · Level '+form.level));
       for(const [label,value] of [['Total XP',p.xp],['Completed workouts',p.workouts],['Program week',p.week],['Workouts this week',p.thisWeek]]){
         const stat=node('div');stat.append(node('strong','',value.toLocaleString()),node('small','',label));grid.append(stat);
       }
       const meter=node('progress');meter.max=500;meter.value=p.xp%500;meter.setAttribute('aria-label','XP toward next level');
-      summary.append(grid,meter,node('small','',(500-p.xp%500)+' XP to level '+(form.level+1)),
+      summary.append(grid,meter,node('small','',(500-p.xp%500)+' XP to level '+(form.level+1)));
+      if(!mine)summary.append(
         node('small','friend-note','Progress updated '+new Date(p.updated).toLocaleString()),
         button('Remove friend',e=>{if(confirm('Remove '+p.name+' and stop sharing progress?'))remove(p.id)(e);}));
       area.append(summary);return;
@@ -402,7 +405,13 @@ window.ChamberFriends = (() => {
     if(!local.enabled||edit){host.append(status,editProfile());}
     else{
       const me=profile(),head=node('div','friend-self');
-      head.append(portraitButton(me.icon,me.name,local.crop,crop=>{store({...local,crop});render();schedule(true);}),node('strong','',me.name),badge(me.xp),button('Edit profile',()=>{edit=true;render();}));
+      const open=button('',()=>{
+        details=myProfile;renderList();host.querySelector('.friend-profile button')?.focus();
+      },'friend-open');
+      open.setAttribute('aria-label','View my stats');
+      const name=node('span','friend-name');name.append(node('strong','',me.name),node('small','','View my stats ›'));
+      open.append(avatar(me.icon,me.crop),name,badge(me.xp));
+      head.append(open,button('Edit profile',()=>{edit=true;render();}));
       host.append(head);connections();host.append(status,node('div','friend-list'));renderList();
       const manage=node('details','friend-manage');manage.append(node('summary','','Sharing settings'));
       manage.append(button('Turn off sharing',e=>{

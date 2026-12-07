@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.29
+
+- Tap your name or portrait under Friends → Training partners to see your rank, XP, completed workouts, program week, and workouts this week.
+- Home and Training count a goal as met when the logged amount reaches the displayed target. Logging 101.44 fl oz against a 101.44 fl oz water goal now fills its share of the daily bar.
+- Each quick calorie, protein, fiber, carb, or fat entry adds to the selected day’s total and appears separately in the food log. The tracker opens with an empty amount field and confirms the amount added.
+
 ## Android 1.4.28
 
 - Home and Today’s training share a daily progress bar. Workout, calories, protein, fiber, and water fill it in their own colors. Each goal has an equal share, and recovery days use the nutrition and water goals.
