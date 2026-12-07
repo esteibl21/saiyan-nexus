@@ -76,7 +76,7 @@ window.ChamberCardio = (() => {
     merged.calories=calories?.calories??null;merged.estimated=Boolean(calories?.estimated);
     return merged;
   }
-  function saveRow(row) {
+  function saveRow(row,automatic=false) {
     const rows=all(),prior=rows.find(r=>sameId(r,row.id));
     if(prior && row.source==='manual' && prior.source==='manual'){persist(rows.map(r=>r===prior?row:r));return true;}
     const overlaps=rows.filter(r=>r!==prior && (r.source!=='manual'||row.source!=='manual') && overlapMinutes(r,row)>0.02);
@@ -85,6 +85,7 @@ window.ChamberCardio = (() => {
     const existing=candidates[0];
     const close=candidates.length===1 && (prior||overlapMinutes(existing,row)>=.8*Math.max(existing.minutes,row.minutes));
     if(!close){
+      if(automatic)return false;
       const names=candidates.map(r=>r.name+' ('+number(r.minutes,1)+' min)').join(', ');
       if(!confirm('This overlaps '+names+'. Use '+row.name+' ('+number(row.minutes,1)+' min) for this time instead? Cancel keeps the existing log.'))return false;
     }
@@ -104,7 +105,7 @@ window.ChamberCardio = (() => {
     if(row.meters!=null) result.push(number(row.meters/metersPer(distanceUnit()),2)+' '+distanceUnit());
     return result.join(' · ');
   }
-  function ui({el,btn,card,weightLb,refresh}) {
+  function ui({el,btn,card,weightLb,refresh,watchUpdated,watchLink}) {
     function field(label,control) {
       const wrap=el('label','cardio-field');
       control.setAttribute('aria-label',label);
@@ -221,6 +222,7 @@ window.ChamberCardio = (() => {
       const st=readings('phoneSteps');
       S.cardioRecording={id:crypto.randomUUID(),name,effort,link,start:Date.now(),baseSteps:st.enabled?st.total:null};
       if(!save()){delete S.cardioRecording;throw Error('Could not start the recording on this device.');}
+      window.ChamberNative?.autoHeart?.(S.cardioRecording.id);
     }
     function recordingPanel(link,onSaved) {
       const container=el('div','cardio-recorder'),rec=S.cardioRecording;
@@ -334,15 +336,61 @@ window.ChamberCardio = (() => {
         }catch(error){status.textContent=error.message;}
       };
     }
+    const healthId=item=>'health:'+item.origin+':'+item.id;
+    async function watchRow(item,link){
+      const {workout:w}=await request('workout',item.id);
+      if(w.id!==item.id || w.origin!==item.origin || !Number.isFinite(w.start) || !(w.end>w.start))
+        throw Error('Could not match this workout. Refresh and try again.');
+      const id=healthId(w),prior=all().find(r=>sameId(r,id));
+      return {id,source:'health',sourceLabel:w.source,name:titleFor(w),start:w.start,minutes:(w.end-w.start)/60000,
+        calories:w.calories??null,avgHr:w.avgHr??null,maxHr:w.maxHr??null,steps:w.steps??null,meters:w.meters??null,
+        modified:w.modified,checked:Date.now(),link:link||prior?.link||null};
+    }
+    let syncing=false,lastAttempt=0,syncMessage='';
+    function syncStatus(message){
+      syncMessage=message;
+      for(const node of document.querySelectorAll('.watch-sync-status'))node.textContent=message;
+    }
+    async function syncWatch(items){
+      if(syncing || document.hidden || nativeStatus()!=='connected' || (!items && Date.now()-lastAttempt<15000))return;
+      syncing=true;lastAttempt=Date.now();
+      const profile=S;let changed=false,review=false;
+      try{
+        const rows=items || (await request('list')).rows;
+        for(const item of rows){
+          if(document.hidden || S!==profile || nativeStatus()!=='connected')break;
+          if(!item?.id || !item.origin || !(item.end>item.start))continue;
+          const id=healthId(item),known=all().find(r=>sameId(r,id));
+          if(!known && S.cardioIgnored?.includes(id))continue;
+          // A watch can write its pulse and calorie samples after the session itself.
+          const recent=Date.now()-item.end<86400000,interval=recent?300000:86400000;
+          if(known && known.modified===item.modified && Date.now()-(known.checked||0)<interval)continue;
+          const row=await watchRow(item,null);
+          if(S!==profile || (!all().some(r=>sameId(r,id)) && S.cardioIgnored?.includes(id)))continue;
+          // Keep any existing workout link when merging a matching local recording.
+          if(!row.link && !all().some(r=>r.link && overlapMinutes(r,row)>0))row.link=watchLink(row.start);
+          if(saveRow(row,true))changed=true;else review=true;
+        }
+        syncStatus(review?'Watch sync ready. Review overlapping sessions in Import watch workout.':'Watch sync on · '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',hour12:true}));
+      }catch{syncStatus('Watch sync will retry. Check Health Connect access if workouts are missing.');}
+      finally{syncing=false;if(changed)watchUpdated();}
+    }
+    const visibleSync=()=>{if(!document.hidden)syncWatch();};
+    window.addEventListener('chamberresume',visibleSync);
+    document.addEventListener('visibilitychange',visibleSync);
+    window.addEventListener('focus',visibleSync);
+    setTimeout(visibleSync,200);
+    setInterval(visibleSync,300000);
     function chooseWatch(link,onSaved=refresh) {
       const {d,area}=modal('Watch & phone workouts'),status=statusNode(),list=el('div','cardio-form');
       const reload=btn('Refresh workouts',()=>load('list'));
       const permissions=btn('Health Connect permissions',()=>ChamberNative.cardioRequest(0,'settings',''));
-      area.append(el('p','','Record a workout on your phone or watch and let its fitness app share exercise with Health Connect. Choose a session from the last four weeks.'),status,list,reload,permissions);
+      area.append(el('p','','Allow exercise access here and enable Health Connect sharing in your watch’s app. Workouts from the past four weeks sync automatically when Training Chamber is open.'),status,list,reload,permissions);
       async function load(action){
         list.replaceChildren();reload.disabled=true;status.textContent='Reading workouts…';
         try{
           const {rows}=await request(action);
+          if(action==='connect')syncWatch(rows);
           if(!d.open)return;
           status.textContent=rows.length?'Tap a workout to log its recorded measurements.':'No workouts found in the last four weeks. Sync your watch with its phone app, then refresh.';
           for(const item of rows.sort((a,b)=>b.start-a.start)){
@@ -351,12 +399,9 @@ window.ChamberCardio = (() => {
               for(const x of list.children)x.disabled=true;
               reload.disabled=true;status.textContent='Reading measurements…';
               try{
-                const {workout:w}=await request('workout',item.id);
+                const row=await watchRow(item,link);
                 if(!d.open)return;
-                if(w.id!==item.id||w.origin!==item.origin||!Number.isFinite(w.start)||!(w.end>w.start))throw Error('Could not match this workout. Refresh and try again.');
-                const saved=all().find(r=>sameId(r,id));
-                const logged=saveRow({id,source:'health',sourceLabel:w.source,name:titleFor(w),start:w.start,minutes:(w.end-w.start)/60000,
-                  calories:w.calories??null,avgHr:w.avgHr??null,maxHr:w.maxHr??null,steps:w.steps??null,meters:w.meters??null,link:link||saved?.link||null});
+                const logged=saveRow(row);
                 if(!logged){status.textContent='Existing workout kept.';return;}
                 d.close();onSaved();
               }catch(error){status.textContent=error.message;}
@@ -433,7 +478,10 @@ window.ChamberCardio = (() => {
       const actions=el('div','cardio-actions');
       actions.append(btn('Log activity',()=>edit(null),'nx-gold'));
       if(nativeStatus()!=='unavailable')actions.append(btn(nativeStatus()==='connected'?'Import watch workout':'Connect watch or phone',()=>chooseWatch(null)));
-      c.append(actions,recordingPanel(null,refresh));if(nativeStatus()==='unavailable')c.append(el('p','rb-note','Watch import uses Health Connect in the Android app on Android 14 or later.'));
+      c.append(actions,recordingPanel(null,refresh));
+      if(nativeStatus()==='connected')c.append(el('small','watch-sync-status',syncMessage||'Watch sync on · Health Connect'));
+      if(nativeStatus()==='available')c.append(el('small','','Connect once to automatically sync workouts shared by your watch.'));
+      if(nativeStatus()==='unavailable')c.append(el('p','rb-note','Watch import uses Health Connect in the Android app on Android 14 or later.'));
       shell.append(c,stepPanel());
       const history=card('Cardio history',true);
       history.append(el('h2','plate-title','Activity history'));
@@ -445,7 +493,14 @@ window.ChamberCardio = (() => {
         item.append(el('p','',localDate(row.start)+' · '+(row.source==='health'?row.sourceLabel+' via Health Connect':row.source==='recording'?'Recorded in Training Chamber':'Manual log')+(row.link?' · '+contextText(row.link):'')));
         if(row.source==='health' && [row.avgHr,row.calories,row.meters].some(v=>v==null))item.append(el('small','','Only available measurements from the recording app are shown.'));
         if(row.source==='manual')item.append(btn('Edit activity',()=>edit(row.link,refresh,row)));
-        item.append(btn('Remove',()=>{if(confirm('Remove this activity from Training Chamber?')){try{persist(all().filter(x=>x.id!==row.id));refresh();}catch(error){alert(error.message);}}}));
+        item.append(btn('Remove',()=>{
+          if(!confirm('Remove this activity from Training Chamber?'))return;
+          const previous=S.cardioIgnored;
+          const ids=[row.id,...row.aliases||[]].filter(id=>id.startsWith('health:'));
+          if(ids.length)S.cardioIgnored=[...new Set([...previous||[],...ids])];
+          try{persist(all().filter(x=>x.id!==row.id));refresh();}
+          catch(error){S.cardioIgnored=previous;alert(error.message);}
+        }));
         history.append(item);
       }
       shell.append(history);

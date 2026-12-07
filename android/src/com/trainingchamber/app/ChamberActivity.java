@@ -164,6 +164,7 @@ public final class ChamberActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         resumed=true;
+        if(web!=null && appInterfaceReady)web.evaluateJavascript("window.dispatchEvent(new Event('chamberresume'))",null);
         hideSystemBars();
         enterApp();
         if(entrySent && PhoneSteps.allowed(this) && PhoneSteps.prefs(this).getBoolean("wanted",true) && !PhoneSteps.prefs(this).getBoolean("enabled",false))stepTracking(false);
@@ -438,6 +439,7 @@ public final class ChamberActivity extends Activity {
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
         @JavascriptInterface public void pairHeart(String session){runOnUiThread(()->{if(heart==null)heart=new HeartPicker(ChamberActivity.this);heart.pick(session);});}
+        @JavascriptInterface public void autoHeart(String session){runOnUiThread(()->{if(heart==null)heart=new HeartPicker(ChamberActivity.this);heart.autoConnect(session);});}
         @JavascriptInterface public String recordedHeart(String session){return HeartMonitor.snapshot(ChamberActivity.this,session);}
         @JavascriptInterface public void finishHeart(){runOnUiThread(()->{if(heart!=null)heart.close();stopService(new Intent(ChamberActivity.this,HeartMonitor.class));});}
         @JavascriptInterface public String phoneSteps(){return PhoneSteps.snapshot(ChamberActivity.this);}

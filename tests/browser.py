@@ -542,6 +542,60 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(values(row)[2],"135 bpm")
         self.assertGreater(int(values(row)[1].lstrip("~")),150)
 
+    def test_device_calendar_rollover_and_open_editor(self):
+        p=self.page
+        self.context.new_cdp_session(p).send("Emulation.setTimezoneOverride",{"timezoneId":"America/Los_Angeles"})
+        p.clock.install(time="2026-12-07T07:59:30Z")
+        self.open("nutrition")
+        self.assertEqual(p.evaluate("[S.week,S.day,S.startDate]"),[1,6,"2026-11-30"])
+        p.evaluate("log().water=1.5;save()")
+        self.main_tab("Home")
+        p.get_by_label("Change training week and day").click()
+        p.clock.fast_forward(65000)
+        self.assertEqual(p.evaluate("[S.week,S.day]"),[1,6])
+        p.get_by_role("dialog",name="Training week & day").get_by_label("Close").click()
+        p.clock.fast_forward(1200)
+        self.assertEqual(p.evaluate("[S.week,S.day,S.logs['1-6'].water]"),[2,0,1.5])
+        self.main_tab("Training")
+        p.get_by_label("Training day").select_option("4")
+        p.evaluate("dispatchEvent(new Event('chamberresume'))")
+        self.assertEqual(p.evaluate("S.day"),4)
+        p.reload()
+        self.assertEqual(p.evaluate("[S.week,S.day]"),[2,0])
+        self.assertEqual(p.get_by_label("Training day").input_value(),"0")
+        p.clock.set_system_time("2026-12-09T12:00:00Z")
+        p.evaluate("dispatchEvent(new Event('chamberresume'))")
+        self.assertEqual(p.get_by_label("Training day").input_value(),"2")
+        self.assertEqual(p.evaluate("S.logs['1-6'].water"),1.5)
+
+    def test_watch_automatic_sync_and_removal(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        p.add_init_script("""window.watchCalls=[];
+          const start=new Date(2026,11,7,10).getTime();
+          window.workout={id:'paired',origin:'watch.app',title:'Walking',source:'Watch',start,end:start+1200000,modified:1,avgHr:124,calories:110};
+          window.ChamberNative={friendsProof:()=>'',cardioStatus:()=>'connected',autoHeart:id=>window.pairedFor=id,
+            cardioRequest:(id,op)=>{watchCalls.push(op);setTimeout(()=>ChamberCardio.receive({id,...(op==='list'?{rows:[workout]}:{workout})}),5)}};""")
+        self.open()
+        p.wait_for_function("window.watchCalls.includes('workout') && S.cardioSessions?.length===1")
+        self.assertEqual(p.evaluate("[S.cardioSessions[0].link.day,S.cardioSessions[0].avgHr]"),[0,124])
+        p.evaluate("workout.modified=2; workout.calories=140")
+        p.clock.fast_forward(20000)
+        p.evaluate("dispatchEvent(new Event('chamberresume'))")
+        p.wait_for_function("S.cardioSessions.length===1 && S.cardioSessions[0].calories===140")
+        p.locator(".cardio-home-button").click()
+        entry=p.locator(".cardio-history")
+        entry.locator("summary").click()
+        p.once("dialog",lambda d:d.accept())
+        entry.get_by_role("button",name="Remove").click()
+        p.clock.fast_forward(310000)
+        p.wait_for_function("watchCalls.filter(op=>op==='list').length>=3")
+        self.assertEqual(p.evaluate("S.cardioSessions.length"),0)
+        self.assertEqual(p.evaluate("watchCalls.filter(op=>op==='workout').length"),2)
+        p.get_by_role("button",name="Start recording").click()
+        p.get_by_role("button",name="Start session").click()
+        self.assertTrue(p.evaluate("!!S.cardioRecording && pairedFor===S.cardioRecording.id"))
+
     def test_cardio_quick_log_and_active_lifting(self):
         p=self.page
         self.open("training")
@@ -861,7 +915,7 @@ class MobileTests(unittest.TestCase):
         dialog.get_by_role("button",name="Use this day").click()
         expect(screen.locator(".mission")).to_contain_text("Week 2 of 12")
         p.reload()
-        self.assertEqual(p.evaluate("[S.week,S.day]"),[14,0])
+        self.assertTrue(p.evaluate("S.day===chamberProgramDate().day && S.week===Math.max(1,chamberProgramDate().week)"))
         screen.get_by_role("button",name="My plan & tools").click()
         screen.get_by_role("button",name="Theme Studio",exact=True).last.click()
         studio=p.locator(".studio")
@@ -2121,7 +2175,7 @@ class MobileTests(unittest.TestCase):
           await foodPhotoStore201('readwrite',s=>s.put('saved food photo','saved-id'));
           const foreign=await caches.open('other-application');await foreign.put('/other-app/item',new Response('kept'));
         }""")
-        fields=["week","day","logs","templates11","carbGoal","rbThemes","weekPlans201","measure17","units16"]
+        fields=["logs","templates11","carbGoal","rbThemes","weekPlans201","measure17","units16"]
         before=p.evaluate("(keys)=>Object.fromEntries(keys.map(k=>[k,S[k]]))",fields)
         site.unlink();site.symlink_to(ROOT,target_is_directory=True)
         p.evaluate("""async () => {
@@ -2142,7 +2196,7 @@ class MobileTests(unittest.TestCase):
         p.locator("#rb-dock button").nth(1).click()
         p.locator(".muscle-btn").first.click()
         self.assertTrue(p.evaluate("""async()=>{const id=movementId(dayRoutine(S.day)[0][0]);const r=await fetch('demos/'+id+'.webp');return r.ok && (await r.blob()).size>100}"""))
-        self.assertEqual(p.evaluate("log().sets19_1[0].w"),95)
+        self.assertEqual(p.evaluate("S.logs['4-1'].sets19_1[0].w"),95)
 
 
 if __name__ == "__main__":

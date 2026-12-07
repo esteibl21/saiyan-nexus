@@ -115,7 +115,7 @@ final class CardioHealth {
         } catch (PackageManager.NameNotFoundException ignored) { }
         return new JSONObject().put("id",entry.getMetadata().getId()).put("origin",source).put("source",label)
             .put("title",entry.getTitle() == null ? "" : entry.getTitle().toString())
-            .put("type",entry.getExerciseType()).put("start",entry.getStartTime().toEpochMilli())
+            .put("modified",entry.getMetadata().getLastModifiedTime().toEpochMilli()).put("type",entry.getExerciseType()).put("start",entry.getStartTime().toEpochMilli())
             .put("end",entry.getEndTime().toEpochMilli());
     }
     void details(int id, String recordId) {

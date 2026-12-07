@@ -29,6 +29,7 @@ function go(p,push=true){
  view=pageMap[p];render();window.scrollTo(0,0);
 }
 function openSection(section) {
+ if(section==='Today' && (page==='training'||page==='nutrition'))selectDeviceDay();
  sub[page]=section;
  if(tools){go(page);return}
  writeRoute(pageRoute(page));draw();window.scrollTo(0,0);
@@ -543,7 +544,7 @@ function programDay(){
    if(!save()){[S.week,S.day]=previous;preview.textContent='Unable to save the selected day.';return}
    d.remove();render();
  };
- form.append(weekLabel,dayLabel,preview,apply);a.append(form);
+ form.append(weekLabel,dayLabel,preview,apply,btn('Go to today',()=>{d.remove();gravityToday()}));a.append(form);
 }
 function openFriends(){go('friends')}
 let nextMealTimer;
@@ -1073,7 +1074,8 @@ function customWorkoutPlan() {
  drawDay();a.append(form);
 }
 
-const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw()});
+const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw(),watchUpdated:()=>{if(page==='training'&&sub.training==='Cardio'&&!tools&&!q('dialog[open],#rb-dialog'))draw();},
+ watchLink:start=>{const {week,day}=chamberProgramDate(start);return week>0?{week,day,dayName:days[day]+' · '+dayName(day,week)}:null}});
 function workoutCardioLink(){return {week:S.week,day:S.day,dayName:days[S.day]+' · '+dayName(S.day)};}
 function exerciseTracker(){return cardioUI.exerciseTracker(workoutCardioLink(),()=>openSection('Cardio'));}
 window.openExerciseCardio=()=>{
@@ -2477,7 +2479,20 @@ ChamberFriends.init({
 });
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
 render=function(){if(rendering)return;rendering=true;try{if(page!=='friends'||tools)prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
-enablePanelHold();readRoute();
+let deviceDate=new Date().toDateString(),dayTimer;
+function checkDeviceDay(){
+ clearTimeout(dayTimer);
+ const now=new Date(),stamp=now.toDateString(),next=new Date(now);next.setHours(24,0,0,0);
+ // An open log or workout keeps the day it was opened for until it is saved or closed.
+ if(stamp!==deviceDate && !document.hidden && !q('#rb-dialog,.asc11-dialog,dialog[open],#setup13') && !document.activeElement?.matches('input,textarea,select')){
+   deviceDate=stamp;selectDeviceDay();render();
+ }
+ dayTimer=setTimeout(checkDeviceDay,stamp===deviceDate?Math.min(60000,Math.max(100,next-now+50)):1000);
+}
+selectDeviceDay();enablePanelHold();readRoute();checkDeviceDay();
+window.addEventListener('focus',checkDeviceDay);
+window.addEventListener('chamberresume',checkDeviceDay);
+document.addEventListener('visibilitychange',checkDeviceDay);
 window.addEventListener('hashchange', () => {
  const open = q('#rb-dialog');
  if (open) (q('.studio-head .gear', open) || q('button', open))?.click();

@@ -2,6 +2,9 @@
 
 ## Android 1.4.24
 
+- Today follows your phone’s local calendar on launch, at midnight and when you return to the app. Open entries keep their original day while you finish editing.
+- After Health Connect access is granted, recent watch workouts sync on opening and while the app is in use. Starting a recording looks for a paired Bluetooth heart-rate monitor. Duplicate recordings count once, and removing a synced workout keeps it out of future imports.
+
 - Home and the collapsed Cardio row show today’s steps, burned calories, and average workout heart rate. The Home row opens Cardio. Estimates are marked, and overlapping phone and watch workouts count once.
 
 - Meal pictures follow the selected recipe across Home, Nutrition, the food and drink library, and scanner results. Saved food photos take priority. The original pizza and dinner photos stay in place. Small breakfast and shake pictures have higher-resolution versions. Original Cheerios, Honey Nut Cheerios, cereal with milk, and pretzels have their own pictures.
