@@ -117,28 +117,34 @@ final class LaunchScene extends FrameLayout {
         movie.setTransform(transform);
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-    private boolean supportsFullResolution(){
+    private static final String[] MOVIES={".mp4","-hd.mp4","-lite.mp4"};
+    private int preferredMovie(){
+        int tier=2;
         for(MediaCodecInfo codec:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()){
-            if(codec.isEncoder())continue;
+            if(codec.isEncoder()||!codec.isHardwareAccelerated())continue;
             for(String type:codec.getSupportedTypes())if("video/avc".equalsIgnoreCase(type)){
                 try{
-                    if(codec.getCapabilitiesForType(type).getVideoCapabilities()
-                        .areSizeAndRateSupported(3840,1600,24))return true;
+                    MediaCodecInfo.VideoCapabilities video=codec.getCapabilitiesForType(type).getVideoCapabilities();
+                    if(Math.max(getWidth(),getHeight())>1080 && video.areSizeAndRateSupported(3840,1600,60))return 0;
+                    if(video.areSizeAndRateSupported(1920,800,60))tier=1;
                 }catch(IllegalArgumentException ignored){}
             }
         }
-        return false;
+        return tier;
     }
     private void start(SurfaceTexture texture){
         if(finished)return;
         surface=new Surface(texture);
-        startPlayer(!supportsFullResolution());
+        startPlayer(preferredMovie());
     }
-    private void startPlayer(boolean hd){
+    private void startPlayer(int tier){
         if(finished)return;
         AudioAttributes attributes=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build();
-        try(AssetFileDescriptor fd=getContext().getAssets().openFd(path+(hd?"-hd.mp4":".mp4"))){
+        try(AssetFileDescriptor fd=getContext().getAssets().openFd(path+MOVIES[tier])){
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                surface.setFrameRate(tier==2?30f:60f,Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+            }
             player=new MediaPlayer();
             player.setSurface(surface);
             player.setAudioAttributes(attributes);
@@ -148,7 +154,7 @@ final class LaunchScene extends FrameLayout {
                 return false;
             });
             player.setOnCompletionListener(p->finish());
-            player.setOnErrorListener((p,a,b)->{if(p==player)retryOrFinish(hd);return true;});
+            player.setOnErrorListener((p,a,b)->{if(p==player)retryOrFinish(tier);return true;});
             player.setOnPreparedListener(p->{
                 if(finished)return;
                 boolean audible=false;
@@ -165,17 +171,17 @@ final class LaunchScene extends FrameLayout {
                 p.start();
             });
             player.prepareAsync();
-        }catch(IOException|RuntimeException error){retryOrFinish(hd);}
+        }catch(IOException|RuntimeException error){retryOrFinish(tier);}
     }
     private void releasePlayer(){
         if(player!=null){player.release();player=null;}
         if(focus!=null){getContext().getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);focus=null;}
     }
-    private void retryOrFinish(boolean hd){
-        if(hd||finished){finish();return;}
+    private void retryOrFinish(int tier){
+        if(tier+1>=MOVIES.length||finished){finish();return;}
         releasePlayer();
         poster.setVisibility(View.VISIBLE);
-        startPlayer(true);
+        startPlayer(tier+1);
     }
     void finish(){
         if(finished)return;

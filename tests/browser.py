@@ -95,7 +95,7 @@ class MobileTests(unittest.TestCase):
             self.page.get_by_role("button",name="Preview loading screen").click()
             video = self.page.locator(".launch-cinema video")
             self.page.wait_for_function("document.querySelector('.launch-cinema video')?.currentTime > 0.15")
-            self.assertRegex(video.get_attribute("src"),r"launch-"+name+r"(?:-hd)?\.mp4$")
+            self.assertRegex(video.get_attribute("src"),r"launch-"+name+r"(?:-hd|-lite)?\.mp4$")
             self.assertFalse(video.evaluate("v => v.muted"))
             self.page.get_by_role("button",name="Skip",exact=True).click()
             expect(video).to_have_count(0)
@@ -111,6 +111,26 @@ class MobileTests(unittest.TestCase):
         self.page.reload()
         self.assertEqual(self.page.evaluate("JSON.parse(chamberStorage.getItem('launch-options'))"), {"fighter":"gohan","sound":False})
         expect(self.page.locator("#rb-screen")).to_have_attribute("data-page","training")
+
+    def test_loading_scene_matches_decoder_capacity(self):
+        self.open("training")
+        self.page.emulate_media(reduced_motion="no-preference")
+        self.page.get_by_role("button", name="Menu", exact=True).click()
+        self.page.get_by_role("button", name="Screen effects & sound", exact=True).click()
+        self.page.get_by_label("Loading screen", exact=True).select_option("goku")
+        for supported_width, suffix in ((3840,".mp4"),(1920,"-hd.mp4"),(0,"-lite.mp4")):
+            self.page.evaluate("""limit => {
+                Object.defineProperty(window,'devicePixelRatio',{configurable:true,value:4});
+                Object.defineProperty(navigator,'mediaCapabilities',{configurable:true,value:{
+                    decodingInfo:async ({video}) => ({supported:true, powerEfficient:true,
+                        smooth:video.framerate===60 && video.width<=limit})
+                }});
+            }""", supported_width)
+            self.page.get_by_role("button",name="Preview loading screen").click()
+            video = self.page.locator(".launch-cinema video")
+            expect(video).to_have_attribute("src","motion-art/launch-goku"+suffix)
+            self.page.wait_for_function("document.querySelector('.launch-cinema video')?.currentTime > 0")
+            self.page.get_by_role("button",name="Skip",exact=True).click()
 
     def test_trunks_phone_framing(self):
         self.open("home")

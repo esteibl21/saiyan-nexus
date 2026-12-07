@@ -11,6 +11,32 @@ renderer = runpy.run_path(str(SCRIPTS / "render-launch.py"))
 
 
 class MouthRegistration(unittest.TestCase):
+    def test_in_between_motion_and_transformation_cues(self):
+        import hashlib
+        for fighter, (cue, _) in renderer["SCENES"].items():
+            schedule = renderer["EXPOSURES"][fighter]
+            pose_at = renderer["pose_at"]
+            with self.subTest(fighter=fighter):
+                self.assertEqual(pose_at(schedule, cue-0.01), (7,7,0.))
+                self.assertEqual(pose_at(schedule, cue)[:2], (8,9))
+                with Image.open(SCRIPTS / "launch-cels" / (fighter + ".webp")) as atlas:
+                    w, h = atlas.width//8, atlas.height//2
+                    keys = [atlas.crop((i*w,0,(i+1)*w,h)).convert("RGBA") for i in (0,1)]
+                guides = [renderer["pose_guides"](key, renderer["MOUTHS"][fighter][i],
+                                                   renderer["ARM_GUIDES"][fighter][i])
+                          for i, key in enumerate(keys)]
+                transition = renderer["PoseTransition"](*keys, guides)
+                tiles = [np.asarray(key.convert("RGBa")) for key in keys]
+                # With the voice and aura held out of the test, the body alone
+                # must move from one frame to the next within the first hold.
+                samples = []
+                for frame in range(5,12):
+                    first, second, f = pose_at(schedule, frame*24/60)
+                    self.assertEqual((first,second), (0,1))
+                    body = transition.frame(*tiles, f)
+                    samples.append(hashlib.sha256(body.crop((50,190,335,h-28)).tobytes()).digest())
+                self.assertEqual(len(samples), len(set(samples)))
+
     def test_each_voice_level_stays_on_the_painted_mouth(self):
         for fighter, mouths in renderer["MOUTHS"].items():
             with Image.open(SCRIPTS / "launch-cels" / (fighter + ".webp")) as atlas:

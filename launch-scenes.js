@@ -71,6 +71,24 @@ window.ChamberLaunch = (() => {
     tabAudio ||= new Audio('nav-transmission.wav');
     cue(tabAudio);
   }
+  const movieSuffixes = ['.mp4','-hd.mp4','-lite.mp4'];
+  async function preferredMovie() {
+    if (!navigator.mediaCapabilities?.decodingInfo) return 1;
+    const large = Math.max(innerWidth,innerHeight)*(devicePixelRatio||1)>1080;
+    async function capability(width, height, codec, bitrate) {
+      return navigator.mediaCapabilities.decodingInfo({type:'file',video:{
+        contentType:'video/mp4; codecs="avc1.'+codec+'"', width, height, bitrate, framerate:60
+      }});
+    }
+    try {
+      const [full, hd] = await Promise.all([
+        large && capability(3840,1600,'640034',6000000),
+        capability(1920,800,'64002a',3200000)
+      ]);
+      if (full?.supported && full.smooth && full.powerEfficient) return 0;
+      return hd.supported && hd.smooth ? 1 : 2;
+    } catch { return 1; }
+  }
   function play(id, sound, onEntry) {
     if (document.querySelector('.launch-cinema')) return;
     const sheet = document.createElement('dialog');
@@ -115,17 +133,17 @@ window.ChamberLaunch = (() => {
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', finish, {once:true});
     if (still) { timer = setTimeout(finish, 800); return; }
-    let hd = Math.max(window.innerWidth,window.innerHeight)*(window.devicePixelRatio||1)<=1080, retried=false;
+    let tier = 1;
     function watch(){clearTimeout(timer);timer=setTimeout(finish,14500);}
     player.ontimeupdate=player.onplaying=watch;
     function fallback() {
       if (finished) return;
-      if (retried) { finish(); return; }
-      retried=true;hd=!hd;watch();
+      if (++tier >= movieSuffixes.length) { finish(); return; }
+      watch();
       startMovie();
     }
     function startMovie() {
-      const file = prefix + (hd ? '-hd.mp4' : '.mp4');
+      const file = prefix + movieSuffixes[tier];
       player.src = file;
       player.play().catch(async error => {
         if (finished || player.getAttribute('src') !== file || error.name === 'AbortError') return;
@@ -136,7 +154,12 @@ window.ChamberLaunch = (() => {
       });
     }
     player.onerror = fallback;
-    watch();startMovie();
+    watch();
+    Promise.race([preferredMovie(),new Promise(resolve => setTimeout(resolve,250,1))]).then(selected => {
+      if (finished) return;
+      tier = selected;
+      startMovie();
+    });
     unmute.onclick = () => { player.muted = false; unmute.hidden = true; player.play().catch(finish); };
   }
   function settings(parent) {

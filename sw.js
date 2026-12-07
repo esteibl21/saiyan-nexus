@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-9a865a37cc15';
+const release = prefix + '1.4-444053420f6f';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -270,12 +270,16 @@ const FILES = [
   "motion-art/pico.webm",
   "motion-art/teste.webm",
   "motion-art/launch-gohan-hd.mp4",
+  "motion-art/launch-gohan-lite.mp4",
   "motion-art/launch-gohan.mp4",
   "motion-art/launch-goku-hd.mp4",
+  "motion-art/launch-goku-lite.mp4",
   "motion-art/launch-goku.mp4",
   "motion-art/launch-trunks-hd.mp4",
+  "motion-art/launch-trunks-lite.mp4",
   "motion-art/launch-trunks.mp4",
   "motion-art/launch-vegeta-hd.mp4",
+  "motion-art/launch-vegeta-lite.mp4",
   "motion-art/launch-vegeta.mp4",
   "motion-art/buu.webp",
   "motion-art/destructo-disc.webp",

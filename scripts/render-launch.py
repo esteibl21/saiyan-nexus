@@ -1,7 +1,9 @@
 """Render offline loading movies from the registered animation cels and bundled soundtrack.
 Run: python scripts/render-launch.py AUDIO_DIRECTORY OUTPUT_DIRECTORY [goku|vegeta|gohan|trunks]
+Build dependencies: numpy, scipy, Pillow and opencv-python-headless.
 AUDIO_DIRECTORY contains the launch-*.mp4 files. Use a separate output directory.
 """
+from bisect import bisect_right
 import argparse
 import math
 import subprocess
@@ -11,7 +13,8 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-FPS = 24
+CUE_FPS = 24  # The original exposure sheet and audio analysis clock.
+FPS = 60
 WIDTH, HEIGHT = 3840, 1600
 # Transformation cue and total frame count on each recording's timeline.
 SCENES = {"goku": (146, 219), "vegeta": (155, 209), "gohan": (169, 274), "trunks": (128, 201)}
@@ -35,7 +38,7 @@ def energy_track(movie, count):
     vowel = spectrum[:,10:105].sum(axis=1)
     voice = normalize(np.log1p(vowel)) * np.clip(vowel/(spectrum[:,2:220].sum(axis=1)+1e-8)*2.1,0,1)
     voice = np.convolve(np.pad(voice,(1,1),mode='edge'),[.18,.66,.16],mode='valid')
-    return power, np.rint(np.clip((voice-.10)/.83,0,1)*6).astype(int)
+    return power, np.clip((voice-.10)/.83,0,1)*3
 
 
 # The sixteen cels per fighter share a boot-registered grid. Both boots
@@ -131,16 +134,182 @@ def speaking_cel(tile, mouth, opening):
     return result
 
 
-def registered_cel(atlas, index, who, opening):
-    col,row=index%8,index//8
-    tile_height=atlas.height//2
-    tile=atlas.crop((col*384,row*tile_height,(col+1)*384,(row+1)*tile_height))
-    tile=speaking_cel(tile,MOUTHS[who][index],opening)
-    # One uniform scale for every cel of a fighter, including the transformed
-    # form. All movement of knees, shoulders, hair and hands is in the drawing.
-    scale=2.23 if who=="trunks" else 2.32
-    tile=tile.resize((round(384*scale),round(tile_height*scale)),Image.Resampling.LANCZOS)
-    return tile
+def sample_clock(track, tick):
+    left = min(int(tick), len(track)-1)
+    right = min(left+1, len(track)-1)
+    return track[left] + (track[right]-track[left])*(tick-left)
+
+
+def pose_at(schedule, tick):
+    pos = bisect_right(schedule, (tick, math.inf))-1
+    start, first = schedule[pos]
+    if pos == len(schedule)-1:
+        return first, first, 0.
+    end, second = schedule[pos+1]
+    if second == 8:  # Keep the change of form on the flash.
+        return first, first, 0.
+    fraction = (tick-start)/(end-start)
+    # Ease briefly into each drawing without stalling at either end.
+    ease = fraction*fraction*(3-2*fraction)
+    return first, second, .55*fraction + .45*ease
+
+
+# Fist centers, near elbow and shoulder-line height in individual drawings.
+ARM_GUIDES = {
+    "goku": [(129,306,262,306,128,260,173), (123,305,267,302,122,259,174), (124,309,264,308,120,268,189), (128,302,266,299,118,260,189),
+              (141,274,249,274,118,251,202), (132,269,258,269,114,244,191), (136,262,250,259,112,247,182), (136,259,249,259,112,244,179),
+              (88,221,297,221,105,209,151), (92,223,294,221,111,209,149), (82,221,303,221,105,209,151), (78,217,308,217,100,203,148),
+              (102,306,282,308,108,272,154), (108,302,285,302,105,268,154), (116,315,272,315,120,275,161), (120,309,268,312,122,277,162)],
+    "vegeta": [(114,299,270,299,122,247,162), (112,290,278,289,120,247,160), (114,299,270,297,118,256,166), (117,275,264,274,111,242,166),
+                (136,265,249,260,117,244,184), (142,254,246,251,110,224,169), (104,256,274,254,122,239,164), (147,245,243,242,116,229,156),
+                (92,230,298,229,118,214,140), (90,230,291,229,117,212,139), (72,226,342,221,102,208,139), (69,223,320,220,100,206,138),
+                (64,296,303,294,108,271,146), (66,296,315,294,116,269,144), (62,302,321,300,99,275,154), (66,302,324,300,110,275,157)],
+    "gohan": [(122,308,262,308,126,262,158), (111,303,266,302,118,254,156), (120,315,268,315,122,274,175), (111,281,256,286,105,256,171),
+               (147,277,243,277,129,259,160), (130,257,250,260,111,242,158), (138,266,252,265,130,242,154), (129,245,246,245,118,227,153),
+               (81,263,308,263,116,235,137), (76,250,304,248,116,233,133), (82,247,303,248,116,230,140), (76,244,306,236,111,227,138),
+               (93,278,288,280,117,244,155), (84,256,294,256,111,235,151), (116,308,270,308,118,269,163), (105,296,278,297,108,260,161)],
+    "trunks": [(130,266,258,266,122,227,128), (117,266,268,265,116,226,127), (135,289,260,287,124,244,142), (123,277,262,275,116,232,138),
+                (136,229,260,229,116,205,145), (122,229,264,227,110,203,136), (92,220,302,221,118,212,121), (84,214,302,214,118,205,121),
+                (90,233,298,232,116,223,117), (90,223,297,223,116,214,117), (69,224,314,226,105,211,126), (70,218,312,218,100,211,124),
+                (105,256,276,253,116,238,130), (102,254,282,253,114,229,129), (117,274,270,275,120,250,134), (106,269,272,272,111,244,133)],
+}
+
+
+def pose_guides(tile, mouth, arms):
+    """Pin the features that change silhouette or overlap in a raised-fist pose."""
+    w, h = tile.size
+    l, r, u, b = mouth
+    head = (l+r)/2
+    lx, ly, rx, ry, elbow_x, elbow_y, shoulder = arms
+    centre = (lx+rx)/2
+    eyes = u - (7 if b-u > 10 else 12)
+    crown = tile.getchannel("A").crop((int(head)-24,0,int(head)+25,h)).getbbox()[1]
+    elbows = [(elbow_x,elbow_y), (2*centre-elbow_x,elbow_y)]
+    fists = [(lx,ly), (rx,ry)]
+    points = [(0,0),(w-1,0),(0,h-1),(w-1,h-1),
+              (head,crown+5), (head-20, eyes), (head+20, eyes),
+              (head,eyes), (l,u), (r,u), (head,b+8),
+              (centre-38,shoulder), (centre+38,shoulder),
+              *elbows, *fists, (centre, shoulder+85),
+              (95,h*.86),(w-95,h*.86),(w/2,h-4)]
+    for fist, elbow in zip(fists, elbows):
+        direction = np.subtract(elbow, fist)
+        wrist = fist + direction * min(.55, 15/max(1,np.linalg.norm(direction)))
+        points.append(tuple(wrist))
+    return np.array(points, dtype=np.float32)
+
+
+def registered_mesh(guides):
+    from scipy.spatial import Delaunay
+    guides = np.asarray(guides)
+    # A bent arm can cross the diagonal chosen for a straight arm. Require
+    # positive triangle area for the whole movement, including between keys.
+    # If the elbow turns through the wrist, track the fist and let flow supply
+    # the elbow detail for just that transition.
+    for points in (guides, np.delete(guides,[13,14,21,22],axis=1)):
+        start, end = points
+        for t in (.5,.25,.75,0.,1.):
+            tri = Delaunay(start*(1-t)+end*t).simplices
+            def area(p):
+                a, b, c = p[tri].transpose(1,0,2)
+                x, y = b-a, c-a
+                return x[:,0]*y[:,1]-x[:,1]*y[:,0]
+            initial, final = area(start), area(end)
+            # Signed area is quadratic in time for linearly moving vertices.
+            curve = 2*(initial + final - 2*area((start+end)/2))
+            slope = final-initial-curve
+            at = np.clip(-slope / (2*np.maximum(curve, 1e-5)), 0, 1)
+            minimum = np.minimum(np.minimum(initial, final), initial+at*(slope+at*curve))
+            if np.all(minimum > .01):
+                return points, tri
+    raise ValueError("Unable to register pose without folding its outline")
+
+
+def map_triangles(grid, triangles, points, target):
+    """Backward map with the same triangle topology throughout one transition."""
+    import cv2
+    coords = grid.copy()
+    for tri in triangles:
+        a, b = points[tri], target[tri]
+        x, y, w, h = cv2.boundingRect(a)
+        region = coords[y:y+h,x:x+w]
+        mask = np.zeros(region.shape[:2], np.uint8)
+        local = a - np.float32([x,y])
+        cv2.fillConvexPoly(mask, np.rint(local*16).astype(np.int32), 1, shift=4)
+        inside = mask.astype(bool)
+        warp = cv2.getAffineTransform(a,b).astype(np.float32)
+        pixels = grid[y:y+h,x:x+w][inside]
+        region[inside] = pixels @ warp[:,:2].T + warp[:,2]
+    return coords
+
+
+class PoseTransition:
+    """Register the drawings before sampling an intermediate body pose."""
+
+    def __init__(self, first, second, guides):
+        import cv2
+        self.cv = cv2
+        h, w = first.height, first.width
+        self.grid = np.dstack(np.meshgrid(np.arange(w, dtype=np.float32),
+                                          np.arange(h, dtype=np.float32)))
+        self.guides, self.triangles = registered_mesh(guides)
+        self.middle = self.guides.mean(axis=0)
+        self.sources = []
+        grays = []
+        centre = (self.middle[8]+self.middle[9])/2
+        for tile, points in zip((first, second), self.guides):
+            image = np.asarray(tile.convert("RGBa"))
+            gray = cv2.cvtColor(image[...,:3], cv2.COLOR_RGB2GRAY)
+            gray += ((255-image[...,3])//3)
+            coords = map_triangles(self.grid, self.triangles, self.middle, points)
+            self.sources.append(coords)
+            grays.append(cv2.remap(gray, coords, None, cv2.INTER_LINEAR,
+                                   borderMode=cv2.BORDER_REPLICATE))
+        solver = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+        solver.setFinestScale(0)
+        self.flows = []
+        # The lips already coincide. Leave their fine deformation to the
+        # audio-driven lip drawings; solve the surrounding limbs and cloth.
+        pin = 1-np.exp(-((self.grid[...,0]-centre[0])/10)**2
+                       -((self.grid[...,1]-centre[1])/7)**2)
+        for a, b in [(0,1),(1,0)]:
+            self.flows.append(solver.calc(grays[a], grays[b], None)*pin[...,None])
+
+    def frame(self, first, second, fraction):
+        cv = self.cv
+        points = self.guides[0]*(1-fraction) + self.guides[1]*fraction
+        target = map_triangles(self.grid, self.triangles, points, self.middle)
+        images = []
+        errors = []
+        for i, (tile, amount) in enumerate(((first,fraction),(second,1-fraction))):
+            # Trace each output pixel back along the limb motion to its ink.
+            flow = self.flows[i]
+            coords = target-amount*cv.remap(flow, target, None, cv.INTER_LINEAR)
+            displacement = cv.remap(flow, coords, None, cv.INTER_LINEAR)
+            coords = target-amount*displacement
+            reverse = cv.remap(self.flows[1-i], coords+displacement, None, cv.INTER_LINEAR)
+            error = np.linalg.norm(reverse+displacement, axis=2)
+            errors.append(error)
+            # When the two directions disagree at an occlusion, rely on the
+            # pose landmarks instead of dragging a second outline behind it.
+            coords = target - amount*displacement/(1 + .15*error[...,None])
+            coords = cv.remap(self.sources[i], coords, None, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+            images.append(cv.remap(tile, coords, None, cv.INTER_CUBIC))
+        # Favor the better tracked drawing where one wrist or hair spike
+        # occludes another. Blend registered, premultiplied colors at edges.
+        a = (1-fraction)**1.6 / (1 + np.minimum(errors[0],20)*.3)
+        b = fraction**1.6 / (1 + np.minimum(errors[1],20)*.3)
+        blend = (b/(a+b))[...,None]
+        difference = cv.absdiff(images[0],images[1]).mean(axis=2).astype(np.float32)
+        mismatch = np.clip((cv.GaussianBlur(difference,(0,0),2.5)-7)/20, 0, 1)[...,None]
+        # New facial expressions and newly visible ink switch on a short
+        # exposure while both drawings continue along the same motion path.
+        paint = np.clip((fraction-.48)/.10, 0, 1)
+        blend += mismatch*(paint*paint*(3-2*paint)-blend)
+        pixels = images[0]*(1-blend) + images[1]*blend
+        pixels[...,:3] = np.minimum(pixels[...,:3], pixels[...,3:4])
+        return Image.frombytes("RGBa", first.shape[1::-1],
+                               np.rint(pixels).astype(np.uint8).tobytes()).convert("RGBA")
 
 
 # Each blade is a rising, tapered sheet of light. Coordinates are in units of frame height.
@@ -210,6 +379,8 @@ class Aura:
 
 
 def render(who, audio, out):
+    import cv2
+    cv2.setNumThreads(1)
     cue, count = SCENES[who]
     source = audio/f"launch-{who}.mp4"
     output = out/source.name
@@ -221,9 +392,23 @@ def render(who, audio, out):
     schedule=EXPOSURES[who]
     assert schedule[0]==(0,0) and (cue,8) in schedule and schedule[-1][0]<count
 
-    @lru_cache(maxsize=12)
-    def cel(index,opening):
-        return registered_cel(atlas,index,who,opening)
+    w, h = atlas.width//8, atlas.height//2
+    tiles = [atlas.crop(((i%8)*w, (i//8)*h, (i%8+1)*w, (i//8+1)*h)) for i in range(16)]
+    scale = 2.23 if who == "trunks" else 2.32
+    body_size = (round(w*scale), round(h*scale))
+    schedule = [*schedule[:-1], (count-2, schedule[-1][1])]
+
+    guides = [pose_guides(tile, mouth, arms) for tile, mouth, arms in zip(tiles, MOUTHS[who], ARM_GUIDES[who])]
+
+    @lru_cache(maxsize=2)
+    def transition(first, second):
+        return PoseTransition(tiles[first], tiles[second], (guides[first], guides[second]))
+
+    @lru_cache(maxsize=24)
+    def ink(index, opening):
+        body = speaking_cel(tiles[index], MOUTHS[who][index], opening)
+        return np.asarray(body.convert("RGBa"))
+
     encoder = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "pipe:0", "-i", str(source), "-map", "0:v:0",
         "-map", "1:a:0", "-c:a", "copy", "-c:v", "libx264", "-threads", "3", "-preset", "veryfast",
@@ -231,17 +416,19 @@ def render(who, audio, out):
         str(output)], stdin=subprocess.PIPE)
     # Soft atmospheric gradients are sampled separately from the high-resolution character, arcs and embers.
     aura = Aura()
-    pose_tops = [(1450 - p.height + p.getchannel("A").getbbox()[1])/HEIGHT for p in [cel(0,0),cel(8,0)]]
+    pose_tops = [(1450 - body_size[1] + tiles[i].getchannel("A").getbbox()[1]*scale)/HEIGHT for i in (0,8)]
     rng = np.random.default_rng(47)
     motes = rng.uniform(size=(62, 4))
-    for n in range(count):
+    total_frames = math.floor(count*FPS/CUE_FPS + .5)
+    for n in range(total_frames):
         t = n/FPS
-        change = np.clip((n-cue+3)/6, 0, 1)
+        tick = n*CUE_FPS/FPS
+        change = np.clip((tick-cue+3)/6, 0, 1)
         morph = float(change*change*(3-2*change))
-        level = power[n]
+        level = sample_clock(power, tick)
         color = base_color*(1-morph) + GOLD*morph
         # The wavefront begins on the recorded accent and travels out from the feet.
-        elapsed = (n-cue)/FPS
+        elapsed = t-cue/CUE_FPS
         pose_top = pose_tops[0]*(1-morph) + pose_tops[1]*morph
         plume = aura.image(t, color, level, elapsed, pose_top, who in ("gohan","vegeta") and morph > .5)
         plume_width = round(plume.width * HEIGHT / plume.height)
@@ -256,12 +443,16 @@ def render(who, audio, out):
             xx = (px+.008*math.sin(t+py*17))*WIDTH
             yy = h*HEIGHT
             draw.line((xx,yy,xx+2,yy-4-11*size),fill=tuple((color*(.24+.41*size)*math.sin(math.pi*h)).astype(int)),width=2)
-        index=next(i for start,i in reversed(schedule) if n>=start)
-        opening=min(3,(int(openings[n])+1)//2)
-        body=cel(index,opening)
+        first, second, fraction = pose_at(schedule, tick)
+        opening = round(sample_clock(openings, tick)*10)/10
+        if fraction == 0.:
+            body = speaking_cel(tiles[first], MOUTHS[who][first], opening)
+        else:
+            body = transition(first, second).frame(ink(first, opening), ink(second, opening), fraction)
+        body = body.resize(body_size, Image.Resampling.LANCZOS)
         frame.paste(body,((WIDTH-body.width)//2,1450-body.height),body.getchannel("A"))
         draw = ImageDraw.Draw(frame,"RGBA")
-        if who in ("vegeta","gohan") and n>=cue:
+        if who in ("vegeta","gohan") and tick>=cue:
             draw = ImageDraw.Draw(frame, "RGBA")
             # Discrete arcs around the fighter follow the local energy, without a full-frame flash.
             for k,side in enumerate((-1,1)):
@@ -275,17 +466,17 @@ def render(who, audio, out):
                     sx+=side*jitter.uniform(-56,60)
                     sy+=jitter.uniform(21,62)
                     pts.append((sx,sy))
-                for stroke,ink in [(10,(68,140,246)),(4,(231,249,255))]:
-                    draw.line(pts,fill=(*ink,round(245*strength)),width=stroke)
+                for stroke,bolt_color in [(10,(68,140,246)),(4,(231,249,255))]:
+                    draw.line(pts,fill=(*bolt_color,round(245*strength)),width=stroke)
                 bx,by=pts[3]
                 draw.line([(bx,by),(bx+side*36,by+12),(bx+side*26,by+21),(bx+side*67,by+48)],
                           fill=(192,233,255,round(190*strength)),width=2)
         # One flash on the soundtrack cue masks the hard change of drawing.
         # The fast attack and longer decay read as one burst, with no strobe.
-        flash = {-1:.24, 0:.94, 1:.68, 2:.39, 3:.16, 4:.05}.get(n-cue,0)
+        flash = float(np.interp(tick-cue, [-2,-1,0,1,2,3,4,5], [0,.24,.94,.68,.39,.16,.05,0]))
         if flash:
             frame=Image.blend(frame,Image.new('RGB',frame.size,(255,248,220)),flash)
-        if n in (0,count-1):
+        if n in (0,total_frames-1):
             suffix="-start" if n==0 else ""
             frame.save(out/f"launch-{who}{suffix}.webp",quality=91,method=4)
         encoder.stdin.write(frame.tobytes())
@@ -294,7 +485,11 @@ def render(who, audio, out):
     subprocess.run(["ffmpeg","-v","error","-y","-i",str(output),"-vf","scale=1920:800:flags=lanczos",
         "-c:v","libx264","-threads","2","-preset","veryfast","-crf","21","-c:a","copy","-movflags","+faststart",
         str(out/f"launch-{who}-hd.mp4")],check=True)
-    print(who, "reveal", round(cue/FPS,3), "seconds", flush=True)
+    subprocess.run(["ffmpeg","-v","error","-y","-i",str(out/f"launch-{who}-hd.mp4"),
+        "-vf","fps=30,scale=1152:480:flags=lanczos","-c:v","libx264","-threads","2",
+        "-preset","veryfast","-crf","21","-c:a","copy","-movflags","+faststart",
+        str(out/f"launch-{who}-lite.mp4")],check=True)
+    print(who, "reveal", round(cue/CUE_FPS,3), "seconds", flush=True)
 
 
 if __name__ == "__main__":

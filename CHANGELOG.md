@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.19
+
+- Goku, Majin Vegeta, Teen Gohan and Future Trunks move between poses throughout the charge and release. The full and HD movies play at 60 fps, with a 30 fps version for slower decoders. The audio and transformation timing follow the original recordings.
+
 ## Android 1.4.18
 
 - The four loading screens now animate the painted lips in each pose. Speech, clenched teeth and open-mouth yells follow the face through each transformation.
