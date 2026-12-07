@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.27
+
+- All panels styles each full dashboard panel once, including the frame around Daily intake. Hold a nutrient tile to give it its own color, artwork, or border.
+- Scan Food on Home and Nutrition and the workout bar on Training use their original red-and-gold artwork when a page theme is applied.
+
 ## Android 1.4.26
 
 - In Themes, changing an All panels setting replaces earlier panel overrides for that setting. Reapply all panel settings uses the current page settings again. You can still customize a single panel afterward.

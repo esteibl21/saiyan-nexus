@@ -125,13 +125,10 @@ function pageTheme(p){
  const prior=S.themes19?.[p]||S.themes18?.[p];if(!prior)return {};
  return {art:prior.art||null,x:prior.x??prior.pos??50,y:prior.y??50,zoom:clamp((prior.zoom??100)/100,1,4),opacity:prior.opacity??100,all:{background:prior.color,end:prior.second,fill:prior.style==='solid'?'solid':'gradient'}}
 }
-const panelControls='.tiles button,.action-plate';
 const panelFillKeys=['fill','background','end','picture','pictureFit','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','alpha'];
 function isPanelStyle(id){
- if(!id.includes(' / '))return true;
- if(trackerInfo.some(([name])=>id==='Daily intake / '+name))return true;
- if(['Food scanner / Scan food','training / Start workout  ▸','training / Resume workout  ▸','training / View weekly plan'].includes(id))return true;
- return Array.from(shell.querySelectorAll(panelControls)).some(n=>n.dataset.element===id);
+ // Individual controls have a saved key of the form "panel / control".
+ return !id.includes(' / ');
 }
 function styleFor(id){
  const theme=draft||pageTheme(page);
@@ -1878,8 +1875,8 @@ function elements(){
  const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('.metric-name')?.lastChild.textContent||n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
  const savedLabel=n.matches('.action-plate')&&n.querySelector('.workout-seal')?(label==='Resume workout'?'Resume workout  ▸':'Start workout  ▸'):label;
  const base=group+' / '+savedLabel,idx=(counts.get(base)||0)+1;counts.set(base,idx);n.dataset.element=base+(idx>1?' '+idx:'');
- const inherited=n.matches(panelControls)?theme.all:null,own=theme.cards?.[n.dataset.element];
- if(own||inherited&&Object.keys(inherited).length){n.classList.add('styled-element');applyStyle(n,{...inherited,...own})}
+ const own=theme.cards?.[n.dataset.element];
+ if(own&&Object.keys(own).length){n.classList.add('styled-element');applyStyle(n,own)}
  }
 }
 function draw(){
@@ -1972,7 +1969,7 @@ const quickPhotos=[
 ];
 function quickPanel(panel) {
  const dest=page,id=panel.dataset.card||panel.dataset.element,theme=pageTheme(dest);
- const inherited=panel.dataset.card||panel.matches(panelControls)?theme.all:{},original=theme.cards?.[id]||{},settings={...original};
+ const inherited=panel.dataset.card?theme.all:{},original=theme.cards?.[id]||{},settings={...original};
  const dialog=el('dialog','quick-panel-picker'),title=el('h2','',id.split(' / ').at(-1));
  title.id='panel-picker-title';dialog.setAttribute('aria-labelledby',title.id);
  const previous=document.activeElement, tabs=el('div','quick-panel-tabs'),choices=el('div','quick-panel-options');
@@ -2103,7 +2100,7 @@ function quickPanel(panel) {
      setBusy(false);
    }
  }
- const reset=btn('Page style',()=>{
+ const reset=btn(panel.dataset.card?'Page style':'Original style',()=>{
    if(section==='Borders'){delete settings.rim;delete settings.rimColor;delete settings.rimAnimated;delete settings.border}
    else for(const key of ['picture','fill','background','end','alpha','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit'])delete settings[key];
    preview();drawOptions();
@@ -2491,6 +2488,7 @@ function studio() {
      field('Element',select([['all','All panels'],...[...new Set(components)].map(key=>[key,key])],target,id=>{
        uploadVersion++;busy=false;apply.disabled=false;target=id;fields();refresh();
      }),cfg);
+     if(target==='all')cfg.append(el('p','rb-note','Styles the full panels. Hold a nutrient tile or action bar to change it individually.'));
      const style=target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
      function changed(...keys){
        if(target==='all')clearPanelOverrides(draft,keys);

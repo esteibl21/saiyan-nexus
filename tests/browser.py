@@ -1225,7 +1225,8 @@ class MobileTests(unittest.TestCase):
           'Recommended meal':{fill:'art',picture:'motion-art/goku.webm',pictureZoom:2},
           'Daily intake / Protein':{fill:'solid',background:'#331122',alpha:10},
           'home / Page title':{alpha:25}}};
-          S.rbThemes.training={all:{fill:'solid',background:'#442233'}};save();render()""")
+          S.rbThemes.training={all:{fill:'solid',background:'#442233',rim:'lightning'}};
+          S.rbThemes.nutrition={all:{fill:'art',picture:'motion-art/goku.webm'}};save();render()""")
         studio=p.locator(".studio")
         def open_global():
             p.locator("#rb-screen .scene-shortcut").click()
@@ -1240,13 +1241,16 @@ class MobileTests(unittest.TestCase):
         studio.get_by_label("Background opacity",exact=True).fill("73")
         studio.get_by_role("button",name="Apply theme",exact=True).click()
         p.reload()
-        for label in ["Activity today","Recommended meal","Daily intake / Protein"]:
-            selector='[data-element]' if '/' in label else '[data-card]'
-            selector=selector[:-1]+'="'+label+'"]'
-            art=p.locator('#rb-screen '+selector+' > .surface-art')
+        for label in ["Activity today","Recommended meal","Daily intake"]:
+            art=p.locator('#rb-screen [data-card="'+label+'"] > .surface-art')
             expect(art).to_have_css("opacity","0.73")
             expect(art.locator(".panel-picture")).to_have_attribute("data-source","motion-art/masenko.webm")
         self.assertEqual(p.evaluate("S.rbThemes.home.cards['Activity today']"),{"rim":"charged"})
+        protein_style={"fill":"solid","background":"#331122","alpha":10}
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Daily intake / Protein']"),protein_style)
+        tiles=p.locator("#rb-screen .tiles button")
+        expect(tiles.locator(":scope > .surface-art")).to_have_count(0)
+        expect(p.locator("#rb-screen .tiles button.styled-element")).to_have_count(1)
         self.assertEqual(p.evaluate("S.rbThemes.home.cards['home / Page title'].alpha"),25)
         self.assertEqual(p.evaluate("S.rbThemes.training.all.background"),"#442233")
         cardio=p.locator(".cardio-home-panel")
@@ -1259,6 +1263,26 @@ class MobileTests(unittest.TestCase):
         studio.get_by_role("button",name="Reapply all panel settings").click()
         studio.get_by_role("button",name="Apply theme",exact=True).click()
         expect(cardio.locator(".panel-picture")).to_have_attribute("data-source","motion-art/masenko.webm")
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Daily intake / Protein']"),protein_style)
+        carbs=p.get_by_role("button",name="Track carbs",exact=True)
+        carbs.press("Shift+F10")
+        picker.get_by_role("button",name="Colors",exact=True).click()
+        picker.get_by_role("button",name="Forest",exact=True).click()
+        picker.get_by_role("button",name="Apply",exact=True).click()
+        p.reload()
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Daily intake / Carbs'].fill"),"solid")
+        expect(p.locator('#rb-screen [data-card="Daily intake"] > .surface-art')).to_have_count(1)
+        for tab in ["Home","Training","Nutrition"]:
+            self.main_tab(tab)
+            plate=p.locator("#rb-screen .action-plate")
+            expect(plate).to_have_css("background-image",re.compile("energy-plate.webp"))
+            expect(plate.locator(":scope > .surface-art, :scope > .ki-rim")).to_have_count(0)
+            if tab=="Training":
+                expect(tiles.locator(":scope > .ki-rim")).to_have_count(0)
+                expect(p.locator('#rb-screen [data-card="Daily intake"]')).to_have_attribute("data-rim","lightning")
+            if tab in ("Home","Training"):
+                plate.scroll_into_view_if_needed()
+                self.capture("original-bars-"+tab.lower())
 
     def test_exercise_shortcut_and_reference_groups(self):
         self.open("training")
