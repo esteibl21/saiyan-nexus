@@ -2851,7 +2851,7 @@ class MobileTests(unittest.TestCase):
         panel=p.get_by_role("dialog",name="Custom meal",exact=True)
         panel.get_by_label("Meal name",exact=True).fill("Capsule rice bowl")
         for label,n in [("Calories","400"),("Protein (g)","20"),("Carbs (g)","55"),("Fat (g)","10"),("Fiber (g)","4"),("Caffeine · mg","40"),("Servings","1.5")]:
-            panel.get_by_label(label,exact=True).fill(n)
+            panel.get_by_role("spinbutton",name=label,exact=True).fill(n)
         panel.get_by_label("Meal time hour").select_option("9")
         panel.get_by_label("Meal time minute").select_option("05")
         panel.get_by_label("Meal time AM or PM").select_option("PM")
