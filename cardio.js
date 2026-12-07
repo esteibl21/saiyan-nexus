@@ -318,12 +318,13 @@ window.ChamberCardio = (() => {
       const panel=card('Cardio and steps',true);
       panel.classList.add('exercise-cardio-tracker');
       panel.setAttribute('aria-label','Cardio and steps');
-      const title=el('h2','plate-title','Cardio & steps');
-      const stats=el('div','exercise-cardio-stats');
-      const minutes=el('strong'),steps=el('strong');
-      function stat(value,label){const block=el('div');block.append(value,el('small','',label));return block;}
-      stats.append(stat(minutes,'Cardio minutes this workout'));
-      if(window.ChamberNative?.phoneSteps)stats.append(stat(steps,'Steps today'));
+      const details=el('details'),summary=el('summary','exercise-cardio-summary');
+      const minutes=el('span'),steps=el('span'),recording=el('span','exercise-cardio-live','Recording');
+      minutes.title='Cardio minutes this workout';steps.title='Phone steps today';
+      summary.append(el('strong','','Cardio'),minutes);
+      if(window.ChamberNative?.phoneSteps)summary.append(steps);
+      summary.append(recording);
+      const controls=el('div','exercise-cardio-controls');
       const quick=el('div','cardio-presets exercise-cardio-quick');
       const feedback=statusNode(),undo=btn('Undo',()=>undoLast());
       undo.hidden=true;
@@ -331,7 +332,9 @@ window.ChamberCardio = (() => {
       const actions=el('div','exercise-cardio-actions'),entries=el('div','linked-cardio');
       function update(){
         const rows=linkedRows(link);
-        minutes.textContent=number(uniqueMinutes(rows,0,Infinity),1);
+        minutes.textContent=number(uniqueMinutes(rows,0,Infinity),1)+' min';
+        recording.hidden=!S.cardioRecording;
+        if(!details.open)return;
         updateRows(link,entries);
         actions.replaceChildren(logButton(link,update),recordingPanel(link,update));
         if(nativeStatus()!=='unavailable')actions.append(btn('Watch workout',()=>chooseWatch(link,update)));
@@ -362,9 +365,13 @@ window.ChamberCardio = (() => {
           }catch(error){feedback.textContent=error.message;}
         }));
       }
-      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo,btn('Cardio history',openHistory));
-      panel.append(title,stats,quick,actions,entries,footer);
-      watchVisible(panel,()=>{const device=readings('phoneSteps');steps.textContent=device.today==null?'—':number(device.today);});
+      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo);
+      if(openHistory)footer.append(btn('Cardio history',openHistory));
+      controls.append(quick,actions,entries,footer);details.append(summary,controls);panel.append(details);
+      details.ontoggle=()=>{if(details.open)update();else actions.replaceChildren();};
+      if(window.ChamberNative?.phoneSteps)watchVisible(panel,()=>{
+        const device=readings('phoneSteps');steps.textContent=(device.today==null?'—':number(device.today))+' steps';
+      });
       update();return panel;
     }
     function page(shell){
@@ -392,7 +399,7 @@ window.ChamberCardio = (() => {
       }
       shell.append(history);
     }
-    return {page,logButton,updateRows,recordingPanel,exerciseTracker};
+    return {page,exerciseTracker};
   }
   return {ui,receive};
 })();

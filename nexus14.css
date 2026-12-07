@@ -1048,11 +1048,16 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .cardio-recorder>span:empty {display:none}
 .cardio-recorder>strong,.step-total {font-variant-numeric:tabular-nums;color:#ffd16d}
 .step-total {display:block;font-size:2rem}
-.exercise-cardio-tracker {scroll-margin-top:8px}
-.exercise-cardio-stats,.exercise-cardio-actions,.exercise-cardio-footer {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-.exercise-cardio-stats {padding:.4rem 0 .6rem;gap:1.15rem}
-.exercise-cardio-stats>div {display:flex;align-items:baseline;gap:.4rem}
-.exercise-cardio-stats strong {color:#ffd16d;font-size:1.35rem;font-variant-numeric:tabular-nums}
+/* Keep tracking within reach while leaving the workout at the top of Training. */
+.rb-panel.exercise-cardio-tracker {padding:0 .65rem;scroll-margin-top:8px}
+.exercise-cardio-summary {display:flex;align-items:center;gap:.55rem;min-height:44px;flex-wrap:wrap;cursor:pointer;list-style:none;font-size:.82rem;color:#d3e0eb;font-variant-numeric:tabular-nums}
+.exercise-cardio-summary::-webkit-details-marker {display:none}
+.exercise-cardio-summary strong {margin-right:auto;color:#fff}
+.exercise-cardio-summary::after {content:'';width:.45rem;height:.45rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 .25rem .2rem}
+.exercise-cardio-tracker details[open]>.exercise-cardio-summary::after {transform:rotate(225deg);margin-bottom:0}
+.exercise-cardio-live {color:#ffd16d}
+.exercise-cardio-controls {border-top:1px solid #41506a;padding:.5rem 0}
+.exercise-cardio-actions,.exercise-cardio-footer {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .exercise-cardio-quick,.exercise-cardio-actions {margin-bottom:.35rem}
 .exercise-cardio-quick>button,.exercise-cardio-actions>button,.exercise-cardio-actions>.cardio-recorder:only-child {flex:1}
 .exercise-cardio-tracker button {min-height:44px}

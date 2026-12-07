@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.22
+
+- Cardio now fits in one collapsed row below today’s exercises, the exercise library tools, and the lifting session controls. Tap it to log an activity or manage a recording. Workout minutes, phone steps, and an active recording indicator stay visible in the row.
+
 ## Android 1.4.21
 
 - Training → Exercises and Today show cardio minutes for the selected workout and today’s phone steps above the exercise list. One tap logs a 10-minute walk or 15-minute bike ride, with Undo. Log a different activity, start or finish a timer, or import a watch workout from the same panel. The exercise library also opens this tracker.
