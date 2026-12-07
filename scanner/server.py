@@ -59,7 +59,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                 query = parse_qs(url.query).get("q", [""])[0].strip()
                 if not 2 <= len(query) <= 100:
                     raise ScanError(400, "Enter a food name between 2 and 100 characters.")
-                return self.reply(200, {"foods": search(query), "total":len(catalog())+len(products().rows)})
+                return self.reply(200, {"foods": search(query, parse_qs(url.query).get("group",[None])[0]), "total":len(catalog())+len(products().rows)})
             if path == "api/recognize" and self.command == "POST":
                 if self.headers.get_content_type() not in {"image/jpeg", "image/png", "image/webp"}:
                     raise ScanError(415, "Choose a JPEG, PNG or WebP photo.")
@@ -89,6 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
+    products()  # Build the barcode and name indexes before accepting scanner requests.
     handler = partial(AppHandler, directory=str(args.directory.resolve()))
     with ThreadingHTTPServer((args.bind, args.port), handler) as server:
         print(f"Serving Saiyan Training Chamber on port {server.server_port}", flush=True)

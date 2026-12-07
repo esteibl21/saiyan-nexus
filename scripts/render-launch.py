@@ -29,11 +29,97 @@ def energy_track(movie, count):
         lo, hi = np.percentile(x, (10, 95))
         return np.clip((x-lo)/max(hi-lo, 1e-6), 0, 1)
     power = .64*normalize(rms) + .36*normalize(bass)
-    return np.convolve(np.pad(power, (2, 2), mode="edge"), [.09, .22, .38, .22, .09], mode="valid")
+    power = np.convolve(np.pad(power,(2,2),mode='edge'),[.09,.22,.38,.22,.09],mode='valid')
+    spectrum = np.abs(np.fft.rfft(samples*np.hanning(1000)))**2
+    vowel = spectrum[:,10:105].sum(axis=1)
+    voice = normalize(np.log1p(vowel)) * np.clip(vowel/(spectrum[:,2:220].sum(axis=1)+1e-8)*2.1,0,1)
+    voice = np.convolve(np.pad(voice,(1,1),mode='edge'),[.18,.66,.16],mode='valid')
+    rounded = spectrum[:,12:39].sum(axis=1) > 2.4*spectrum[:,40:105].sum(axis=1)
+    return power, np.rint(np.clip((voice-.10)/.83,0,1)*6).astype(int), rounded
 
 
-def sprite(atlas, index, transformed, color, max_width):
+# Lip centers in the untrimmed 768 x 1024 pose tiles, indexed like SCENES.
+LIPS = [(395,248,7), (390,225,8), (385,426,11), (384,228,10),
+        (412,365,9), (395,265,8), (399,213,8), (406,233,8)]
+
+
+def voiced_pose(pose, index, opening, rounded):
+    if not opening:
+        return pose
+    x,y,span = LIPS[index]
+    # Redraw only the lips. Fill their former ink from adjacent cheek skin,
+    # interpolating across the face to preserve the drawing's original shading.
+    patch = pose.crop((x-span-3,y-1,x+span+4,y+10))
+    raw = np.array(patch)
+    ramp = np.linspace(0,1,patch.width)[None,:,None]
+    clean = (raw[:,:1]*(1-ramp)+raw[:,-1:]*ramp).astype('uint8')
+    patch = Image.fromarray(clean).resize((patch.width*4,patch.height*4))
+    draw = ImageDraw.Draw(patch)
+    extent = opening/6
+    half = span*(.66+.40*extent)*(.82 if rounded else 1)
+    height = 1+extent*(8.1 if rounded else 7.2)
+    path = []
+    for angle in np.linspace(0,2*math.pi,49):
+        a,b = math.cos(angle),math.sin(angle)
+        top = (1.2+.9*a*a)
+        offset = top+(height if b>0 else 1)*b
+        path.append(((span+3+half*a)*4,offset*4))
+    draw.polygon(path,fill=(70,26,35,255),outline=(42,26,30,255),width=3)
+    if opening>=3:
+        points=[((span+3+k*half)*4,v*4) for k,v in
+                [(-.78,1.6),(-.35,.9),(.3,.8),(.79,1.6),(.55,2.6),(-.44,2.8)]]
+        draw.polygon(points,fill=(246,222,195,255))
+    if opening>=5:
+        points=[((span+3+k*half)*4,v*4) for k,v in
+                [(-.53,height-.4),(-.16,height-1.5),(.28,height-1.2),(.58,height-.4),(.14,height+.5),(-.25,height+.4)]]
+        draw.polygon(points,fill=(179,86,90,255))
+    result=pose.copy()
+    result.paste(patch.resize((raw.shape[1],raw.shape[0]),Image.Resampling.LANCZOS),(x-span-3,y-1))
+    return result
+
+
+# Braced, contracted, peak, and release poses. The recorded Vegeta line builds
+# into a head-back yell. Gohan holds his fists in before the SSJ2 burst.
+BEATS = {
+    'goku': [(0,.05),(.25,.16),(.54,.40),(.74,.74),(.9,.97),(1,-.88),(1.10,-.44),(1.22,.12),(1.55,-.04)],
+    'vegeta': [(0,.16),(.22,.36),(.41,.52),(.62,.42),(.80,.82),(.94,1),(1,-1),(1.14,-.78),(1.34,-.35)],
+    'gohan': [(0,.21),(.15,.72),(.29,.94),(.43,-.18),(.62,-.32),(.85,.28),(.96,.74),(1,-1),(1.15,-.55),(1.4,-.18)],
+    'trunks': [(0,.02),(.24,.14),(.48,.29),(.72,.65),(.94,.91),(1,-.91),(1.12,-.39),(1.39,-.08)]}
+
+
+def charge_pose(image, bounds, beat, impulse):
+    # Inverse mesh in figure coordinates. The jaw, shoulders and hands travel
+    # different distances; both legs stay planted throughout the wind-up.
+    x0,y0,x1,y1=bounds
+    cx=(x0+x1)/2
+    w,h=x1-x0,y1-y0
+    nx,ny=12,22
+    xs=np.linspace(0,image.width,nx+1).round().astype(int)
+    ys=np.linspace(0,image.height,ny+1).round().astype(int)
+    vertices={}
+    for j,y in enumerate(ys):
+        z=(y-y0)/h
+        head=math.exp(-((z-.16)/.15)**2)
+        shoulder=math.exp(-((z-.34)/.14)**2)
+        hand=math.exp(-((z-.51)/.16)**2)
+        for i,x in enumerate(xs):
+            side=(x-cx)/(w/2)
+            limb=min(1,abs(side))**1.5
+            dx=side*w*(.095*hand+.045*shoulder)*beat*limb
+            dy=h*(-.046*head*beat-.022*shoulder*beat+.054*hand*beat*limb)
+            dy+=h*impulse*.009*(shoulder+head)
+            vertices[i,j]=(x+dx,y+dy)
+    mesh=[]
+    for j in range(ny):
+        for i in range(nx):
+            corners=[vertices[k] for k in ((i,j),(i,j+1),(i+1,j+1),(i+1,j))]
+            mesh.append(((xs[i],ys[j],xs[i+1],ys[j+1]),sum(corners,())))
+    return image.transform(image.size,Image.Transform.MESH,mesh,Image.Resampling.BILINEAR)
+
+
+def sprite(atlas, index, transformed, color, max_width, opening=0, rounded=False):
     pose = atlas.crop((index*768, 0, (index+1)*768, 1024))
+    pose = voiced_pose(pose,index,opening,rounded)
     pose = pose.crop(pose.getchannel("A").getbbox())
     fit = min(HEIGHT*(.80 if transformed else .72)/pose.height, HEIGHT*max_width/pose.width)
     pose = pose.resize((round(pose.width*fit),round(pose.height*fit)),Image.Resampling.LANCZOS)
@@ -127,7 +213,10 @@ def render(who, audio, out):
     base_color = {"goku": RED, "trunks": np.array([167, 115, 242])}.get(who, GOLD)
     max_width = .365 if who == "trunks" else .42
     poses = [sprite(atlas, first, False, base_color, max_width), sprite(atlas, last, True, GOLD, max_width)]
-    power = energy_track(source, count)
+    power, openings, rounded = energy_track(source, count)
+    speaking = {(form,0,False):pose for form,pose in enumerate(poses)}
+    bounds = [p.getchannel('A').point(lambda x:255 if x>215 else 0).getbbox() for p in poses]
+    timing, movement = zip(*BEATS[who])
     encoder = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "pipe:0", "-i", str(source), "-map", "0:v:0",
         "-map", "1:a:0", "-c:a", "copy", "-c:v", "libx264", "-threads", "3", "-preset", "veryfast",
@@ -160,11 +249,15 @@ def render(who, audio, out):
             xx = (px+.008*math.sin(t+py*17))*WIDTH
             yy = h*HEIGHT
             draw.line((xx,yy,xx+2,yy-4-11*size),fill=tuple((color*(.24+.41*size)*math.sin(math.pi*h)).astype(int)),width=2)
-        if who == "trunks":
-            # Cut on the recorded accent so the two differently positioned heads never overlap.
-            pose = poses[int(n >= cue)]
-        else:
-            pose = poses[0] if morph==0 else poses[1] if morph==1 else Image.blend(*poses,morph)
+        form=int(n>=cue)
+        open_level=int(openings[n])
+        lip=(form,open_level,bool(rounded[n]) if open_level else False)
+        if lip not in speaking:
+            speaking[lip]=sprite(atlas,(first,last)[form],bool(form),(base_color,GOLD)[form],
+                                 max_width,lip[1],lip[2])
+        impulse=(level-power[max(0,n-2)])*3
+        beat=float(np.interp(n/cue,timing,movement))
+        pose=charge_pose(speaking[lip],bounds[form],beat,impulse)
         # A slight crouch anticipates the reveal. The feet stay planted during the recoil.
         anticipation = max(0, 1-abs(elapsed+.24)/.63) if elapsed<0 else 0
         recoil = math.exp(-max(0,elapsed)*4.8)*math.sin(max(0,elapsed)*16)
@@ -194,6 +287,11 @@ def render(who, audio, out):
                 bx,by=pts[3]
                 draw.line([(bx,by),(bx+side*36,by+12),(bx+side*26,by+21),(bx+side*67,by+48)],
                           fill=(192,233,255,round(190*strength)),width=2)
+        # One flash on the soundtrack cue masks the hard change of drawing.
+        # The fast attack and longer decay read as one burst, with no strobe.
+        flash = {-1:.24, 0:.94, 1:.68, 2:.39, 3:.16, 4:.05}.get(n-cue,0)
+        if flash:
+            frame=Image.blend(frame,Image.new('RGB',frame.size,(255,248,220)),flash)
         if n in (0,cue+20):
             suffix="-start" if n==0 else ""
             frame.save(out/f"launch-{who}{suffix}.webp",quality=91,method=4)

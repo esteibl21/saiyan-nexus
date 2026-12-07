@@ -4,6 +4,7 @@ import csv
 import gzip
 import io
 import json
+import re
 from pathlib import Path
 from zipfile import ZipFile
 from zlib import crc32
@@ -22,6 +23,14 @@ def rows(archive, table):
         yield from csv.reader(io.TextIOWrapper(stream, encoding="utf-8-sig", newline=""))
 
 
+def drink_group(category):
+    if re.search(r"beer|wine|liquor|alcoholic beverage", category, re.I):
+        return "drink" if "non-alcohol" in category.lower() else "alcohol"
+    if re.search(r"beverage|drink|juice|soda|water|coffee|tea\b|milk\b|cocktail|kombucha|smoothie", category, re.I):
+        return "drink"
+    return None
+
+
 def display(text):
     return text.title() if text.isupper() else text
 
@@ -36,15 +45,16 @@ with ZipFile(args.usda_zip) as archive:
         brand = row[2].strip() or row[1].strip()
         owner = row[1].casefold().replace("-", " ")
         frito_lay = "frito lay" in owner or code.startswith("28400")
-        if not frito_lay and brand.lower() not in brands and crc32(code.encode()) % 8:
+        unit = row[8].lower()
+        if unit not in ("ml","mlt") and not frito_lay and brand.lower() not in brands and crc32(code.encode()) % 8:
             continue
         fdc = int(row[0])
         if code not in latest or latest[code][0] < fdc:
-            grams = float(row[7]) if row[8].lower() in ("g","grm") and row[7] else None
-            latest[code] = (fdc, display(brand), row[4], grams, bool(row[16]), row[8].lower())
-    foods = {fdc: [fdc, brand, "", code, grams, None, None, None, None, None]
-             for fdc,brand,code,grams,discontinued,unit in latest.values()
-             if not discontinued and unit in ("g", "grm") and grams and grams > 0}
+            grams = float(row[7]) if row[8].lower() in ("g","grm","ml","mlt") and row[7] else None
+            latest[code] = (fdc, display(brand), row[4], grams, bool(row[16]), row[8].lower(), drink_group(row[10]))
+    foods = {fdc: [fdc, brand, "", code, grams, *([None] * 10), "ml" if unit in ("ml","mlt") else "g", group]
+             for fdc,brand,code,grams,discontinued,unit,group in latest.values()
+             if not discontinued and unit in ("g", "grm", "ml", "mlt") and grams and grams > 0}
     del latest
     names = rows(archive, "food"); next(names)
     for row in names:
@@ -55,7 +65,7 @@ with ZipFile(args.usda_zip) as archive:
             base, sep, suffix = name.partition(", ")
             food[2] = base if sep and suffix.casefold() in base.casefold() else name
     nutrients = rows(archive, "food_nutrient"); next(nutrients)
-    columns = {"1008":5, "1003":6, "1079":7, "1005":8, "1004":9}
+    columns = {"1008":5, "1003":6, "1079":7, "1005":8, "1004":9, "1057":10, "2000":11, "1063":11, "1093":12, "1258":13, "1018":14}
     for row in nutrients:
         col = columns.get(row[2])
         if col is not None and row[3]:

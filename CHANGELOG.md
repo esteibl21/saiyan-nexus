@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.16
+
+- Scan drink barcodes and labeled cans or bottles, or open **Drinks & alcohol** to find a beverage by name. Set the pour in milliliters or US fluid ounces. USDA portions include beer, wine, spirits and cocktails. The scanner can calculate alcohol grams from the ABV on a label.
+- Choose caffeine, total sugar, sodium, saturated fat and alcohol in **Nutrition → Nutrient trackers**. Scanned foods, custom meals and planned servings carry their recorded values into daily totals.
+- Goku, Majin Vegeta, Teen Gohan and Future Trunks have audio-driven mouth movement, a longer sequence of charging poses and a flash timed to each transformation.
+
 ## Android 1.4.15
 
 - Repaired the transparency in Future Trunks’s trousers in the charging and Super Saiyan poses. The dark folds now stay opaque as the aura moves behind him.

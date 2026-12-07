@@ -10,10 +10,10 @@ import math
 import re
 import unicodedata
 
-from package_foods import products
+from package_foods import KEYS, products
 
 ROOT = Path(__file__).resolve().parent
-KEYS = ("c", "p", "f", "carb", "fat")
+
 
 
 def tokens(name):
@@ -26,23 +26,26 @@ def catalog():
     return [(row, tokens(row[1])) for row in json.loads((ROOT / "foods.json").read_text())]
 
 
-def dishes(query):
+def dishes(query, group=None):
     terms = set(tokens(query))
     if not terms:
         return []
     matches = []
     for row, words in catalog():
+        if group == "drinks" and len(row) <= 12:
+            continue
         if terms.issubset(words):
             # Prefer the dish itself over a sauce, filling or side mentioning it.
             base = set(tokens(row[1].split(",")[0]))
             matches.append(((base != terms, words[0] not in terms, not ({"nfs","ns"} & set(words)), len(words), row[1]), row))
     return [{"id": row[0], "name": row[1], "source": "USDA FoodData Central",
-             "per100g": dict(zip(KEYS, row[2:]))} for _, row in sorted(matches)[:12]]
+             "per100g": dict(zip(KEYS, row[2:12])),
+             **({"group":row[12], "gramsPerFlOz":row[13], "servingGrams":row[14]} if len(row)>12 else {})} for _, row in sorted(matches)[:12]]
 
 
-def search(query):
-    packaged = products().search(query)
-    prepared = dishes(query)
+def search(query, group=None):
+    packaged = products().search(query, group=group)
+    prepared = dishes(query,group)
     if not packaged or not prepared:
         return prepared or packaged
     # Leave room for both a generic preparation and named products.
@@ -68,7 +71,7 @@ def barcode(code):
 
 @lru_cache(maxsize=512)
 def lookup_product(code):
-    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size"
+    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per"
     try:
         req = Request(url, headers={"User-Agent": "SaiyanNexus/1.4 (https://github.com/esteibl21/saiyan-nexus)"})
         with urlopen(req, timeout=9) as response:
@@ -94,7 +97,18 @@ def lookup_product(code):
         nutrients["c"] = round(number("energy-kj") / 4.184, 2)
     serving = re.search(r"(\d+(?:[.,]\d+)?)\s*g(?:rams?)?\b", str(product.get("serving_size") or ""), re.I)
     grams = float(serving[1].replace(",", ".")) if serving else None
-    return {"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
+    volume = re.search(r"(\d+(?:[.,]\d+)?)\s*ml\b", str(product.get("serving_size") or ""), re.I)
+    ounces = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:US\s*)?fl\.?\s*oz", str(product.get("serving_size") or ""), re.I)
+    ml = float(volume[1].replace(",", ".")) if volume else float(ounces[1].replace(",", "."))*29.5735295625 if ounces else None
+    liquid = product.get("nutrition_data_per") == "100ml" or bool(ml and not grams)
+    for key, field, factor in (("sugar","sugars",1),("caffeine","caffeine",1000),("sodium","sodium",1000),("satFat","saturated-fat",1)):
+        n = number(field)
+        nutrients[key] = n * factor if n is not None else None
+    abv = number("alcohol")
+    if abv is not None and abv > 100:
+        abv = None
+    nutrients["alcohol"] = abv * .789 if liquid and abv is not None else None
+    return {"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
             "source": "Open Food Facts", "per100g": nutrients}
 
 
@@ -132,6 +146,10 @@ def recognize(content):
                 text, _ = text_reader()(np.asarray(image)[:,:,::-1].copy())
             lines = [line[1] for line in text or [] if line[2]>=.55]
             match, options, branded = products().match_text(lines) if lines else (None, [], False)
+            drink = re.search(r"\b(?:beer|lager|wine|whisk(?:e)?y|vodka|tequila|rum|cider|coffee|tea|cola|juice|lemonade|energy drink|sports drink|seltzer)\b", " ".join(lines), re.I)
+            if drink and not match:
+                query = "beer" if drink[0].lower()=="lager" else drink[0]
+                return {"kind":"beverage", "match":None, "alternatives":options[:3]+dishes(query, "drinks")[:5], "suggestions":[]}
             substantial_text = len(lines)>=3 and sum(len(line) for line in lines)>=24
             if branded or substantial_text or any(re.search(r"nutrition facts|serving size|ingredients|net w[et]|flavo[u]?red",line,re.I) for line in lines):
                 return {"kind":"package", "match":match, "alternatives":options, "suggestions":[]}

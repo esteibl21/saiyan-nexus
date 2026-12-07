@@ -11,7 +11,7 @@ import unicodedata
 
 COMMON = set("a an and as at by for in of on or the to with brand brands company corporation inc llc food foods co".split())
 DESCRIPTORS = set("artificial natural naturally original flavor flavored flavour flavoured new net weight serving snack snacks tortilla tortillas chip chips cracker crackers cereal cookie cookies".split())
-KEYS = ("c","p","f","carb","fat")
+KEYS = ("c","p","f","carb","fat","caffeine","sugar","sodium","satFat","alcohol")
 
 
 def words(text):
@@ -40,17 +40,21 @@ class ProductIndex:
                 self.by_brand[word].add(i)
 
     def product(self, i):
-        fdc, brand, name, code, grams, *values = self.rows[i]
+        row = self.rows[i]
+        fdc, brand, name, code, grams, *values = row
         title = name if words(brand).issubset(words(name)) else brand + " · " + name
-        return {"name":title, "id":fdc, "source":"USDA Branded Foods", "barcode":code,
-                "servingGrams":grams, "per100g":dict(zip(KEYS,values))}
+        liquid = len(row) > 15 and row[15] == "ml"
+        return {"group":row[16] if len(row)>16 else None, "basis":"ml" if liquid else "g", "servingMl": grams if liquid else None, "name":title, "id":fdc, "source":"USDA Branded Foods", "barcode":code,
+                "servingGrams":None if liquid else grams, "per100g":dict(zip(KEYS,values))}
 
-    def search(self, query, limit=12):
+    def search(self, query, limit=12, group=None):
         terms = words(query)
         if not terms:
             return []
         lists = [self.by_word.get(word,set()) for word in terms]
         ids = set.intersection(*sorted(lists,key=len))
+        if group == "drinks":
+            ids = [i for i in ids if len(self.rows[i])>16 and self.rows[i][16]]
         ranked = sorted(ids,key=lambda i:(not bool(terms & self.brand_terms[i]), len(self.terms[i]), -self.rows[i][0]))
         return self.distinct(ranked, limit)
 

@@ -1284,10 +1284,13 @@ class MobileTests(unittest.TestCase):
         p.evaluate("S.times11={lunchChoice:'21:55 · Lunch'};save();render()")
         expect(p.locator("#rb-screen")).to_contain_text("9:55 PM · Lunch")
         self.assertEqual(p.evaluate("[mealClockLabel('00:05'),mealClockLabel('12:00'),mealClockLabel('9 AM · Snack')]"),["12:05 AM","12:00 PM","9:00 AM · Snack"])
+        p.get_by_role("button",name="Nutrient trackers",exact=True).click()
+        p.get_by_role("checkbox",name="Caffeine (mg)",exact=True).check()
+        p.get_by_role("button",name="Save trackers",exact=True).click()
         p.get_by_role("button",name="Custom meal",exact=True).click()
         panel=p.get_by_role("dialog",name="Custom meal",exact=True)
         panel.get_by_label("Meal name",exact=True).fill("Capsule rice bowl")
-        for label,n in [("Calories","400"),("Protein (g)","20"),("Carbs (g)","55"),("Fat (g)","10"),("Fiber (g)","4"),("Servings","1.5")]:
+        for label,n in [("Calories","400"),("Protein (g)","20"),("Carbs (g)","55"),("Fat (g)","10"),("Fiber (g)","4"),("Caffeine · mg","40"),("Servings","1.5")]:
             panel.get_by_label(label,exact=True).fill(n)
         panel.get_by_label("Meal time hour").select_option("9")
         panel.get_by_label("Meal time minute").select_option("05")
@@ -1298,10 +1301,11 @@ class MobileTests(unittest.TestCase):
         p.goto(self.url+"#nutrition/plan")
         card=p.locator('#rb-screen [data-card="Planned meals"]')
         expect(card).to_contain_text("9:05 PM")
-        for macro in ("Calories 600","Protein 30 g","Carbs 82.5 g","Fat 15 g","Fiber 6 g"):
+        for macro in ("Calories 600","Protein 30 g","Carbs 82.5 g","Fat 15 g","Fiber 6 g","Caffeine 60 mg"):
             expect(card).to_contain_text(macro)
         card.get_by_role("button",name="Log as eaten").click()
         self.assertEqual(p.evaluate("total201().totals"),[v+n for v,n in zip(before,[600,30,6,82.5,15])])
+        self.assertEqual(p.evaluate("log().customFoods.at(-1).caffeine"),60)
         expect(card.get_by_role("button",name="Logged")).to_be_disabled()
         card.get_by_role("button",name="Remove Capsule rice bowl from plan").click()
         p.get_by_role("button",name="Remove from plan",exact=True).click()

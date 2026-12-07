@@ -2,6 +2,29 @@
 
 const round201 = value => Math.round(value * 100) / 100;
 const nutrientKeys201 = ['c','p','f','carb','fat'];
+const extraNutrients = {
+  caffeine:['Caffeine','mg'], sugar:['Total sugar','g'], sodium:['Sodium','mg'],
+  satFat:['Saturated fat','g'], alcohol:['Alcohol','g']
+};
+function activeNutrients() {
+  return Object.keys(extraNutrients).filter(key=>S.trackedNutrients?.includes(key));
+}
+function dailyExtraNutrients() {
+  const record=log(), foods=(record.customFoods||[]).filter(food=>record['custom_'+food.id]);
+  const nutrientRows=trackerSlots().filter(slot=>slot[3][smartIndex(slot,record)])
+    .map(slot=>record.labelNutrients?.[slot[2]]||{});
+  return [...nutrientRows,...foods];
+}
+function nutrientTotal(rows,key) {
+  let known=0,total=0;
+  for(const row of rows){
+    if(row[key]==null || row[key]==='' || !Number.isFinite(Number(row[key])))continue;
+    total+=Number(row[key]);known++;
+  }
+  const missing=rows.length-known;
+  return (known || !missing ? round201(total)+' '+extraNutrients[key][1] : '—')+
+    (missing?' · '+missing+' unreported':'');
+}
 const nutrientNames201 = ['Calories','Protein','Fiber','Carbohydrate','Fat'];
 const category201 = () => ['shop','meals','groceries','rotation'].includes(view) ? 'groceries' :
   ['daily','weekly','exercises','exercise','training','guide'].includes(view) ? 'training' :
@@ -79,10 +102,10 @@ function macroPanel201(){
     `<div class="guide-row"><b>${name}</b><span>${round201(totals[i])} ${i?'g':'kcal'}${missing[i]?' + unrecorded':''}</span></div>`).join('');
   for(const slot of trackerSlots()){
     const row=slot[3][smartIndex(slot,l)];if(!row)continue;
-    addMacroFields201(el,row[0],legacyMacros201(row,slot[2],l), (i,v)=>{l['override_'+slot[2]+'_'+i]=v});
+    addMacroFields201(el,row[0],legacyMacros201(row,slot[2],l), (i,v)=>{l['override_'+slot[2]+'_'+i]=v}, (l.labelNutrients??={})[slot[2]]??={});
   }
   for(const x of l.customFoods||[])if(l['custom_'+x.id]){
-    addMacroFields201(el,x.name,nutrientKeys201.map(k=>x[k]),(i,v)=>{if(v==='')delete x[nutrientKeys201[i]];else x[nutrientKeys201[i]]=+v});
+    addMacroFields201(el,x.name,nutrientKeys201.map(k=>x[k]),(i,v)=>{if(v==='')delete x[nutrientKeys201[i]];else x[nutrientKeys201[i]]=+v},x);
     if(x.foodPhoto201){
       const b=document.createElement('button');b.textContent='View food photo · '+x.name;
       b.onclick=async()=>{try{const src=await foodPhotoStore201('readonly',s=>s.get(x.foodPhoto201));if(!src)throw Error('Photo unavailable on this device');const img=new Image();img.src=src;img.alt=x.name;img.style.maxWidth='100%';b.replaceWith(img)}catch(err){b.textContent=err.message}};el.append(b);
@@ -90,14 +113,21 @@ function macroPanel201(){
   }
   main.prepend(el);
 }
-function addMacroFields201(el,title,values,update){
+function addMacroFields201(el,title,values,update,extra={}){
   const d=document.createElement('details');d.innerHTML='<summary>'+esc(title)+' · edit macros</summary>';
   nutrientNames201.forEach((name,i)=>{
     const label=document.createElement('label');label.textContent=name+(i?' (g)':' (kcal)');
     const input=document.createElement('input');input.type='number';input.step='any';input.min=0;
     input.value=values[i]??'';input.placeholder='Enter label value';
     input.onchange=()=>{if(!input.validity.valid)return;update(i,input.value);save();render()};label.append(input);d.append(label);
-  });el.append(d);
+  });
+  for(const key of activeNutrients()){
+    const [name,unit]=extraNutrients[key],label=document.createElement('label'),input=document.createElement('input');
+    label.textContent=name+' ('+unit+')';input.type='number';input.step='any';input.min=0;input.value=extra[key]??'';
+    input.onchange=()=>{if(input.validity.valid){if(input.value==='')delete extra[key];else extra[key]=input.valueAsNumber;save();render()}};
+    label.append(input);d.append(label);
+  }
+  el.append(d);
 }
 
 const normalize201=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
@@ -139,7 +169,7 @@ function setPlans201(rows){(S.weekPlans201??={})[S.week]=rows;save();render()}
 function stock201(part){return Number(S.pantry201?.[ingredientId201(part)]?.amount)||0}
 function createPlan201(recipe,day,servings){
   return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
-    parts:recipeParts201(recipe),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
+    parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
 function logPlan201(plan){
   const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
@@ -148,6 +178,7 @@ function logPlan201(plan){
   if(!record.customFoods.some(x=>x.id===id)){
     const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
     nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
+    for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)x[key]=round201(plan.extraNutrition[key]*plan.servings);
     record.customFoods.push(x);
   }
   record['custom_'+id]=true;save();render();

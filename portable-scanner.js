@@ -1,7 +1,8 @@
+import {openFactsProduct} from './scanner-product.mjs';
 // Scanner for HTTPS installations hosted without a Python service. Images stay in the browser.
 const engine = new URL('./engine/', import.meta.url);
 const words = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/['’]s\b/g,'s').match(/[a-z0-9]+/g)||[];
-const nutrients = ['c','p','f','carb','fat'];
+const nutrients = ['c','p','f','carb','fat','caffeine','sugar','sodium','satFat','alcohol'];
 const values = row => Object.fromEntries(nutrients.map((key,i)=>[key,row[i]??null]));
 let catalogPromise, packageReader, sessionPromise;
 async function fetchAsset(name) {
@@ -27,23 +28,23 @@ async function loadCatalog() {
 function catalog(){return catalogPromise??=loadCatalog().catch(e=>{catalogPromise=null;throw e;});}
 function packaged(row) {
   return {id:row[0],name:row[2].toLowerCase().includes(row[1].toLowerCase())?row[2]:row[1]+' · '+row[2],
-    barcode:row[3],servingGrams:row[4],source:'USDA Branded Foods',per100g:values(row.slice(5))};
+    barcode:row[3],group:row[16],basis:row[15]==='ml'?'ml':'g',servingMl:row[15]==='ml'?row[4]:null,servingGrams:row[15]==='ml'?null:row[4],source:'USDA Branded Foods',per100g:values(row.slice(5))};
 }
-function dishMatches(query,data) {
+function dishMatches(query,data,group) {
   const singular = s=>s.replace(/s$/,'');
   const target=words(query).map(singular);
-  const matches=data.dishes.filter(row=>target.every(w=>words(row[1]).some(x=>singular(x)===w)));
+  const matches=data.dishes.filter(row=>(group!=='drinks'||row[12])&&target.every(w=>words(row[1]).some(x=>singular(x)===w)));
   const score=row=>(target.join(' ')===words(row[1].split(',')[0]).map(singular).join(' ')?0:1000)+row[1].length-(/, nfs/i.test(row[1])?12:0);
-  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(row=>({id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2))}));
+  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(row=>({id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2,12)),group:row[12],gramsPerFlOz:row[13],servingGrams:row[14]}));
 }
-function search(query,data){
+function search(query,data,group){
   const target=words(query);
   const indices=[];
-  data.terms.forEach((set,i)=>{if(target.length&&target.every(w=>set.has(w)))indices.push(i);});
+  data.terms.forEach((set,i)=>{if((group!=='drinks'||data.rows[i][16])&&target.length&&target.every(w=>set.has(w)))indices.push(i);});
   indices.sort((a,b)=>data.terms[a].size-data.terms[b].size||data.rows[b][0]-data.rows[a][0]);
   const labels=new Set(), branded=[];
   for(const i of indices){const p=packaged(data.rows[i]);if(labels.has(p.name))continue;labels.add(p.name);branded.push(p);if(branded.length===12)break;}
-  const prepared=dishMatches(query,data);
+  const prepared=dishMatches(query,data,group);
   return {total:data.rows.length+data.dishes.length,foods:[...prepared.slice(0,branded.length?8:12),...branded].slice(0,12)};
 }
 async function product(code,data,signal){
@@ -51,14 +52,12 @@ async function product(code,data,signal){
   if(index!==undefined)return packaged(data.rows[index]);
   let result;
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,nutriments,serving_size',{signal});
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per',{signal});
     if(!r.ok&&r.status!==404)throw Error();
     result=await r.json();
   }catch{throw Error('Product lookup is temporarily unavailable. Try again or search by name.');}
   if(result.status!==1)throw Error('Product not found. Search by name or photograph the package front.');
-  const p=result.product, n=p.nutriments||{}, grams=p.serving_size?.match(/([\d.]+)\s*g\b/i);
-  return {id:code,name:p.product_name||code,source:'Open Food Facts',servingGrams:grams?Number(grams[1]):null,
-    per100g:values(['energy-kcal','proteins','fiber','carbohydrates','fat'].map(k=>n[k+'_100g']))};
+  return openFactsProduct(result.product,code);
 }
 function packageMatches(text,data){
   const ignore=new Set(words('the by snacks chips chip snack tortilla flavored flavour flavor and a co inc company foods natural potato'));
@@ -114,6 +113,11 @@ async function recognize(blob,data,signal){
     const text=await packageReader(bitmap,signal);
     signal.throwIfAborted();
     const branded=packageMatches(text,data);
+    const drink=text.match(/\b(?:beer|lager|wine|whisk(?:e)?y|vodka|tequila|rum|cider|coffee|tea|cola|juice|lemonade|energy drink|sports drink|seltzer)\b/i);
+    if(drink&&!branded?.match){
+      const alternatives=dishMatches(drink[0].toLowerCase()==='lager'?'beer':drink[0],data,'drinks');
+      return {kind:'beverage',match:null,alternatives:[...(branded?.alternatives||[]).slice(0,3),...alternatives.slice(0,5)]};
+    }
     if(branded)return branded;
     if(/nutrition facts|ingredients|net w[et]|flavo[u]?red/i.test(text))
       return {kind:'package',match:null,alternatives:[],suggestions:[]};
@@ -137,7 +141,7 @@ async function recognize(blob,data,signal){
 }
 export async function scannerRequest(path,signal,body){
   const data=await catalog();signal.throwIfAborted();
-  if(path.startsWith('foods?'))return search(new URLSearchParams(path.split('?')[1]).get('q')||'',data);
+  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);return search(q.get('q')||'',data,q.get('group'));}
   if(path.startsWith('barcode/'))return product(path.slice(8),data,signal);
   return recognize(body,data,signal);
 }

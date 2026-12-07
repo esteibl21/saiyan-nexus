@@ -45,6 +45,7 @@ class ScannerTests(TestCase):
     def setUpClass(cls):
         class Quiet(AppHandler):
             def log_message(self,*args): pass
+        products()
         cls.server=ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(ROOT)))
         Thread(target=cls.server.serve_forever,daemon=True).start()
         cls.url=f"http://127.0.0.1:{cls.server.server_port}/"
@@ -176,6 +177,50 @@ class ScannerTests(TestCase):
             d.get_by_role("button",name="Look up barcode").click()
             expect(d.locator("[data-status]")).to_contain_text("temporarily unavailable")
         self.assertEqual(d.get_by_label("Calories",exact=True).input_value(),"")
+
+    def test_beer_serving_and_optional_nutrients(self):
+        d=self.dialog
+        d.get_by_role("button",name="Drinks & alcohol").click()
+        d.get_by_role("button",name="Beer",exact=True).click()
+        d.locator("[data-results]").get_by_role("button",name="Beer",exact=True).click()
+        expect(d.get_by_label("Serving US fluid ounces")).to_have_value("12")
+        d.get_by_role("button",name="Confirm and log meal").click()
+        self.assertEqual(self.page.evaluate("log().customFoods.at(-1).alcohol"),14)
+        self.assertAlmostEqual(self.page.evaluate("log().customFoods.at(-1).c"),155,delta=1)
+        self.page.locator("#rb-dock").get_by_role("button",name="Nutrition",exact=True).click()
+        self.page.get_by_role("button",name="Nutrient trackers",exact=True).click()
+        self.page.get_by_role("checkbox",name="Alcohol (g)",exact=True).check()
+        self.page.get_by_role("button",name="Save trackers").click()
+        card=self.page.locator('[data-card="Nutrient trackers"]')
+        expect(card).to_contain_text("14 g")
+        self.page.get_by_role("button",name="Nutrient trackers",exact=True).click()
+        self.page.get_by_role("checkbox",name="Alcohol (g)",exact=True).uncheck()
+        self.page.get_by_role("button",name="Save trackers").click()
+        expect(card).to_have_count(0)
+        self.page.reload()
+        self.assertEqual(self.page.evaluate("log().customFoods.at(-1).alcohol"),14)
+
+    def test_packaged_seltzer_pour_and_label_abv(self):
+        api=self.page.request
+        drink=api.get(self.url+"api/barcode/635985100331").json()
+        self.assertIn("Hard Seltzer",drink["name"])
+        self.assertEqual(drink["servingMl"],355)
+        self.assertIsNone(drink["per100g"]["alcohol"])
+        self.page.evaluate("S.trackedNutrients=['sugar','alcohol'];save()")
+        self.dialog.locator("[data-close17]").click()
+        self.page.get_by_role("button",name="Scan food",exact=True).click()
+        d=self.dialog
+        d.get_by_role("button",name="Barcode",exact=True).click()
+        d.get_by_label("Packaged food barcode").fill("635985100331")
+        d.get_by_role("button",name="Look up barcode").click()
+        expect(d.locator("[data-food-title]")).to_contain_text("White Claw")
+        d.get_by_label("Serving unit").select_option("ml")
+        d.get_by_label("Serving milliliters").fill("250")
+        d.get_by_text("Use alcohol by volume from the label").click()
+        d.get_by_label("Alcohol by volume (%)",exact=True).fill("5")
+        d.get_by_role("button",name="Confirm and log meal").click()
+        entry=self.page.evaluate("log().customFoods.at(-1)")
+        self.assertEqual((entry['c'],entry['sugar'],entry['alcohol'],entry['scannerSource']['ml']),(70,1.4,9.9,250))
 
     def test_expanded_meal_library(self):
         self.dialog.locator("[data-close17]").click()

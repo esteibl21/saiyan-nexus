@@ -875,8 +875,26 @@ window.editCreatineAmount = function() {
 };
 function nutritionActions() {
  const row=el('div','nutrition-actions');
- row.append(btn('Custom meal',()=>customMeal()),btn(S.fasting?.start?'Fasting · in progress':'Fasting',fastingEditor));
+ row.append(btn('Custom meal',()=>customMeal()),btn(S.fasting?.start?'Fasting · in progress':'Fasting',fastingEditor),btn('Nutrient trackers',nutrientSettings));
  return row;
+}
+function nutrientSettings(){
+ const {a,d}=dialog('Nutrient trackers'),selected=new Set(activeNutrients());
+ a.append(el('p','','Choose which nutrients to show in Nutrition and meal editors.'));
+ for(const [key,[name,unit]] of Object.entries(extraNutrients)){
+  const label=el('label','nutrient-toggle'),check=el('input');check.type='checkbox';check.checked=selected.has(key);
+  check.onchange=()=>{if(check.checked)selected.add(key);else selected.delete(key)};
+  label.append(check,document.createTextNode(name+' ('+unit+')'));a.append(label);
+ }
+ a.append(btn('Save trackers',()=>{S.trackedNutrients=[...selected];save();d.remove();render()},'rb-gold'));
+}
+function optionalTotals(){
+ const block=card('Nutrient trackers',true), rows=dailyExtraNutrients();
+ block.append(el('h2','plate-title','Daily nutrients'));
+ for(const key of activeNutrients()){
+  const line=el('div','rb-row rb-between');line.append(el('span','',extraNutrients[key][0]),el('strong','',nutrientTotal(rows,key)));block.append(line);
+ }
+ return block;
 }
 function customMeal(mode='log',day=S.day) {
  const planning=mode==='plan', {a,d}=dialog(planning?'Add meal to plan':'Custom meal');
@@ -887,10 +905,10 @@ function customMeal(mode='log',day=S.day) {
  const name=mealField(form,'Meal name',el('input'));name.required=true;name.maxLength=120;
  const portion=mealField(form,'Portion per serving',el('input'));portion.placeholder='e.g. 1 bowl';
  const inputs={},fields=el('div','meal-nutrients');form.append(fields);
- for(const key of ['c','p','carb','fat','f']) {
+ for(const key of ['c','p','carb','fat','f',...activeNutrients()]) {
   const labels={c:'Calories',p:'Protein (g)',carb:'Carbs (g)',fat:'Fat (g)',f:'Fiber (g)'};
   const input=el('input');input.type='number';input.min='0';input.step='any';input.placeholder='—';
-  inputs[key]=mealField(fields,labels[key],input);
+  inputs[key]=mealField(fields,labels[key]||extraNutrients[key].join(' · '),input);
  }
  const servings=el('input');servings.type='number';servings.min='0.01';servings.step='any';servings.value='1';servings.required=true;
  mealField(form,'Servings',servings);
@@ -925,7 +943,7 @@ function customMeal(mode='log',day=S.day) {
    S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
   }else{
    const food={id,name:recipe.name,portion:count+' × '+recipe.portion,time};
-   for(const key of nutrientKeys201)food[key]=recipe[key]==null?null:round201(recipe[key]*count);
+   for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
    S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
   }
   if(!save()){
@@ -1016,11 +1034,15 @@ function scheduledMeals(day,edit) {
    const suffix=i?' g':'';
    totals.append(el('span','',label+' '+round201(value)+suffix+(missing?' + unrecorded':'')));
   }
+  for(const key of activeNutrients()){
+   const rows=plans.map(p=>({[key]:p.extraNutrition?.[key]==null?null:p.extraNutrition[key]*p.servings}));
+   totals.append(el('span','',extraNutrients[key][0]+' '+nutrientTotal(rows,key)));
+  }
   c.append(el('h3','','Planned daily macros'),totals);
  }
  return c;
 }
-function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,mealClockParts(x.time)?mealClockLabel(x.time):'',(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions(),foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title);const hidden=log().hiddenMealSlots||[];for(const s of trackerSlots()){if(hidden.includes(s[1]))continue;const r=s[3][smartIndex(s,log())];const row=el('div','rb-foodrow');let icon=el('span','rb-foodglyph',/shake/i.test(s[0])?'🥤':/snack/i.test(s[0])?'🍎':/breakfast/i.test(s[0])?'🍳':'🍽');let text=el('div');text.append(el('strong','',s[0]),el('small','',r?r[0]:'Choose meal'),el('small','',r?legacyMacros201(r,s[2],log()).map((v,j)=>v==null?'?':fmt(v)).map((v,j)=>[v+' calories','P '+v+'g','Fi '+v+'g','C '+v+'g','F '+v+'g'][j]).join(' · '):'Not logged'));const example={breakfastChoice:'r4-food0.jpg',lunchChoice:'r4-food1.jpg',am:photoAssets[15],pm:photoAssets[15],extra:photoAssets[15],shakeChoice:'r4-food2.jpg',dinner:'tacos.webp'}[s[1]];
+function nutrition(){tabs(['Today','Plan','Consumed']);if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,mealClockParts(x.time)?mealClockLabel(x.time):'',(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions());if(activeNutrients().length)shell.append(optionalTotals());shell.append(foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title);const hidden=log().hiddenMealSlots||[];for(const s of trackerSlots()){if(hidden.includes(s[1]))continue;const r=s[3][smartIndex(s,log())];const row=el('div','rb-foodrow');let icon=el('span','rb-foodglyph',/shake/i.test(s[0])?'🥤':/snack/i.test(s[0])?'🍎':/breakfast/i.test(s[0])?'🍳':'🍽');let text=el('div');text.append(el('strong','',s[0]),el('small','',r?r[0]:'Choose meal'),el('small','',r?legacyMacros201(r,s[2],log()).map((v,j)=>v==null?'?':fmt(v)).map((v,j)=>[v+' calories','P '+v+'g','Fi '+v+'g','C '+v+'g','F '+v+'g'][j]).join(' · '):'Not logged'));const example={breakfastChoice:'r4-food0.jpg',lunchChoice:'r4-food1.jpg',am:photoAssets[15],pm:photoAssets[15],extra:photoAssets[15],shakeChoice:'r4-food2.jpg',dinner:'tacos.webp'}[s[1]];
  let photo=mealPicture(s,r);
  if(!r&&example){photo=el('img','nx-mealpic');photo.src=example;photo.alt=''}
  row.append(photo||icon,text,el('span','',r?'✓':'›'));row.onclick=()=>pickMeal(s);row.tabIndex=0;row.setAttribute('role','button');row.onkeydown=e=>{if(e.key==='Enter')row.click()};meals.append(row)}for(const x of log().customFoods||[])if(log()['custom_'+x.id]){let r=el('div','rb-shoprow');r.append(el('span','',[x.name,mealClockParts(x.time)?mealClockLabel(x.time):''].filter(Boolean).join(' · ')),el('b','',(x.c??'—')+' calories'));meals.append(r)}if(hidden.length){

@@ -1,17 +1,19 @@
 /* Scanner dialog shared by the dashboard, nutrition page and legacy menu. */
 window.openFoodScanner14 = function (modal, uid, options={}) {
-  const nutrients = {c:'Calories', p:'Protein g', f:'Fiber g', carb:'Carbs g', fat:'Fat g'};
+  const nutrients = {c:'Calories', p:'Protein g', f:'Fiber g', carb:'Carbs g', fat:'Fat g',
+    ...Object.fromEntries(activeNutrients().map(key=>[key,extraNutrients[key].join(' ')]))};
   const dialog = modal('Food scanner', `
     <div class="scan-modes" aria-label="Scan method">
       <button type="button" data-mode="photo">Food photo</button>
       <button type="button" data-mode="barcode">Barcode</button>
       <button type="button" data-mode="search">Food search</button>
+      <button type="button" data-mode="drinks">Drinks &amp; alcohol</button>
     </div>
     <div data-pane="photo">
       <div class="scan-files"><label>Take food photo<input data-camera type="file" accept="image/*" capture="environment"></label>
       <label>Upload food photo<input data-upload type="file" accept="image/*"></label></div>
       <img data-photo hidden alt="Selected meal">
-      <small>Take or choose a photo to identify the food and fill in its nutrition.</small>
+      <small>Photograph food or the front of a drink container. For an unlabeled glass, choose the drink and pour size in Drinks &amp; alcohol.</small>
     </div>
     <div data-pane="barcode" hidden>
       <div class="barcode-view" hidden><video data-barcode-video playsinline muted aria-label="Live barcode camera"></video><span aria-hidden="true"></span></div>
@@ -25,13 +27,25 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <label>Food name<input data-query type="search" maxlength="100" placeholder="e.g. chicken breast"></label>
       <button type="button" data-search>Search foods</button>
     </div>
+    <div data-pane="drinks" hidden>
+      <label>Drink name<input data-drink-query type="search" maxlength="100" placeholder="e.g. iced coffee or vodka soda"></label>
+      <button type="button" data-drink-search>Find drink</button>
+      <div class="drink-choices" data-drink-choices></div>
+    </div>
     <p role="status" data-status></p><div class="scan-results" data-results></div>
     <form>
       <div class="scan-match" hidden aria-live="polite">
         <strong data-food-title></strong><div data-macro-strip></div>
       </div>
-      <label>Serving unit<select data-portion-unit><option value="g">Grams</option><option value="oz">Ounces</option></select></label>
+      <label>Serving unit<select data-portion-unit><option value="g">Grams</option><option value="oz">Ounces by weight</option><option value="ml">Milliliters</option><option value="fl oz">US fluid ounces</option></select></label>
       <label><span data-portion-label>Serving grams</span><input type="number" min="0.1" max="10000" step="any" value="100" data-grams19></label>
+      <div data-pour hidden>
+        <div class="drink-choices" data-pour-choices></div>
+        <details><summary>Use alcohol by volume from the label</summary>
+          <label>Alcohol by volume (%)<input data-abv type="number" min="0" max="100" step="any" placeholder="e.g. 5"></label>
+        </details>
+      </div>
+      <small data-volume-note></small>
       <small data-source>Enter nutrition for the portion you ate.</small>
       <details class="scan-edit" open><summary>Edit food and nutrients</summary>
       <label>Food / portion<input name="name" required></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
@@ -50,16 +64,23 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   const form = find('form'), fields = form.elements, grams = find('[data-grams19]');
   const massUnit=find('[data-portion-unit]');
   massUnit.value=S.units16?.portion==='oz'?'oz':'g';
-  const multiplier=()=>massUnit.value==='oz'?28.349523125:1;
-  let servingMass=100;
+  const flOzMl=29.5735295625;
+  let selected, photo, previewURL, request, mode, servingAmount=100;
+  const volumeUnit=unit=>unit==='ml'||unit==='fl oz';
+  function multiplier(){
+    const gramsPerMl=selected?.gramsPerFlOz ? selected.gramsPerFlOz/flOzMl : 1;
+    if(volumeUnit(massUnit.value))return (massUnit.value==='ml'?1:flOzMl)*(selected?.basis==='ml'?1:gramsPerMl);
+    return massUnit.value==='oz'?28.349523125:1;
+  }
   function displayPortion(){
-    const f=multiplier();grams.min=.1/f;grams.max=10000/f;
-    grams.value=Number.isFinite(servingMass)?Number((servingMass/f).toFixed(5)):'';
-    find('[data-portion-label]').textContent=massUnit.value==='oz'?'Serving ounces':'Serving grams';
+    const unit=massUnit.value,f=multiplier();find('[data-pour]').hidden=!volumeUnit(unit);grams.min=.1/f;grams.max=10000/f;
+    grams.value=Number.isFinite(servingAmount)?Number((servingAmount/f).toFixed(5)):'';
+    find('[data-portion-label]').textContent={g:'Serving grams',oz:'Serving ounces',ml:'Serving milliliters','fl oz':'Serving US fluid ounces'}[unit];
+    find('[data-volume-note]').textContent=selected && volumeUnit(unit) && selected.basis!=='ml' ?
+      (selected.gramsPerFlOz?'Volume uses the USDA portion weight.':'Estimated volume using 1 g per mL. Enter the measured weight for a closer estimate.'):'';
   }
   displayPortion();
   const status = find('[data-status]'), results = find('[data-results]');
-  let selected, photo, previewURL, request, mode;
   const camera = barcodeCamera14(find('[data-barcode-video]'),find('[data-camera19]'),find('[data-camera-status]'),value=>{
     code.value=value;
     readBarcode();
@@ -77,7 +98,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   }
   function clearMatch() {
     if(!selected)return;
-    selected=null; fields.name.value='';
+    selected=null; find('[data-abv]').value='';fields.name.value='';
+    for(const option of massUnit.options)option.disabled=false;displayPortion();
     for(const key of Object.keys(nutrients))fields[key].value='';
     find('[data-source]').textContent='';summary();
   }
@@ -90,7 +112,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   function cancel() { request?.abort(); request = null; }
   function method(next) {
     camera.stop();
-    if(next==='barcode'){releasePhoto();clearMatch();}
+    if(mode && next!==mode){releasePhoto();clearMatch();}
     mode=next;cancel(); results.replaceChildren(); status.textContent = '';
     for (const pane of dialog.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== mode;
     for (const tab of dialog.querySelectorAll('[data-mode]')) tab.setAttribute('aria-pressed', tab.dataset.mode === mode);
@@ -132,31 +154,49 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = action;
     parent.append(b);
   }
+  const abv=find('[data-abv]');
+  function labelAlcohol(){
+    if(!volumeUnit(massUnit.value)||abv.value===''||!abv.validity.valid||!grams.validity.valid)return null;
+    const ml=grams.valueAsNumber*(massUnit.value==='ml'?1:flOzMl);
+    return Number.isFinite(ml)?Math.round(ml*abv.valueAsNumber/100*.789*10)/10:null;
+  }
   function portion() {
-    if (!selected) return;
-    const amount = servingMass;
+    if (!selected) {if(fields.alcohol && labelAlcohol()!=null)fields.alcohol.value=labelAlcohol();return;}
+    const amount = servingAmount;
     const values=scannerValues14(selected,amount);
+    if(labelAlcohol()!=null)values.alcohol=labelAlcohol();
     for (const key of Object.keys(nutrients)) fields[key].value = grams.validity.valid ? values[key]??'' : '';
     summary();
   }
   function choose(food) {
-    selected = food; fields.name.value = food.name; servingMass=food.servingGrams||100;displayPortion();portion();
+    selected=food;abv.value=food.abv??'';fields.name.value=food.name;
+    const liquid=food.basis==='ml', drink=liquid||food.group==='drink'||food.group==='alcohol';
+    for(const option of massUnit.options)option.disabled=liquid&&!volumeUnit(option.value);
+    massUnit.value=drink?(S.units16?.drinkPortion||'fl oz'):(S.units16?.portion==='oz'?'oz':'g');
+    servingAmount=(liquid?food.servingMl:food.servingGrams)||100;
+    displayPortion();portion();
     results.replaceChildren();
     status.textContent='';find('.scan-edit').open=false;
-    const basis=food.servingGrams ? 'Label serving · '+food.servingGrams+' g' : 'Estimate per 100 g · adjust for your portion';
+    const basis=liquid ? (food.servingMl?'Label serving · '+food.servingMl+' mL':'Per 100 mL') :
+      food.servingGrams ? (food.group?'USDA portion':'Label serving')+' · '+food.servingGrams+' g' : 'Estimate per 100 g · adjust for your portion';
     find('[data-source]').textContent=food.source+' · '+basis;
   }
-  grams.oninput=()=>{servingMass=grams.valueAsNumber*multiplier();portion();};
-  massUnit.onchange=()=>{(S.units16??={water:'L',length:'in',weight:'lb'}).portion=massUnit.value;save();displayPortion();if(selected)portion();};
+  abv.oninput=portion;
+  for(const [label,oz] of [['Shot · 1.5 oz',1.5],['Wine glass · 5 oz',5],['Cup · 8 oz',8],['Can · 12 oz',12]]){
+    button(label,()=>{const ml=oz*flOzMl;servingAmount=(massUnit.value==='ml'?ml:oz)*multiplier();displayPortion();portion();},find('[data-pour-choices]'));
+  }
+  grams.oninput=()=>{servingAmount=grams.valueAsNumber*multiplier();portion();};
+  massUnit.onchange=()=>{const units=S.units16??={water:'L',length:'in',weight:'lb'};
+    if(volumeUnit(massUnit.value))units.drinkPortion=massUnit.value;else units.portion=massUnit.value;save();displayPortion();portion();};
   fields.name.oninput = () => {
-    selected = null;
+    selected = null;for(const option of massUnit.options)option.disabled=false;displayPortion();
     find('[data-source]').textContent = 'Enter nutrition for the portion you ate.';summary();
   };
-  function searchFood(query) {
+  function searchFood(query,drinks=false) {
     query = query.trim();
     if (query.length<2) {cancel(); status.textContent = 'Enter at least two letters.'; return;}
     run('Searching the food catalog…', async signal => {
-      const data = await api('foods?q='+encodeURIComponent(query), signal);
+      const data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':''), signal);
       return () => {
         status.textContent = data.foods.length ? 'Choose a food from the catalog.' : 'No matching food. Try another name or enter the label values.';
         for (const food of data.foods) button(food.name, () => choose(food));
@@ -168,16 +208,21 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   query.oninput = code.oninput = changed;
   find('[data-search]').onclick = () => searchFood(query.value);
   query.onkeydown = event => {if(event.key==='Enter') searchFood(query.value);};
+  const drinkQuery=find('[data-drink-query]');
+  function findDrink(){searchFood(drinkQuery.value,true);}
+  drinkQuery.oninput=changed;drinkQuery.onkeydown=event=>{if(event.key==='Enter')findDrink();};
+  find('[data-drink-search]').onclick=findDrink;
+  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','cola'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer']]){
+    button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'));
+  }
   function lookup(value, signal) {
     if (!validBarcode201(value)) throw Error('Enter a valid barcode or scan the package.');
     return api('barcode/'+value, signal).catch(async error => {
       if (!error.staticHost) throw error;
-      const response = await fetch('https://world.openfoodfacts.org/api/v2/product/'+value+'.json?fields=product_name,nutriments',{signal});
+      const response = await fetch('https://world.openfoodfacts.org/api/v2/product/'+value+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per',{signal});
       const data = await response.json();
       if (!response.ok || data.status!==1) throw Error('Product not found. Try another barcode or enter the label values.');
-      const n = data.product.nutriments || {}, per100g = {};
-      for (const [key,source] of Object.entries({c:'energy-kcal',p:'proteins',f:'fiber',carb:'carbohydrates',fat:'fat'})) per100g[key]=n[source+'_100g']??null;
-      return {name:data.product.product_name||value, id:value, source:'Open Food Facts', per100g};
+      return (await import('./scanner-product.mjs')).openFactsProduct(data.product,value);
     });
   }
   function readBarcode() {
@@ -214,13 +259,14 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       const data=await api('recognize',signal,{method:'POST',body:blob});
       return () => {
         if(data.match)choose(data.match);
-        else status.textContent=data.kind==='package'?'Package unclear. Scan the barcode or choose the exact product.':'Choose the closest food or search by name.';
+        else status.textContent=data.kind==='beverage'?'Choose the drink and check your pour size.':data.kind==='package'?'Package unclear. Scan the barcode or choose the exact product.':'Choose the closest food or search by name.';
         const other=(data.alternatives||[]).filter(food=>food.id!==data.match?.id);
         const alternatives=document.createElement('details'),title=document.createElement('summary');
         title.textContent='Other matches';alternatives.append(title);
         const parent=data.match?alternatives:results;
         for(const food of other)button(food.name+(food.servingGrams?' · '+food.servingGrams+' g':''),()=>choose(food),parent);
         for(const dish of data.suggestions||[])button('Search '+dish,()=>{method('search');query.value=dish;searchFood(dish);},parent);
+        if(!data.match)button('Find a drink instead',()=>{method('drinks');drinkQuery.focus();});
         if(data.match&&alternatives.childElementCount>1)results.append(alternatives);
       };
     });
@@ -249,13 +295,18 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if (form.dataset.busy) return;
     const nutrientValues = Object.fromEntries(Object.keys(nutrients).map(k=>[k,fields[k].value===''?null:fields[k].valueAsNumber]));
     const saveStatus=find('[data-save-status]');
+    if(!('alcohol' in nutrients)&&labelAlcohol()!=null)nutrientValues.alcohol=labelAlcohol();
     if (!Object.values(nutrientValues).some(v=>v!==null)) {saveStatus.textContent='Enter nutrition values first.';return;}
     if (selected && (!grams.value || !grams.validity.valid)) {grams.focus();return;}
     const id=uid(), destination=fields.week.value+'-'+fields.day.value, slot=fields.time.value;
     const food={id,name:fields.name.value.trim(),slot17:slot,portion:grams.value?grams.value+' '+massUnit.value:'1 meal',
       time:slot==='custom'?mealClockLabel(customClock.read()):fields.time.selectedOptions[0].textContent,...nutrientValues};
     if(!food.name){fields.name.focus();return;}
-    if(selected)food.scannerSource={name:selected.source,id:selected.id,grams:servingMass};
+    if(selected){
+      const scaled=scannerValues14(selected,servingAmount);
+      for(const key of Object.keys(extraNutrients))if(!(key in nutrientValues)&&scaled[key]!=null)food[key]=scaled[key];
+      food.scannerSource={name:selected.source,id:selected.id,[selected.basis==='ml'?'ml':'grams']:servingAmount};
+    }
     const replace=fields.replace.checked, library=fields.library.checked;
     form.dataset.busy='1'; form.querySelector('[type=submit]').disabled=true;
     find('[data-close17]').disabled=true; cancel();
@@ -373,16 +424,16 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
         for(const food of data.foods){
           const row=document.createElement('div'),name=document.createElement('b'),portion=document.createElement('small');
           const review=document.createElement('button'),saveFood=document.createElement('button');
-          const grams=food.servingGrams||100,values=scannerValues14(food,grams);
-          name.textContent=food.name;portion.textContent=grams+' g · '+(values.c??'—')+' calories';
+          const liquid=food.basis==='ml', grams=(liquid?food.servingMl:food.servingGrams)||100,unit=liquid?' mL':' g',values=scannerValues14(food,grams);
+          name.textContent=food.name;portion.textContent=grams+unit+' · '+(values.c??'—')+' calories';
           review.textContent='Review & log';review.onclick=()=>{dialog.remove();scan19({food});};
           const alreadySaved=()=>S.library11?.some(f=>f.scannerSource?.id===food.id&&f.scannerSource.name===food.source);
           function savedState(){saveFood.disabled=!!alreadySaved();saveFood.textContent=saveFood.disabled?'Saved':'Save to my foods';}
           saveFood.onclick=()=>{
             if(alreadySaved())return;
             const before=S.library11;
-            const entry={id:'catalog_'+food.id,name:food.name,slot:'any',portion:grams+' g',...values,
-              scannerSource:{name:food.source,id:food.id,grams}};
+            const entry={id:'catalog_'+food.id,name:food.name,slot:'any',portion:grams+unit,...values,
+              scannerSource:{name:food.source,id:food.id,[liquid?'ml':'grams']:grams}};
             S.library11=[...(before||[]),entry];
             if(!save()){S.library11=before;status.textContent='Unable to save this food.';return;}
             onSave(entry);savedState();

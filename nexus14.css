@@ -992,3 +992,9 @@ dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-ro
 [data-card="Creatine"].with-art .creatine-tracker label{text-shadow:0 1px 3px #000,0 0 6px #06101e}
 .creatine-tracker{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
 .creatine-tracker label{display:inline-flex;align-items:center;gap:.45rem}
+
+.nutrition-actions button:last-child { grid-column: 1 / -1; }
+.nutrient-toggle { display:flex; align-items:center; gap:.65rem; padding:.45rem .2rem; }
+.food-scanner .scan-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.drink-choices { display:flex; flex-wrap:wrap; gap:.35rem; margin:.6rem 0; }
+.drink-choices button { flex:1 0 auto; }
