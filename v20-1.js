@@ -192,12 +192,12 @@ function servingText201(portion,count=1){
  return portion?(amount===1?portion:servings+' · '+portion+' per serving'):servings+' · portion size unrecorded';
 }
 function createPlan201(recipe,day,servings){
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,portion:mealPortion201(recipe),
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
 function plannedFood201(plan){
  const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
- const food={id:'plan_'+plan.id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ const food={id:'plan_'+plan.id,name:plan.name,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
  nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
  for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
  return food;

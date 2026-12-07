@@ -36,7 +36,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <button type="button" data-manual>Enter label manually</button>
     <form hidden>
       <div class="scan-match" hidden aria-live="polite">
-        <div class="scan-item-title"><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div><small data-selected-portion></small>
+        <div class="scan-item-title"><span data-scan-picture></span><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div><small data-selected-portion></small>
       </div>
       <div data-portion-picker hidden>
         <strong>How much did you have?</strong>
@@ -120,6 +120,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const box=find('.scan-match');box.hidden=!selected;dialog.dataset.matched=String(!!selected);
     if(!selected){find('.scan-edit').open=true;return;}
     find('[data-food-title]').textContent=fields.name.value;
+    const picture=find('[data-scan-picture]');if(picture.dataset.food!==selected.name){const image=window.nexusMealPicture?.(selected);picture.replaceChildren(...(image?[image]:[]));picture.dataset.food=selected.name}
     find('[data-selected-portion]').textContent=selectedPortion();
     const strip=find('[data-macro-strip]');strip.replaceChildren();
     for(const [key,label] of [['c','Calories'],['p','Protein'],['carb','Carbs'],['fat','Fat'],['f','Fiber']]){
@@ -183,8 +184,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if (!response.ok) throw Object.assign(Error(result.error || 'Scanner unavailable. Please try again.'), {status:response.status});
     return result;
   }
-  function button(label, action, parent=results) {
+  function button(label, action, parent=results, food) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = action;
+    if(food){const picture=window.nexusMealPicture?.(food);if(picture){picture.setAttribute('aria-hidden','true');b.prepend(picture)}}
     parent.append(b);
   }
   const abv=find('[data-abv]');
@@ -271,7 +273,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       return () => {
         if(data.foods.length===1){choose(data.foods[0]);return;}
         status.textContent = data.foods.length ? 'Choose a match to fill in your portion.' : 'No matching food. Try another name or enter the label values.';
-        for (const food of data.foods) button(food.name, () => choose(food));
+        for (const food of data.foods) button(food.name, () => choose(food),results,food);
       };
     });
   }
@@ -285,7 +287,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   drinkQuery.oninput=changed;drinkQuery.onkeydown=event=>{if(event.key==='Enter')findDrink();};
   find('[data-drink-search]').onclick=findDrink;
   for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','cola'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer']]){
-    button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'));
+    button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'),{name:label,group:'drink'});
   }
   changeFood.onclick=()=>{
     clearMatch();method(mode);
@@ -341,7 +343,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         const alternatives=document.createElement('details'),title=document.createElement('summary');
         title.textContent='Other matches';alternatives.append(title);
         const parent=data.match?alternatives:results;
-        for(const food of other)button(food.name,()=>choose(food),parent);
+        for(const food of other)button(food.name,()=>choose(food),parent,food);
         for(const dish of data.suggestions||[])button('Search '+dish,()=>{method('search');query.value=dish;searchFood(dish);},parent);
         if(!data.match&&data.kind!=='beverage')button('Find a drink instead',()=>{method('drinks');drinkQuery.focus();});
         if(data.match&&alternatives.childElementCount>1)results.append(alternatives);
@@ -515,7 +517,7 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
             if(!save()){S.library11=before;status.textContent='Unable to save this food.';return;}
             onSave(entry);savedState();
           };
-          savedState();row.append(name,portion,review,saveFood);results.append(row);
+          savedState();const photo=window.nexusMealPicture?.(food);if(photo)row.append(photo);row.append(name,portion,review,saveFood);results.append(row);
         }
       }catch{if(request===current&&dialog.isConnected)status.textContent='Food catalog unavailable. Saved foods are available below.';}
     },220);

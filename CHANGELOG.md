@@ -1,5 +1,13 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.24
+
+- Home and the collapsed Cardio row show today’s steps, burned calories, and average workout heart rate. The Home row opens Cardio. Estimates are marked, and overlapping phone and watch workouts count once.
+
+- Meal pictures follow the selected recipe across Home, Nutrition, the food and drink library, and scanner results. Saved food photos take priority. The original pizza and dinner photos stay in place. Small breakfast and shake pictures have higher-resolution versions. Original Cheerios, Honey Nut Cheerios, cereal with milk, and pretzels have their own pictures.
+- Meal pickers open with a short list for the meal time. Browse by meal type or search the full library. Similar dishes with different portions stay available.
+- Home suggestions and the Smart meal planner have separate **Save to plan** and **Log meal** actions. You can save a whole set of recommendations before logging anything.
+
 ## Android 1.4.23
 
 - Home quick trackers confirm saved entries. Water shows a pending amount and projected total before Save entry, then confirms the saved change and daily total.

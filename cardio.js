@@ -146,6 +146,62 @@ window.ChamberCardio = (() => {
       fn();
       const interval=setInterval(()=>{if(!node.isConnected){clearInterval(interval);return;}if(!document.hidden)fn();},1500);
     }
+    function dailyActivity(){
+      const now=Date.now(),midnight=new Date(now);midnight.setHours(0,0,0,0);
+      const since=midnight.getTime(),rows=all().filter(r=>endOf(r)>since && r.start<now && r.minutes>0);
+      const rec=S.cardioRecording;
+      if(rec && !rows.some(r=>sameId(r,rec.id)) && rec.start<now){
+        const minutes=(now-rec.start)/60000;
+        rows.push({...rec,source:'recording',minutes,calories:estimatedCalories(rec.name,rec.effort,minutes),
+          estimated:true,avgHr:readings('recordedHeart',rec.id).avgHr});
+      }
+      // Partition overlapping intervals so a watch import and a live recording
+      // contribute at most one value per metric at any instant.
+      const rank={health:0,recording:1,manual:2};
+      rows.sort((a,b)=>(rank[a.source]??3)-(rank[b.source]??3));
+      const bounds=[...new Set(rows.flatMap(r=>[Math.max(since,r.start),Math.min(now,endOf(r))]))].sort((a,b)=>a-b);
+      let calories=0,steps=0,heartSum=0,heartTime=0,hasCalories=false,hasSteps=false,estimated=false;
+      for(let i=1;i<bounds.length;i++){
+        const from=bounds[i-1],to=bounds[i],minutes=(to-from)/60000;
+        const active=rows.filter(r=>r.start<to && endOf(r)>from);
+        const calorie=active.find(r=>Number.isFinite(r.calories)&&!r.estimated)||active.find(r=>Number.isFinite(r.calories));
+        if(calorie){calories+=calorie.calories*minutes/calorie.minutes;hasCalories=true;estimated||=!!calorie.estimated || calorie.start<since;}
+        const heart=active.find(r=>Number.isFinite(r.avgHr)&&r.avgHr>0);
+        if(heart){heartSum+=heart.avgHr*minutes;heartTime+=minutes;}
+        const step=active.find(r=>Number.isFinite(r.steps));
+        if(step){steps+=step.steps*minutes/step.minutes;hasSteps=true;}
+      }
+      const phone=readings('phoneSteps');
+      const phoneCount=Number.isFinite(phone.today) && (phone.today>0 || (phone.supported!==false && phone.enabled!==false));
+      return {steps:phoneCount?phone.today:hasSteps?steps:null,workoutSteps:!phoneCount&&hasSteps,
+        calories:hasCalories?calories:rows.length?null:0,estimated,hr:heartTime?heartSum/heartTime:null};
+    }
+    function activityStrip(host,heading,subheading){
+      host.classList.add('cardio-glance');
+      const title=el('span','cardio-glance-title'),sub=el('small','',subheading);
+      title.append(el('b','',heading),sub);host.append(title);
+      function metric(label){
+        const cell=el('span','cardio-glance-metric'),value=el('b'),caption=el('small','',label);
+        cell.append(value,document.createTextNode(' '),caption);host.append(cell);return {cell,value,caption};
+      }
+      const step=metric('steps today'),energy=metric('Burned calories'),pulse=metric('Avg. heart rate');
+      function update(){
+        const stats=dailyActivity();
+        step.caption.textContent=stats.workoutSteps?'workout steps':'steps today';
+        step.value.textContent=stats.steps==null?'—':number(stats.steps);
+        energy.value.textContent=stats.calories==null?'—':(stats.estimated?'~':'')+number(stats.calories);
+        energy.cell.title=stats.estimated?'Estimated calories burned during today’s workouts':'Calories burned during today’s workouts';
+        pulse.value.textContent=stats.hr==null?'—':number(stats.hr)+' bpm';
+        pulse.cell.title=stats.hr==null?'No workout heart rate recorded today':'Average workout heart rate today, weighted by time';
+      }
+      watchVisible(host,update);
+      return {sub,update};
+    }
+    function homeGlance(open){
+      const panel=card('Activity today',true),button=btn('',open,'cardio-home-button');
+      panel.classList.add('cardio-home-panel');button.title='Open Cardio';
+      activityStrip(button,'Cardio','Today');panel.append(button);return panel;
+    }
     function stepPanel(){
       const c=card('Phone steps',true),heading=el('h2','plate-title','Steps today'),value=el('strong','step-total'),info=el('p','rb-note');
       const action=btn('',()=>{const state=readings('phoneSteps');ChamberNative.setPhoneSteps(!state.enabled);});
@@ -319,11 +375,8 @@ window.ChamberCardio = (() => {
       panel.classList.add('exercise-cardio-tracker');
       panel.setAttribute('aria-label','Cardio and steps');
       const details=el('details'),summary=el('summary','exercise-cardio-summary');
-      const minutes=el('span'),steps=el('span'),recording=el('span','exercise-cardio-live','Recording');
-      minutes.title='Cardio minutes this workout';steps.title='Phone steps today';
-      summary.append(el('strong','','Cardio'),minutes);
-      if(window.ChamberNative?.phoneSteps)summary.append(steps);
-      summary.append(recording);
+      const glance=activityStrip(summary,'Cardio',''),minutes=glance.sub;
+      minutes.title='Cardio minutes this workout';
       const controls=el('div','exercise-cardio-controls');
       const quick=el('div','cardio-presets exercise-cardio-quick');
       const feedback=statusNode(),undo=btn('Undo',()=>undoLast());
@@ -333,7 +386,8 @@ window.ChamberCardio = (() => {
       function update(){
         const rows=linkedRows(link);
         minutes.textContent=number(uniqueMinutes(rows,0,Infinity),1)+' min';
-        recording.hidden=!S.cardioRecording;
+        if(S.cardioRecording)minutes.textContent='Recording';
+        glance.update();
         if(!details.open)return;
         updateRows(link,entries);
         actions.replaceChildren(logButton(link,update),recordingPanel(link,update));
@@ -369,9 +423,6 @@ window.ChamberCardio = (() => {
       if(openHistory)footer.append(btn('Cardio history',openHistory));
       controls.append(quick,actions,entries,footer);details.append(summary,controls);panel.append(details);
       details.ontoggle=()=>{if(details.open)update();else actions.replaceChildren();};
-      if(window.ChamberNative?.phoneSteps)watchVisible(panel,()=>{
-        const device=readings('phoneSteps');steps.textContent=(device.today==null?'—':number(device.today))+' steps';
-      });
       update();return panel;
     }
     function page(shell){
@@ -399,7 +450,7 @@ window.ChamberCardio = (() => {
       }
       shell.append(history);
     }
-    return {page,exerciseTracker};
+    return {page,exerciseTracker,homeGlance};
   }
   return {ui,receive};
 })();

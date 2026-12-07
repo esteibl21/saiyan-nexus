@@ -1094,3 +1094,31 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .week-day-meals {margin-top:1rem}
 .week-day-meals .rb-shoprow {display:flex;align-items:center;gap:.4rem}
 .week-day-meals .rb-shoprow>div {flex:1;min-width:0;overflow-wrap:anywhere}
+.meal-pair,.meal-saved-photo{display:inline-flex;overflow:hidden;align-items:stretch;border-radius:5px;flex-shrink:0}
+.console .meal-pair>img,.console .meal-saved-photo>img{width:100%;height:100%;min-width:0;object-fit:cover;border:0;border-radius:0}
+.console .meal-pair>img{width:53%}.console .meal-pair>img+img{width:47%;border-left:1px solid #c8b9ab}
+.console .feature-meal>span.nx-mealpic{width:27%;height:clamp(60px,17vw,80px)}
+.nx-meal-preview>.nx-mealpic{display:block;width:auto;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}
+.nx-meal-preview>.meal-pair,.nx-meal-preview>.meal-saved-photo{display:flex;width:150px}
+.planned-meal-row .nx-mealpic,.rb-shoprow .nx-mealpic{float:left;margin-right:8px}
+.meal-picker{display:grid;gap:5px}
+.meal-picker>select{font-size:.94em;min-height:40px}
+.meal-page,.planner-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.meal-page[hidden]{display:none}
+.meal-page button,.planner-actions button{margin:2px 0}
+.meal-saved-notice{position:fixed;z-index:99999;bottom:calc(82px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 16px;background:#11263b;color:white;border:1px solid #e9ba64;border-radius:7px;box-shadow:0 4px 14px #0008;text-align:center;pointer-events:none}
+.lib16row>.nx-mealpic,.expanded-food-library .nx-mealpic{float:left;width:58px;height:49px;object-fit:cover;border-radius:5px;margin:0 10px 5px 0}
+.lib16row::after,.expanded-food-library>div>div::after{content:"";display:block;clear:both}
+.meal-pair>img,.meal-saved-photo>img{width:100%;height:100%;min-width:0;object-fit:cover}
+.meal-pair>img{width:53%}.meal-pair>img+img{width:47%}
+.food-scanner .scan-results button>.nx-mealpic,.food-scanner .drink-choices button>.nx-mealpic{width:34px;height:32px;object-fit:cover;vertical-align:middle;margin-right:6px}
+.scan-item-title [data-scan-picture]>.nx-mealpic{width:48px;height:44px;object-fit:cover;vertical-align:middle}
+.nx-meal-preview>img.nx-mealpic{height:clamp(98px,16vh,156px);width:auto;max-width:100%;object-fit:contain}
+
+.cardio-glance,.exercise-cardio-summary.cardio-glance{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.12fr) minmax(0,1.05fr) .45rem;align-items:center;gap:clamp(3px,1.3vw,9px);min-height:44px;font-variant-numeric:tabular-nums}
+.cardio-glance-metric,.cardio-glance-title{display:grid;align-content:center;line-height:1.12;min-width:0}
+.cardio-glance-metric{text-align:center}.cardio-glance b{color:#fff;font-size:.91rem}
+.cardio-glance small{font-size:.69rem;line-height:1.1;color:#dce4ed;margin-top:3px}
+.cardio-glance-title{text-align:left}.cardio-glance-title small{color:#ffd375}
+.rb-panel.cardio-home-panel{padding:0 .65rem}.console button.cardio-home-button{width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.cardio-home-button::after{content:'';width:.42rem;height:.42rem;border:solid #ffda83;border-width:2px 2px 0 0;transform:rotate(45deg)}

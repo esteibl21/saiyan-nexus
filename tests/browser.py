@@ -510,6 +510,38 @@ class MobileTests(unittest.TestCase):
         tracker.get_by_role("button",name="Cardio history").click()
         expect(p.locator(".cardio-history")).to_have_count(1)
 
+    def test_daily_cardio_glance_on_home_and_training(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        p.add_init_script("""window.demoSteps=167;window.ChamberNative={phoneSteps:()=>JSON.stringify({today:window.demoSteps,supported:true,enabled:true}),
+          recordedHeart:()=>JSON.stringify({avgHr:150})}""")
+        self.open()
+        home=p.locator(".cardio-home-button")
+        def values(panel):
+            return panel.locator(".cardio-glance-metric b").all_text_contents()
+        expect(home).to_be_visible()
+        self.assertEqual(values(home),["167","0","—"])
+        p.evaluate("""const start=new Date(2026,11,7,8).getTime(),min=60000;
+          S.cardioSessions=[{id:'monitor',start,minutes:20,source:'health',name:'Run',calories:120,avgHr:140,steps:600},
+          {id:'duplicate',start,minutes:20,source:'manual',name:'Run',calories:160,avgHr:100,estimated:true,steps:602},
+          {id:'cycling',start:start+30*min,minutes:10,source:'manual',name:'Bike',calories:30,avgHr:110,estimated:true},
+          {id:'past',start:start-86400000,minutes:40,source:'manual',name:'Walking',calories:300,avgHr:90}];save();render()""")
+        self.assertEqual(values(home),["167","~150","130 bpm"])
+        self.capture("home-cardio-glance")
+        home.click();expect(p).to_have_url(re.compile("#training/cardio$"))
+        p.locator(".rb-tabs").get_by_role("button",name="Today",exact=True).click()
+        row=p.locator(".exercise-cardio-tracker summary")
+        self.assertEqual(values(row),["167","~150","130 bpm"])
+        row.scroll_into_view_if_needed();self.capture("training-cardio-glance")
+        p.evaluate("window.demoSteps=180");p.clock.fast_forward(1700)
+        self.assertEqual(values(row)[0],"180")
+        p.evaluate("""delete window.ChamberNative.phoneSteps;S.profile14={weight:180};
+          S.cardioRecording={id:'live',name:'Running',effort:'Moderate',start:Date.now()-10*60000};save();render()""")
+        expect(row).to_contain_text("workout steps")
+        self.assertEqual(values(row)[0],"600")
+        self.assertEqual(values(row)[2],"135 bpm")
+        self.assertGreater(int(values(row)[1].lstrip("~")),150)
+
     def test_cardio_quick_log_and_active_lifting(self):
         p=self.page
         self.open("training")
@@ -1649,6 +1681,98 @@ class MobileTests(unittest.TestCase):
         p.get_by_role("button",name="Recommend remaining meals").click()
         expect(result).to_contain_text("No remaining suggestions")
         expect(result.get_by_role("button")).to_have_count(0)
+
+    def test_meal_pictures_and_original_pizza(self):
+        p=self.page;self.open("nutrition")
+        p.evaluate("""S.day=0;S.week=1;
+          const names=['Cheerios and Fairlife','Eggs, toast and banana','Cheeseburger','Hard-shell beef tacos','Pizza night','Pretzels','Original Cheerios (1.5 cups)','Honey Nut Cheerios'];
+          const times=['06:30','06:30','11:30','13:05','18:00','21:55','21:55','21:55'];const slots=['breakfastChoice','breakfastChoice','lunchChoice','dinner','dinner','am','am','am'];
+          S.weekPlans201={1:names.map((name,i)=>({...createPlan201({...recipesFor201().find(r=>r.name.split(' · ')[0]===name),name},0,1),slot:slots[i],time:times[i]}))};
+          save();render()""")
+        meals=p.locator('[data-card="Meals today"]')
+        for name,file in [('Cheerios and Fairlife','cereal-milk-hd.webp'),('Eggs, toast and banana','r4-food0.jpg'),('Cheeseburger','cheeseburger.webp'),('Hard-shell beef tacos','tacos.webp')]:
+            row=meals.locator('.rb-foodrow').filter(has_text=name).first
+            expect(row.locator('img').first).to_have_attribute('src',re.compile(re.escape(file)+'$'))
+        self.assertTrue(p.evaluate("nexusMealPicture({name:'Eggs, toast and banana'}).srcset.includes('classic-breakfast-hd.webp')"))
+        self.assertNotEqual(p.evaluate("nexusMealPicture({name:'Original Cheerios (1.5 cups)'}).src"),p.evaluate("nexusMealPicture({name:'Honey Nut Cheerios'}).src"))
+        pizza=meals.locator('.rb-foodrow').filter(has_text='Pizza night').locator('img').first
+        self.assertEqual(pizza.get_attribute('src'),p.evaluate("photoAssets[D.names.indexOf('Pizza night')]"))
+        self.assertTrue(p.evaluate("nexusMealPicture({name:'Pepperoni pizza'}).src===photoAssets[D.names.indexOf('Pizza night')]"))
+        p.evaluate("""const panel=document.querySelector('[data-card="Meals today"]');panel.scrollIntoView({block:'start'})""")
+        if dest:=os.getenv("NEXUS_SCREENSHOTS"):
+            meals.screenshot(path=Path(dest)/"selected-meals.png")
+        egg=meals.locator(".rb-foodrow").filter(has_text="Eggs, toast and banana").first
+        egg.click()
+        preview=p.get_by_role("dialog").locator(".nx-meal-preview img").first
+        expect(preview).to_be_visible()
+        self.assertGreaterEqual(preview.evaluate("(img)=>img.naturalWidth * devicePixelRatio"),69)
+        self.capture("breakfast-photo")
+
+    def test_home_and_smart_save_without_logging(self):
+        p=self.page;p.clock.install(time="2026-12-07T06:40:00")
+        self.open();p.evaluate("S.week=1;S.day=0;save();render()")
+        card=p.locator('[data-card="Recommended meal"]')
+        card.get_by_role("button").click()
+        d=p.get_by_role("dialog",name="Meal suggestions")
+        d.get_by_role('searchbox').fill('French toast and eggs')
+        d.locator('.meal-search-results button').first.click()
+        expect(d.locator('.nx-meal-preview')).to_contain_text('French toast and eggs')
+        self.capture("save-meal")
+        d.get_by_role("button",name="Save to plan",exact=True).click()
+        p.reload();expect(card).to_contain_text("French toast and eggs")
+        self.assertEqual(p.evaluate("snapshot().total"),[0,0,0])
+        self.main_tab("Nutrition")
+        p.get_by_role("button",name="Smart meal planner",exact=True).click()
+        field=p.locator('#main .foodslot').first
+        save_plan=field.get_by_role('button',name='Save to plan',exact=True)
+        expect(save_plan).to_be_enabled()
+        select=field.locator('select').first
+        self.assertLessEqual(select.locator('option').count(),10)
+        select.select_option(index=2)
+        self.assertEqual(p.evaluate("snapshot().total"),[0,0,0])
+        save_plan.click()
+        self.assertEqual(p.evaluate("currentPlans201().filter(p=>p.slot==='breakfastChoice').length"),1)
+        self.assertNotEqual(p.evaluate("currentPlans201()[0].name"),"French toast and eggs")
+        self.assertEqual(p.evaluate("snapshot().total"),[0,0,0])
+        field.scroll_into_view_if_needed();self.capture("smart-planner")
+        field.get_by_role('button',name='Log meal',exact=True).click()
+        logged=p.evaluate("snapshot().total")
+        self.assertGreater(logged[0],0)
+        field.get_by_role('button',name='Log meal',exact=True).click()
+        self.assertEqual(p.evaluate("snapshot().total"),logged)
+        p.get_by_role("button",name="Recommend remaining meals").click()
+        p.get_by_role("button",name="Save suggestions to plan").click()
+        self.assertGreater(p.evaluate("currentPlans201().length"),1)
+        self.assertEqual(p.evaluate("snapshot().total"),logged)
+
+    def test_visual_library_and_category_browse(self):
+        p=self.page;self.open("nutrition")
+        p.route("**/api/foods?*",lambda route:route.fulfill(json={"foods":[]}))
+        meals=p.locator('[data-card="Meals today"]')
+        meals.locator('.rb-foodrow').filter(has_text='Breakfast').first.click()
+        d=p.get_by_role("dialog");fil=d.get_by_label('Browse meals by type')
+        fil.select_option(label='Snacks')
+        choices=d.get_by_label('Meal choice',exact=True)
+        self.assertLessEqual(choices.locator('option').count(),11)
+        d.get_by_role('button',name='Next',exact=True).click()
+        d.get_by_role('searchbox').fill('eggs banana')
+        self.assertGreater(d.locator('.meal-search-results button').count(),0)
+        d.get_by_role('button',name='Close',exact=True).click()
+        p.get_by_role("button",name="Tools",exact=True).click()
+        p.get_by_role("button",name="Food & meal library",exact=True).click()
+        lib=p.locator('.asc11-dialog')
+        lib.locator('[data-search]').fill('Eggs with Banana')
+        expect(lib.locator('.lib16row .meal-pair img').first).to_have_attribute('src',re.compile('eggs.webp$'))
+        expect(lib.locator('.lib16row .meal-pair img').last).to_have_attribute('src',re.compile('banana.webp$'))
+        lib.get_by_role('button',name='Close',exact=True).click()
+        for name,file in [('Brewed black coffee','coffee'),('Orange juice','orange-juice'),('Vodka','vodka'),('Lay’s · Classic Potato Chips','chips'),('Cranberry juice','cranberry-juice'),('Chocolate chip cookies','cookies'),('White wine','white-wine')]:
+            src=p.evaluate("(name)=>nexusMealPicture({name}).getAttribute('src')",name)
+            self.assertEqual(src,'meal-art/'+file+'.webp')
+        self.main_tab("Home");p.get_by_role("button",name="Scan food",exact=True).click()
+        scanner=p.locator('.food-scanner')
+        scanner.get_by_role('button',name='Drinks & alcohol').click()
+        expect(scanner.get_by_role('button',name='Coffee',exact=True).locator('img')).to_have_attribute('src','meal-art/coffee.webp')
+        self.capture("drink-library")
 
     def test_home_meal_changes_at_scheduled_time(self):
         p=self.page

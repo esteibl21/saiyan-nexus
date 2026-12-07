@@ -292,6 +292,7 @@ class ScannerTests(TestCase):
         library.locator("input[data-search]").fill("Doritos Flamin Hot Limon")
         row=library.locator(".expanded-food-library > div > div").first
         expect(row).to_contain_text("Doritos")
+        expect(row.locator("img").first).to_have_attribute("src","meal-art/chips.webp")
         row.get_by_text("Save to my foods").click()
         expect(row.get_by_text("Saved",exact=True)).to_be_disabled()
         self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
