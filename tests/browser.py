@@ -1168,6 +1168,7 @@ class MobileTests(unittest.TestCase):
         self.context.set_offline(True)
         p.reload()
         p.emulate_media(reduced_motion="no-preference")
+        panel.scroll_into_view_if_needed()
         expect(panel.locator("video")).to_be_visible()
         p.wait_for_function("document.querySelector('#rb-screen .panel-picture').shadowRoot.querySelector('video').currentTime>0")
 
@@ -1183,7 +1184,21 @@ class MobileTests(unittest.TestCase):
         def choose(label):
             picker.get_by_role("button",name=label,exact=True).click()
         expect(panel.locator(".panel-picture")).to_have_count(1)
-        self.assertEqual(panel.locator(".surface-art").evaluate("e=>getComputedStyle(e,'::after').backgroundColor"),"rgba(4, 12, 23, 0.76)")
+        self.assertNotEqual(panel.locator(".surface-art").evaluate("e=>getComputedStyle(e,'::after').backgroundColor"),"rgba(4, 12, 23, 0.76)")
+        slider=picker.get_by_role("slider",name="Background opacity")
+        open_colors()
+        slider.fill("37")
+        expect(panel.locator(".surface-art")).to_have_css("opacity","0.37")
+        expect(panel.locator(".cardio-glance-metric b").first).to_have_css("opacity","1")
+        choose("Photos");choose("Highlands")
+        expect(slider).to_have_value("37")
+        choose("Colors");choose("Default");slider.fill("0")
+        expect(panel.locator("chamber-panel-fill")).to_have_css("opacity","0")
+        self.assertNotEqual(panel.locator("chamber-panel-fill").evaluate("n=>getComputedStyle(n).backgroundImage"),"none")
+        choose("Cancel")
+        expect(panel.locator(".surface-art")).to_have_css("opacity","1")
+        open_colors();choose("Clips");choose("Buu");slider.fill("65");choose("Apply");p.reload()
+        expect(panel.locator(".surface-art")).to_have_css("opacity","0.65")
         open_colors();choose("Navy")
         expect(panel.locator(".surface-art")).to_have_count(0)
         self.capture("panel-colors")
@@ -1193,7 +1208,7 @@ class MobileTests(unittest.TestCase):
         expect(panel).to_have_attribute("data-rim","charged")
         expect(p.locator(".mission .surface-art")).to_have_count(1)
         open_colors()
-        picker.get_by_label("Custom color").fill("#eeeeee");choose("Apply");p.reload()
+        picker.get_by_label("Custom color").fill("#eeeeee");slider.fill("100");choose("Apply");p.reload()
         self.assertEqual(panel.evaluate("e=>getComputedStyle(e.querySelector('.cardio-glance-metric b')).color"),"rgb(5, 7, 11)")
         open_colors();choose("Teal");choose("Apply");p.reload()
         self.assertEqual(p.evaluate("S.rbThemes.home.cards['Activity today'].background"),"#114349")
@@ -1202,11 +1217,65 @@ class MobileTests(unittest.TestCase):
         expect(panel.locator(".panel-picture")).to_have_count(1)
         self.assertNotIn("fill",p.evaluate("S.rbThemes.home.cards['Activity today']"))
 
+    def test_all_panels_replaces_earlier_customizations(self):
+        self.open()
+        p=self.page
+        p.evaluate("""S.rbThemes.home={all:{fill:'solid',background:'#142b46',alpha:60},cards:{
+          'Activity today':{fill:'default',alpha:0,rim:'charged'},
+          'Recommended meal':{fill:'art',picture:'motion-art/goku.webm',pictureZoom:2},
+          'Daily intake / Protein':{fill:'solid',background:'#331122',alpha:10},
+          'home / Page title':{alpha:25}}};
+          S.rbThemes.training={all:{fill:'solid',background:'#442233'}};save();render()""")
+        studio=p.locator(".studio")
+        def open_global():
+            p.locator("#rb-screen .scene-shortcut").click()
+            studio.locator("summary").filter(has_text="Customize").click()
+        open_global()
+        studio.get_by_label("Background",exact=True).select_option("motion-art/masenko.webm")
+        studio.get_by_label("Background opacity",exact=True).fill("73")
+        studio.locator(".studio-head .gear").click()
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Activity today'].alpha"),0)
+        open_global()
+        studio.get_by_label("Background",exact=True).select_option("motion-art/masenko.webm")
+        studio.get_by_label("Background opacity",exact=True).fill("73")
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        p.reload()
+        for label in ["Activity today","Recommended meal","Daily intake / Protein"]:
+            selector='[data-element]' if '/' in label else '[data-card]'
+            selector=selector[:-1]+'="'+label+'"]'
+            art=p.locator('#rb-screen '+selector+' > .surface-art')
+            expect(art).to_have_css("opacity","0.73")
+            expect(art.locator(".panel-picture")).to_have_attribute("data-source","motion-art/masenko.webm")
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Activity today']"),{"rim":"charged"})
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['home / Page title'].alpha"),25)
+        self.assertEqual(p.evaluate("S.rbThemes.training.all.background"),"#442233")
+        cardio=p.locator(".cardio-home-panel")
+        cardio.locator("button").press("Shift+F10")
+        picker=p.locator(".quick-panel-picker")
+        picker.get_by_role("button",name="Forest",exact=True).click()
+        picker.get_by_role("button",name="Apply",exact=True).click()
+        expect(cardio.locator(".surface-art")).to_have_count(0)
+        open_global()
+        studio.get_by_role("button",name="Reapply all panel settings").click()
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        expect(cardio.locator(".panel-picture")).to_have_attribute("data-source","motion-art/masenko.webm")
+
     def test_exercise_shortcut_and_reference_groups(self):
         self.open("training")
         p=self.page
         shortcut=p.locator("#rb-screen").get_by_role("button",name="Exercise library",exact=True)
-        self.assertLess(shortcut.bounding_box()["y"],p.locator(".training-console").bounding_box()["y"])
+        heading=p.locator('[data-card="Exercise list"] .exercise-heading')
+        expect(heading.get_by_role("button",name="Exercise library",exact=True)).to_have_count(1)
+        for width in (320,393):
+            p.set_viewport_size({"width":width,"height":830})
+            title=heading.locator("h2").bounding_box()
+            link=shortcut.bounding_box()
+            add=heading.get_by_role("button",name="Add exercise",exact=True).bounding_box()
+            self.assertLessEqual(title["x"]+title["width"],link["x"]+1)
+            self.assertLessEqual(link["x"]+link["width"],add["x"]+1)
+            self.assertLessEqual(add["x"]+add["width"],width)
+            self.assertAlmostEqual(link["y"]+link["height"]/2,add["y"]+add["height"]/2,delta=2)
+        heading.scroll_into_view_if_needed()
         self.capture("exercise-library-shortcut")
         shortcut.click()
         library=p.locator(".asc11-dialog").filter(has=p.get_by_role("heading",name=re.compile("Exercise library")))

@@ -124,7 +124,26 @@ function pageTheme(p){
  if(themes()[p])return themes()[p];
  const prior=S.themes19?.[p]||S.themes18?.[p];if(!prior)return {};
  return {art:prior.art||null,x:prior.x??prior.pos??50,y:prior.y??50,zoom:clamp((prior.zoom??100)/100,1,4),opacity:prior.opacity??100,all:{background:prior.color,end:prior.second,fill:prior.style==='solid'?'solid':'gradient'}}
-}function styleFor(id){const t=draft||pageTheme(page);return {...t.all,...t.cards?.[id]}}
+}
+const panelControls='.tiles button,.action-plate';
+const panelFillKeys=['fill','background','end','picture','pictureFit','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','alpha'];
+function isPanelStyle(id){
+ if(!id.includes(' / '))return true;
+ if(trackerInfo.some(([name])=>id==='Daily intake / '+name))return true;
+ if(['Food scanner / Scan food','training / Start workout  ▸','training / Resume workout  ▸','training / View weekly plan'].includes(id))return true;
+ return Array.from(shell.querySelectorAll(panelControls)).some(n=>n.dataset.element===id);
+}
+function styleFor(id){
+ const theme=draft||pageTheme(page);
+ return {...(isPanelStyle(id)?theme.all:{}),...theme.cards?.[id]};
+}
+function clearPanelOverrides(theme,keys){
+ for(const [id,style] of Object.entries(theme.cards||{})){
+   if(!isPanelStyle(id))continue;
+   for(const key of keys)delete style[key];
+   if(!Object.keys(style).length)delete theme.cards[id];
+ }
+}
 const palette={final:'#ffcc35',disc:'#ff9e21',none:'transparent',gold:'#ffbf38',blue:'#46bdff',storm:'#a8d5ff',violet:'#b45aff',red:'#ff4755',green:'#7afc45'};
 function card(id,frame=false){
  const c=el('div','rb-panel'+(frame?' rb-frame':''));c.dataset.card=id;applyStyle(c,styleFor(id));return c
@@ -147,11 +166,11 @@ function framePanelArtwork(style,inherited,ratio,update) {
  zoom.type='range';zoom.min=.35;zoom.max=4;zoom.step=.05;zoom.value=effective().pictureZoom??1;
  zoom.setAttribute('aria-label','Panel artwork zoom');
  function sync(){positionPanelMedia(media,effective());}
- function finish(){sync();update();}
- fit.onchange=()=>{style.pictureFit=fit.value;finish();};
- zoom.oninput=()=>{style.pictureZoom=Number(zoom.value);sync();};zoom.onchange=finish;
+ function finish(...keys){sync();update(...keys);}
+ fit.onchange=()=>{style.pictureFit=fit.value;finish('pictureFit');};
+ zoom.oninput=()=>{style.pictureZoom=Number(zoom.value);sync();};zoom.onchange=()=>finish('pictureZoom');
  const center=btn('Center artwork',()=>{
-   Object.assign(style,{pictureX:50,pictureY:50,picturePanX:0,picturePanY:0});finish();
+   Object.assign(style,{pictureX:50,pictureY:50,picturePanX:0,picturePanY:0});finish('pictureX','pictureY','picturePanX','picturePanY');
  });
  let drag;
  stage.tabIndex=0;stage.setAttribute('role','group');stage.setAttribute('aria-label','Position artwork. Drag or use arrow keys.');
@@ -164,33 +183,32 @@ function framePanelArtwork(style,inherited,ratio,update) {
    style.picturePanX=clamp(drag.dx+(e.clientX-drag.x)*100/stage.clientWidth,-100,100);
    style.picturePanY=clamp(drag.dy+(e.clientY-drag.y)*100/stage.clientHeight,-100,100);sync();
  };
- stage.onpointerup=stage.onpointercancel=e=>{if(e.pointerId===drag?.id){drag=null;finish();}};
+ stage.onpointerup=stage.onpointercancel=e=>{if(e.pointerId===drag?.id){drag=null;finish('picturePanX','picturePanY');}};
  stage.onkeydown=e=>{
    const move={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];
    if(!move)return;e.preventDefault();const s=effective();
    style.picturePanX=clamp((s.picturePanX||0)+move[0],-100,100);
-   style.picturePanY=clamp((s.picturePanY||0)+move[1],-100,100);finish();
+   style.picturePanY=clamp((s.picturePanY||0)+move[1],-100,100);finish('picturePanX','picturePanY');
  };
  const zl=el('label','','Zoom');zl.append(zoom);controls.append(fit,center,zl);
  group.append(controls);sync();return group;
 }
 
-function applyStyle(c,st){
- if(['lightning','aura','charged'].includes(st.rim)){
-   c.dataset.rim=st.rim;c.dataset.rimMotion=String(st.rimAnimated!==false);
-   const edge=el('span','ki-rim');
-   if(st.rim!=='lightning' && auraColors.some(([id])=>id===st.rimColor))edge.dataset.aura=st.rimColor;
-   edge.setAttribute('aria-hidden','true');c.append(edge);
+// Keep built-in gradients and images on a separate layer when their opacity is edited.
+customElements.define('chamber-panel-fill',class extends HTMLElement {
+ connectedCallback(){
+   const panel=this.parentElement;
+   panel.classList.remove('has-default-fill');
+   this.style.background=getComputedStyle(panel).background;
+   panel.classList.add('has-default-fill');
  }
- const opacity = (st.alpha ?? 90) + '%';
- const tint = color => 'color-mix(in srgb,' + color + ' ' + opacity + ',transparent)';
- if(st.border)c.dataset.border=st.border;
- if(st.alpha!=null)c.style.setProperty('--alpha',opacity);
- if(st.thickness!=null){
-   c.style.borderWidth=st.thickness+'px';
-   c.style.setProperty('--frame-width',st.thickness*4+'px');
- }
- if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
+});
+function panelOpacity(style){
+ return style.alpha??(style.fill==='solid'||style.fill==='gradient'||(!style.fill&&style.background)?90:100);
+}
+function applyPanelOpacity(c,st){
+ const opacity=panelOpacity(st);
+ const tint=color=>'color-mix(in srgb,'+color+' '+opacity+'%,transparent)';
  const solid=st.fill==='solid'||(!st.fill&&st.background);
  if(solid)c.style.background=tint(st.background||'#101a2d');
  if(['Activity today','Cardio and steps'].includes(c.dataset.card)){
@@ -200,11 +218,33 @@ function applyStyle(c,st){
  }
  if(st.fill==='gradient')c.style.background='linear-gradient(125deg,'+tint(st.background||'#101a2d')+','+tint(st.end||'#394a68')+')';
  if(st.fill==='art'&&st.picture){
+   const art=c.querySelector(':scope > .surface-art');if(art)art.style.opacity=opacity/100;
+ }else if(!solid&&st.fill!=='gradient'&&st.alpha!=null){
+   let layer=c.querySelector(':scope > chamber-panel-fill');
+   if(!layer){layer=el('chamber-panel-fill');layer.setAttribute('aria-hidden','true');c.prepend(layer);}
+   layer.style.opacity=opacity/100;
+ }
+}
+function applyStyle(c,st){
+ if(['lightning','aura','charged'].includes(st.rim)){
+   c.dataset.rim=st.rim;c.dataset.rimMotion=String(st.rimAnimated!==false);
+   const edge=el('span','ki-rim');
+   if(st.rim!=='lightning' && auraColors.some(([id])=>id===st.rimColor))edge.dataset.aura=st.rimColor;
+   edge.setAttribute('aria-hidden','true');c.append(edge);
+ }
+ if(st.border)c.dataset.border=st.border;
+ if(st.thickness!=null){
+   c.style.borderWidth=st.thickness+'px';
+   c.style.setProperty('--frame-width',st.thickness*4+'px');
+ }
+ if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
+ if(st.fill==='art'&&st.picture){
    const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
    const media=ChamberArt.element(artURL(st.picture),'panel-picture');
    positionPanelMedia(media,st);art.append(media);
-   art.style.opacity=(st.alpha??100)/100;c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
+   c.prepend(art);c.style.background='transparent';c.classList.add('with-art');
  }
+ applyPanelOpacity(c,st);
  if(st.energy&&st.energy!=='none'){
    c.dataset.energy=st.energy;c.dataset.animate=String(!!st.animate);
    c.style.setProperty('--energy',palette[st.energy]||'#ffdc45');
@@ -1153,8 +1193,6 @@ function training(){
  if(sub.training==='Cardio'){cardioUI.page(shell);return}
  if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
  if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')),exerciseTracker());return}
- const libraryButton=btn('Exercise library',()=>showLibrary17('exercise'),'exercise-library-shortcut');
- libraryButton.setAttribute('aria-label','Exercise library');shell.append(libraryButton);
  const routine=dayRoutine(S.day),mission=card('Today’s training',true),week=days.map((_,d)=>dayRoutine(d)),target=week.reduce((n,r)=>n+r.length,0),done=week.reduce((n,r,d)=>n+r.filter((_,i)=>S.logs[S.week+'-'+d]?.['done'+i]).length,0);
  mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
  const day=el('select','day-select');day.setAttribute('aria-label','Training day');days.forEach((name,i)=>day.add(new Option(name+' · '+dayName(i),i)));day.value=S.day;day.onchange=()=>{S.day=+day.value;save();render()};
@@ -1164,7 +1202,11 @@ function training(){
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
  if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
  else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
- const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
+ const c=card('Exercise list',true);const heading=el('div','exercise-heading');
+ const library=btn('Library',()=>showLibrary17('exercise'),'exercise-library-shortcut');
+ library.setAttribute('aria-label','Exercise library');library.title='Exercise library';
+ const add=btn('＋ Add',addToday,'add-today');add.append(el('span','exercise-add-suffix',' exercise'));add.setAttribute('aria-label','Add exercise');
+ heading.append(el('h2','plate-title','Today’s exercises'),library,add);c.append(heading);
  if(routine.length)c.append(el('p','exercise-demo-hint','Tap an exercise for an example. Tap sets × reps to log.'));
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>showMovement(r),'exercise-name');name.setAttribute('aria-label',r[0]+' example');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
  const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');sets.setAttribute('aria-label','Log '+r[1]+' for '+r[0]);cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
@@ -1836,7 +1878,8 @@ function elements(){
  const label=n.matches('.scene-art')?'Character artwork':n.matches('.wordmark')?'Page title':n.matches('.rb-bar')?'Progress bar':n.querySelector('.metric-name')?.lastChild.textContent||n.querySelector('strong,small,b')?.textContent||n.textContent.trim().slice(0,36);
  const savedLabel=n.matches('.action-plate')&&n.querySelector('.workout-seal')?(label==='Resume workout'?'Resume workout  ▸':'Start workout  ▸'):label;
  const base=group+' / '+savedLabel,idx=(counts.get(base)||0)+1;counts.set(base,idx);n.dataset.element=base+(idx>1?' '+idx:'');
- const st=theme.cards?.[n.dataset.element];if(st){n.classList.add('styled-element');applyStyle(n,st)}
+ const inherited=n.matches(panelControls)?theme.all:null,own=theme.cards?.[n.dataset.element];
+ if(own||inherited&&Object.keys(inherited).length){n.classList.add('styled-element');applyStyle(n,{...inherited,...own})}
  }
 }
 function draw(){
@@ -1929,28 +1972,35 @@ const quickPhotos=[
 ];
 function quickPanel(panel) {
  const dest=page,id=panel.dataset.card||panel.dataset.element,theme=pageTheme(dest);
- const inherited=panel.dataset.card?theme.all:{},original=theme.cards?.[id]||{},settings={...original};
+ const inherited=panel.dataset.card||panel.matches(panelControls)?theme.all:{},original=theme.cards?.[id]||{},settings={...original};
  const dialog=el('dialog','quick-panel-picker'),title=el('h2','',id.split(' / ').at(-1));
  title.id='panel-picker-title';dialog.setAttribute('aria-labelledby',title.id);
  const previous=document.activeElement, tabs=el('div','quick-panel-tabs'),choices=el('div','quick-panel-options');
  const actions=el('footer'),status=el('p','quick-panel-status');status.setAttribute('role','status');
  const initialAttrs=new Map(['style','class','data-rim','data-rim-motion','data-border'].map(key=>[key,panel.getAttribute(key)]));
- const originalLayers=[...panel.children].filter(n=>n.matches('.surface-art,.ki-rim'));
+ const originalLayers=[...panel.children].filter(n=>n.matches('.surface-art,.ki-rim,chamber-panel-fill'));
+ const layerStyles=new Map(originalLayers.flatMap(layer=>[layer,...layer.querySelectorAll('.panel-picture')]).map(node=>[node,node.getAttribute('style')]));
  const input=el('input');input.type='file';input.accept='image/*,video/*';input.hidden=true;
  const uploads=new Set();
  let section='Colors',seq=0,saved=false,busy=false;
  const close=btn('Cancel',()=>dialog.close()),apply=btn('Apply',commit,'quick-apply');
  const upload=btn('Upload artwork',()=>input.click(),'quick-upload');
+ const opacityRow=el('label','quick-opacity'),slider=el('input'),percent=el('output');
+ Object.assign(slider,{type:'range',min:'0',max:'100',step:'1'});slider.setAttribute('aria-label','Background opacity');
+ opacityRow.append(el('span','','Background opacity'),slider,percent);
+ function displayOpacity(value){slider.value=value;percent.textContent=value+'%';slider.setAttribute('aria-valuetext',value+'%');}
+ slider.oninput=()=>{settings.alpha=slider.valueAsNumber;displayOpacity(settings.alpha);applyPanelOpacity(panel,{...inherited,...settings});};
  function restore() {
-   for(const layer of panel.querySelectorAll(':scope > .surface-art,:scope > .ki-rim'))layer.remove();
+   for(const layer of panel.querySelectorAll(':scope > .surface-art,:scope > .ki-rim,:scope > chamber-panel-fill'))layer.remove();
    for(const [key,value] of initialAttrs){if(value===null)panel.removeAttribute(key);else panel.setAttribute(key,value)}
-   for(const layer of originalLayers){if(layer.matches('.surface-art'))panel.prepend(layer);else panel.append(layer)}
+   for(const [node,style] of layerStyles){if(style===null)node.removeAttribute('style');else node.setAttribute('style',style)}
+   for(const layer of originalLayers){if(layer.matches('.surface-art,chamber-panel-fill'))panel.prepend(layer);else panel.append(layer)}
  }
  function preview(){
    if(!panel.isConnected||dest!==page){dialog.close();return}
    restore();
    for(const layer of originalLayers)layer.remove();
-   panel.classList.remove('with-art');delete panel.dataset.rim;delete panel.dataset.rimMotion;delete panel.dataset.border;
+   panel.classList.remove('with-art','has-default-fill');delete panel.dataset.rim;delete panel.dataset.rimMotion;delete panel.dataset.border;
    if(original.fill||inherited?.fill||original.background||inherited?.background)panel.style.removeProperty('background');
    if(original.alpha!=null||inherited?.alpha!=null)panel.style.removeProperty('--alpha');
    if(panel.dataset.element)panel.classList.add('styled-element');
@@ -1964,13 +2014,14 @@ function quickPanel(panel) {
  function chooseColor(color){
    for(const key of ['picture','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit','end'])delete settings[key];
    settings.fill=color?'solid':'default';
-   settings.background=color;settings.alpha=color?100:null;
+   settings.background=color;
+   if(settings.alpha==null&&inherited?.alpha==null&&color)settings.alpha=100;
    status.textContent='';preview();
  }
  function drawOptions(){
    choices.replaceChildren();
    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===section));
-   const effective={...inherited,...settings};
+   const effective={...inherited,...settings};displayOpacity(panelOpacity(effective));
    if(section==='Colors'){
      const isSolid=effective.fill==='solid'||(!effective.fill&&effective.background);
      for(const [label,color] of panelColors){
@@ -2020,7 +2071,7 @@ function quickPanel(panel) {
    upload.hidden=section==='Colors'||section==='Borders';
  }
  for(const name of ['Colors','Clips','Photos','Position','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
- function setBusy(value){busy=value;apply.disabled=value;upload.disabled=value;choices.inert=value;tabs.inert=value}
+ function setBusy(value){busy=value;apply.disabled=value;upload.disabled=value;choices.inert=value;tabs.inert=value;slider.disabled=value}
  input.onchange=async()=>{
    const file=input.files[0];if(!file)return;
    const version=++seq;setBusy(true);status.textContent='Reading artwork…';
@@ -2067,7 +2118,7 @@ function quickPanel(panel) {
  const rect=panel.getBoundingClientRect();
  dialog.dataset.side=rect.top+rect.height/2>innerHeight/2?'top':'bottom';
  const head=el('header');head.append(title,reset);
- actions.append(upload,close,apply);dialog.append(head,tabs,choices,input,status,actions);
+ actions.append(upload,close,apply);dialog.append(head,tabs,choices,opacityRow,input,status,actions);
  drawOptions();document.body.append(dialog);dialog.showModal();
  window.addEventListener('hashchange',leave);
 }
@@ -2261,6 +2312,7 @@ function studio() {
      const choice = btn('',() => {
        delete draft.background;delete draft.panOrigin;
        Object.assign(draft,{art:file,widthFit:file==='lookout-terrace.webp',portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
+       clearPanelOverrides(draft,['border','energy','animate']);
        draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
        refresh();
        fields();
@@ -2440,14 +2492,18 @@ function studio() {
        uploadVersion++;busy=false;apply.disabled=false;target=id;fields();refresh();
      }),cfg);
      const style=target==='all'?(draft.all??={}):((draft.cards??={})[target]??={});
+     function changed(...keys){
+       if(target==='all')clearPanelOverrides(draft,keys);
+       refresh();
+     }
      function property(label,key,options,initial) {
-       return field(label,select(options,style[key]??initial,value=>{style[key]=value;refresh();if(key==='rim')fields()}),cfg);
+       return field(label,select(options,style[key]??initial,value=>{style[key]=value;changed(key);if(key==='rim')fields()}),cfg);
      }
      property('Border','border',[...borderFinishes,['plain','Plain'],['none','None']],'original');
      const swatches=el('div','studio-border-swatches');
      swatches.setAttribute('role','group');swatches.setAttribute('aria-label','Border colors');
      for(const [value,label] of borderFinishes.slice(1)){
-       const swatch=btn('',()=>{style.border=value;fields();refresh()});
+       const swatch=btn('',()=>{style.border=value;changed('border');fields()});
        swatch.dataset.border=value;swatch.title=label;swatch.setAttribute('aria-label',label);
        swatch.setAttribute('aria-pressed',String(style.border===value));swatches.append(swatch);
      }
@@ -2456,12 +2512,12 @@ function studio() {
      const effectiveStyle=target==='all'?style:styleFor(target);
      if(['aura','charged'].includes(effectiveStyle.rim)){
        cfg.append(el('span','aura-caption','Aura color'),auraSwatches(effectiveStyle.rimColor||'gold',color=>{
-         style.rimColor=color;refresh();fields();
+         style.rimColor=color;changed('rimColor');fields();
        }));
      }
      if(style.rim&&style.rim!=='none'){
        const toggle=el('input');toggle.type='checkbox';toggle.checked=style.rimAnimated!==false;
-       toggle.onchange=()=>{style.rimAnimated=toggle.checked;refresh()};
+       toggle.onchange=()=>{style.rimAnimated=toggle.checked;changed('rimAnimated')};
        field('Animate border',toggle,cfg);
      }
      cfg.append(sampleHolder);previewPanel();
@@ -2469,32 +2525,39 @@ function studio() {
      const fill=field('Background',select([['default','Page default'],['solid','Solid color'],['gradient','Gradient'],['art','Artwork'],...ChamberArt.clips.map(([label,file])=>[file,label+' · video'])],style.fill==='art'&&ChamberArt.isMotion(style.picture)&&ChamberArt.clips.some(([,id])=>id===style.picture)?style.picture:style.fill||'default',value=>{
        if(ChamberArt.clips.some(([,id])=>id===value)){style.picture=value;style.fill='art'}
        else style.fill=value;
-       refresh();fields();
+       changed(...panelFillKeys);fields();
      }),cfg);
      for(const [key,label,initial] of [['background','Color','#101a2d'],['end','Gradient end','#394a68']]){
        const input=el('input');input.type='color';input.value=style[key]||initial;
-       input.oninput=()=>{style[key]=input.value;if(!style.fill||style.fill==='default')style.fill='solid';fill.value=style.fill;refresh()};
+       input.oninput=()=>{style[key]=input.value;if(!style.fill||style.fill==='default')style.fill='solid';fill.value=style.fill;changed(...panelFillKeys)};
        field(label,input,cfg);
      }
-     const pickClip=file=>{uploadVersion++;busy=false;apply.disabled=false;style.picture=file;style.fill='art';refresh();fields()};
+     const pickClip=file=>{uploadVersion++;busy=false;apply.disabled=false;style.picture=file;style.fill='art';changed(...panelFillKeys);fields()};
      cfg.append(photoGallery('Panel clips',ChamberArt.clips,pickClip,()=>style.fill==='art'?style.picture:null,true));
-     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';refresh();fields()});
+     upload('Card artwork',cfg,800,image=>{style.picture=image;style.fill='art';fill.value='art';changed(...panelFillKeys);fields()});
      if(effectiveStyle.fill==='art'&&effectiveStyle.picture){
        const targetNode=qa('[data-card],[data-element]',shell).find(n=>(n.dataset.card||n.dataset.element)===target);
        const bounds=targetNode?.getBoundingClientRect();
-       cfg.append(framePanelArtwork(style,effectiveStyle,bounds?.height?bounds.width/bounds.height:3,()=>{
-         refresh();for(const [label,key] of [['Artwork horizontal position','pictureX'],['Artwork vertical position','pictureY']]){
+       cfg.append(framePanelArtwork(style,effectiveStyle,bounds?.height?bounds.width/bounds.height:3,(...keys)=>{
+         changed(...keys);for(const [label,key] of [['Artwork horizontal position','pictureX'],['Artwork vertical position','pictureY']]){
            const slider=cfg.querySelector('[aria-label="'+label+'"]');if(slider)slider.value=style[key]??50;
          }
        }));
-       range('Artwork horizontal position','pictureX',0,100,1,style,50,cfg,refresh);
-       range('Artwork vertical position','pictureY',0,100,1,style,50,cfg,refresh);
+       range('Artwork horizontal position','pictureX',0,100,1,style,50,cfg,()=>changed('pictureX'));
+       range('Artwork vertical position','pictureY',0,100,1,style,50,cfg,()=>changed('pictureY'));
      }
-     range('Border thickness','thickness',0,5,.5,style,1,cfg,refresh);
-     range('Glow strength','glow',0,24,1,style,4,cfg,refresh);
-     range('Background opacity','alpha',0,100,1,style,90,cfg,refresh);
+     range('Border thickness','thickness',0,5,.5,style,1,cfg,()=>changed('thickness'));
+     range('Glow strength','glow',0,24,1,style,4,cfg,()=>changed('glow'));
+     range('Background opacity','alpha',0,100,1,style,panelOpacity(effectiveStyle),cfg,()=>changed('alpha'));
      const animate=el('input');animate.type='checkbox';animate.checked=!!style.animate;
-     animate.onchange=()=>{style.animate=animate.checked;refresh()};field('Animate energy',animate,cfg);
+     animate.onchange=()=>{style.animate=animate.checked;changed('animate')};field('Animate energy',animate,cfg);
+     if(target==='all'&&Object.keys(style).length){
+       cfg.append(btn('Reapply all panel settings',()=>{
+         const keys=Object.keys(style);
+         changed(...(keys.some(k=>['fill','background','picture'].includes(k))?[...keys,...panelFillKeys]:keys));
+         fields();
+       }));
+     }
    }
    function updateCrop() {
      for(const root of [shell,pv.querySelector('.mini-page'),cropPreview]){

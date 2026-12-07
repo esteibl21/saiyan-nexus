@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.26
+
+- In Themes, changing an All panels setting replaces earlier panel overrides for that setting. Reapply all panel settings uses the current page settings again. You can still customize a single panel afterward.
+
+- Open the exercise library from the Library button between Today’s exercises and Add exercise.
+- Cardio artwork uses the standard panel brightness on Home and Training. Hold a panel to adjust Background opacity from 0 to 100% for its default background, color, gradient, photo or clip.
+
 ## Android 1.4.25
 
 - Progress shows cardio alongside lifting. Compare 7 or 28 days of cardio time, burned calories, average heart rate, steps, completed workouts, and logged sets.
