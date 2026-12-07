@@ -359,8 +359,13 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
 }
 .console .training-mission .kicker { color: #e5e9f4; font: italic 700 13px/1 var(--display); letter-spacing: .05em; }
 .console .training-mission .day-select { padding: 0; font: italic 700 clamp(19px,5.2vw,26px)/1 var(--display); }
-.training-mission .meter-hit { display: flex; align-items: center; gap: 8px; }
+.console .meter-hit { display: flex; align-items: center; gap: 6px; min-height: 20px; color: white; }
 .meter-hit .rb-bar { flex: 1; height: 7px; }
+.meter-hit .goal-segments { display: flex; background: #182539; }
+.meter-hit .goal-segments > i { background-image: none; border-radius: 0; box-shadow: none; }
+.meter-hit .meter-percent { background: #142033; padding: 1px 3px; border-radius: 3px; }
+.nx-session .session-toggle { width: 100%; min-height: 44px; }
+.nx-session .nx-active-set button:disabled { opacity: .55; }
 .meter-percent { font: italic 700 12px/1 var(--display); }
 .console[data-page=training] .tiles { gap: 3px; margin: 3px 0; }
 .console[data-page=training] .tiles button {
@@ -1093,8 +1098,15 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .planned-meal-row {flex-wrap:wrap}
 
 .water-entry .water-presets {display:flex;gap:.35rem;flex-wrap:wrap;margin:.55rem 0}
-.water-entry .water-save {width:100%;min-height:44px;background:#ffcb68;color:#281b09;font-weight:700}
-.water-entry .water-save:disabled {opacity:.55}
+.asc11-dialog.water-entry button.water-save {
+  width: 100%; min-height: 44px; color: #241607; font-weight: 700;
+  background: linear-gradient(170deg,#fff4b4,#ffc24f 23%,#ed920d 66%,#ffbf47) !important;
+  border-color: #ffe3a0 !important;
+}
+.asc11-dialog.water-entry button.water-save:disabled {
+  background: #d5b575 !important; border-color: #b79a62 !important;
+  opacity: 1; cursor: default;
+}
 .water-entry [role=status] {min-height:1.4em;color:#ffe0a2}
 .tracker-receipt {position:fixed;z-index:120000;bottom:calc(var(--nx-dock,64px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:.65rem .9rem;border:1px solid #c89e4c;border-radius:6px;background:#102135;color:#fff;pointer-events:none}
 

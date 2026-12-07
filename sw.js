@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-fcfb51b31e57';
+const release = prefix + '1.4-6913d559bce0';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -113,6 +113,7 @@ const FILES = [
   "videl.jpg",
   "warp202.wav",
   "whis.webp",
+  "workout-start-voice.wav",
   "world.jpg",
   "x3-frame.svg",
   "fonts/BarlowCondensed-BoldItalic.ttf",

@@ -38,9 +38,89 @@ window.ChamberLaunch = (() => {
     audio.currentTime = 0;
     if (audio.volume > 0) audio.play().catch(() => {});
   }
+  const soundSetting = 'workout-start-sound';
+  let soundDatabase, workoutPlayer, workoutURL, playbackId = 0;
+  function soundStore(mode, operation) {
+    if (!soundDatabase) soundDatabase = new Promise((resolve, reject) => {
+      const request = chamberDatabase('workout-start-sounds', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('sounds', {keyPath:'id', autoIncrement:true});
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }).catch(error => { soundDatabase = null; throw error; });
+    return soundDatabase.then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction('sounds', mode), request = operation(tx.objectStore('sounds'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error);
+    }));
+  }
+  function stopWorkoutSound() {
+    playbackId++;
+    if (workoutPlayer) { workoutPlayer.pause(); workoutPlayer = null; }
+    if (workoutURL) { URL.revokeObjectURL(workoutURL); workoutURL = null; }
+  }
+  async function playWorkoutSound(target) {
+    stopWorkoutSound();
+    const id = playbackId, selected = chamberStorage.getItem(soundSetting) || 'fighter';
+    if (selected === 'silent' || volume() === 0) return;
+    if (selected === 'fighter') { await window.ascAchievement?.('start',target); return; }
+    let src = 'workout-start-voice.wav';
+    if (selected.startsWith('file:')) {
+      const item = await soundStore('readonly', store => store.get(Number(selected.slice(5))));
+      if (id !== playbackId) return;
+      if (!item?.file) throw Error('Choose a saved sound or upload it again.');
+      src = workoutURL = URL.createObjectURL(item.file);
+    }
+    const player = workoutPlayer = new Audio(src);
+    player.volume = volume();
+    player.onended = () => { if (id === playbackId) stopWorkoutSound(); };
+    try { await player.play(); }
+    catch (error) { if (id === playbackId) { stopWorkoutSound(); throw error; } }
+  }
+  function workoutSoundSettings(parent) {
+    const label = document.createElement('label'), select = document.createElement('select');
+    label.append('Workout start sound',select);
+    for (const [id,name] of [['fighter','Saved fighter effect'],['voice','Voice clip'],['silent','Silent']])
+      select.add(new Option(name,id));
+    const upload = document.createElement('label'), input = document.createElement('input');
+    input.type = 'file'; input.accept = 'audio/*'; upload.append('Upload a sound',input);
+    const preview = document.createElement('button'), status = document.createElement('small');
+    preview.type = 'button'; preview.textContent = 'Preview start sound'; status.setAttribute('role','status');
+    parent.append(label,upload,preview,status);
+    function choose() {
+      stopWorkoutSound();
+      chamberStorage.setItem(soundSetting,select.value);
+      preview.disabled = select.value === 'silent';
+    }
+    select.onchange = () => { choose(); status.textContent = ''; };
+    preview.onclick = () => playWorkoutSound(parent).catch(() => { status.textContent = 'Could not play this sound.'; });
+    input.disabled = select.disabled = true;
+    soundStore('readonly', store => store.getAll()).then(items => {
+      for (const item of items) select.add(new Option(item.file.name,'file:'+item.id));
+    }).catch(() => { status.textContent = 'Uploaded sounds are unavailable on this device.'; }).finally(() => {
+      select.value = chamberStorage.getItem(soundSetting) || 'fighter';
+      if (!select.value) select.value = 'fighter';
+      preview.disabled = select.value === 'silent'; select.disabled = input.disabled = false;
+    });
+    input.onchange = async () => {
+      const file = input.files[0]; if (!file) return;
+      input.disabled = select.disabled = true;
+      const url = URL.createObjectURL(file), probe = new Audio();
+      try {
+        await new Promise((resolve,reject) => {
+          probe.onloadedmetadata = resolve; probe.onerror = reject;
+          probe.preload = 'metadata'; probe.src = url;
+        });
+        const id = await soundStore('readwrite', store => store.add({file}));
+        select.add(new Option(file.name,'file:'+id)); select.value = 'file:'+id; choose();
+        status.textContent = 'Saved '+file.name;
+      } catch { status.textContent = 'Could not save this sound. Check the audio format and available storage.'; }
+      finally { probe.removeAttribute('src'); probe.load(); URL.revokeObjectURL(url); input.value = ''; select.disabled = input.disabled = false; }
+    };
+  }
   function silence() {
     entryAudio?.pause();
     tabAudio?.pause();
+    stopWorkoutSound();
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); });
   window.addEventListener('pagehide', silence);
@@ -200,5 +280,5 @@ window.ChamberLaunch = (() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) enter(false);
     else play(id,sound,enter);
   }
-  return {settings, startInstalled, enter, navigation};
+  return {settings, startInstalled, enter, navigation, workoutSoundSettings, playWorkoutSound, stopWorkoutSound};
 })();

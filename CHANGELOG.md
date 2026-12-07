@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.28
+
+- Home and Today’s training share a daily progress bar. Workout, calories, protein, fiber, and water fill it in their own colors. Each goal has an equal share, and recovery days use the nutrition and water goals.
+- Hydration’s Save entry button is gold and switches to muted gold after saving.
+- Preview the workout before starting. Stop and resume keep your elapsed time, rest countdown and logged sets. Each exercise suggests a rest duration that you can override.
+- In Settings → Workout start sound, preview the included voice clip, upload your own audio, choose the saved fighter effect or select Silent.
+
 ## Android 1.4.27
 
 - All panels styles each full dashboard panel once, including the frame around Daily intake. Hold a nutrient tile to give it its own color, artwork, or border.
