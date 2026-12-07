@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-ce93ab8c1660';
+const release = prefix + '1.4-f9013ecafedf';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -20,6 +20,7 @@ const FILES = [
   "scanner-product.mjs",
   "restaurant-menu.mjs",
   "restaurant-listings.mjs",
+  "menu-additions.mjs",
   "anatomy-0.webp",
   "anatomy-1.webp",
   "anatomy-2.webp",

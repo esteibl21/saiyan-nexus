@@ -512,27 +512,45 @@ function trackerEditor(index) {
  const day=key(),nutrient=nutrientKeys201[index];
  const {totals,missing} = total201();
  a.append(el('p','tracker-summary',fmt(totals[index]) + (missing[index]?'+':'') + ' ' + unit + ' consumed'));
- const form = el('form','tracker-form'), field = el('label','','Amount to add (' + unit + ')');
+ const form = el('form','tracker-form'), field = el('label','','Amount to add or remove (' + unit + ')');
+ const quickRows=record=>(record.customFoods||[]).filter(row=>record['custom_'+row.id] &&
+   (row.quickNutrient===nutrient||row.id==='nexus_quick_intake')&&Number(row[nutrient])!==0&&Number.isFinite(+row[nutrient]));
+ const quickTotal=()=>quickRows(S.logs[day]||{}).reduce((sum,row)=>sum+Number(row[nutrient]),0);
  const input = el('input'),status=el('small');status.setAttribute('role','status');
  Object.assign(input,{type:'number',min:0,step:'any',required:true,inputMode:'decimal'});
  field.append(input);
  const submit = el('button','nx-gold','Save entry'); submit.type='submit';
  submit.disabled=true;
- input.oninput=()=>{submit.disabled=!(input.valueAsNumber>0 && input.validity.valid)};
- form.append(field,status,submit);
+ const remove=el('button','','Remove amount');remove.type='submit';remove.value='remove';remove.disabled=true;
+ input.oninput=()=>{submit.disabled=!(input.valueAsNumber>0 && input.validity.valid);
+   remove.disabled=submit.disabled || input.valueAsNumber>quickTotal()+1e-9;};
+ function commit(next,message){
+   const previous=S.logs[day];S.logs[day]=next;
+   if(!save()){S.logs[day]=previous;status.textContent='Could not save this entry. Try again.';return}
+   d.remove();render();trackerReceipt(key()===day?message+' · daily total '+fmt(total201().totals[index])+' '+unit:message);
+ }
+ const undo=btn('Undo last entry',()=>{
+   const record=S.logs[day],last=quickRows(record).at(-1);if(!last)return;
+   const next={...record};
+   if(last.id==='nexus_quick_intake'){
+     const updated={...last,[nutrient]:0};
+     next.customFoods=record.customFoods.map(row=>row===last?updated:row);
+     if(!nutrientKeys201.some(k=>updated[k]>0))next['custom_'+last.id]=false;
+   }else next['custom_'+last.id]=false;
+   commit(next,'Entry undone');
+ });undo.disabled=!quickRows(S.logs[day]||{}).length;
+ form.append(field,status,submit,remove,undo,el('small','','Available from quick entries · '+fmt(quickTotal())+' '+unit));
  form.onsubmit = event => {
    event.preventDefault();
    if(!d.isConnected || !form.reportValidity() || !(input.valueAsNumber>0))return;
    const id=crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-   const amount=input.valueAsNumber,portion=fmt(amount)+' '+unit;
+   const removing=event.submitter===remove;
+   if(removing && input.valueAsNumber>quickTotal()+1e-9)return;
+   const amount=(removing?-1:1)*input.valueAsNumber,portion=fmt(amount)+' '+unit;
    const now=new Date(),time=[now.getHours(),now.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
    const entry={id,name:'Quick '+label.toLowerCase(),quickNutrient:nutrient,portion,time,c:0,p:0,f:0,carb:0,fat:0,[nutrient]:amount};
    const record=S.logs[day],next={...record,customFoods:[...(record.customFoods||[]),entry],['custom_'+id]:true};
-   S.logs[day]=next;
-   if(!save()){S.logs[day]=record;status.textContent='Could not save this entry. Try again.';return}
-   d.remove();render();
-   const added='Added '+portion+(index?' '+label.toLowerCase():'');
-   trackerReceipt(key()===day?added+' · daily total '+fmt(total201().totals[index])+' '+unit:added);
+   commit(next,(removing?'Removed ':'Added ')+fmt(Math.abs(amount))+' '+unit+(index?' '+label.toLowerCase():''));
  };
  a.append(form,btn('View food log',()=>{d.remove();sub.nutrition='Consumed';go('nutrition')}));
 }
@@ -1140,14 +1158,128 @@ function removeToday(index,row){
  a.append(btn('Remove from this workout',()=>{if(editToday('remove',index))d.remove();else status.textContent='Unable to save the change.'},'nx-gold'),btn('Keep exercise',()=>d.remove()),status);
 }
 
-function customWorkoutPlan() {
+const workoutField32 = key => /^(?:done|lift|sets19_)\d+$/.test(key) ||
+ ['workout14','workoutName32','removedExercises14'].includes(key);
+function trainingConfig(){
+ const config=structuredClone(S.trainingPlans32||{plans:{},days:{},weeks:{},periods:[]});
+ // Older exports stored alternating day names and exercise text in the routine editor.
+ const legacy=S.templates11||[],imported=config.importedTemplates||0;
+ for(let i=imported;i<legacy.length;i++){
+   const source=legacy[i];if(!source?.name)continue;
+   const r=days.map((_,d)=>source.r?.[d]??String(source.values?.[d*2+1]||'').split('\n')
+     .filter(line=>line.trim()).map(line=>{const [name='',sets='',weight='']=line.split('|').map(v=>v.trim());return [name,sets,weight]}));
+   const n=days.map((_,d)=>source.n?.[d]||source.values?.[d*2]||(r[d].length?'Training':'Rest'));
+   config.plans['template-'+i]={...source,r,n};
+ }
+ config.importedTemplates=legacy.length;
+ return config;
+}
+function assignTrainingPlan(config,scope,id,week,day){
+ if(scope==='day'){
+   if(id)config.days[week+'-'+day]=id;else delete config.days[week+'-'+day];
+ }else if(scope==='week'){
+   if(id)config.weeks[week]=id;else delete config.weeks[week];
+ }else if(scope==='default'){
+   config.defaultId=id||'program';
+   config.periods=config.periods.filter(p=>p.week>week);
+ }
+ else if(scope==='period')config.periods=[...config.periods.filter(p=>p.week!==week),{week,value:id}];
+}
+function saveTrainingConfig(config,week,editDay,selectedDay=S.day){
+ const previous=[S.trainingPlans32,S.logs,S.nxSessions,S.week,S.day];
+ const logs={...S.logs},sessions={...S.nxSessions};
+ for(const key of new Set([...Object.keys(logs),...Object.keys(sessions)])){
+   if(!/^\d+-[0-6]$/.test(key))continue;
+   const [w,d]=key.split('-').map(Number),record=logs[key]||{};
+   const before=scheduledPlanId(w,d),after=scheduledPlanId(w,d,config);
+   const fields=Object.fromEntries(Object.entries(record).filter(([key])=>workoutField32(key)));
+   const hasWork=Object.keys(fields).length||sessions[key];
+   if(!hasWork && !record.savedWorkouts32)continue;
+   const changedRows=before===after && config.plans[after] &&
+     JSON.stringify(config.plans[after].r[d])!==JSON.stringify(S.trainingPlans32?.plans[before]?.r[d]);
+   if(before===after&&!changedRows)continue;
+   const oldRows=dayRoutine(d,w),oldName=dayName(d,w);
+   const archived={...record.savedWorkouts32};
+   const historical=w<week || (w===week && d<editDay);
+   if(historical && hasWork){
+     logs[key]={...record,workout14:oldRows,workoutName32:oldName};
+     if(before!==after)config.days[key]=before;
+     continue;
+   }
+   const clean={...record};
+   for(const name of Object.keys(fields))delete clean[name];
+   if(before!==after){
+     if(hasWork)archived[before]={fields:{...fields,workout14:oldRows,workoutName32:oldName},session:sessions[key]};
+     const restored=archived[after];Object.assign(clean,restored?.fields);delete archived[after];
+     if(restored?.session)sessions[key]=restored.session;else delete sessions[key];
+   }else{
+     // Move index-based records with their exercise when editing a logged workout.
+     const next=config.plans[after].r[d],used=new Set(),removed=[...(record.removedExercises14||[])];
+     const drafts={};let focus=0;
+     oldRows.forEach((row,i)=>{
+       const j=next.findIndex((r,n)=>!used.has(n)&&r[0].toLowerCase()===row[0].toLowerCase());
+       const values={};
+       for(const prefix of ['done','lift','sets19_'])if(fields[prefix+i]!=null)values[prefix]=fields[prefix+i];
+       const draft=sessions[key]?.drafts?.[i];
+       if(j<0){if(Object.keys(values).length||draft)removed.push({index:i,row,fields:values,draft});return}
+       used.add(j);
+       for(const [prefix,value] of Object.entries(values))clean[prefix+j]=value;
+       if(draft)drafts[j]=draft;
+       if(i===sessions[key]?.index)focus=j;
+     });
+     if(removed.length)clean.removedExercises14=removed;
+     if(sessions[key])sessions[key]={...sessions[key],names:next.map(r=>r[0]),index:focus,drafts};
+   }
+   logs[key]={...clean,savedWorkouts32:archived};
+ }
+ Object.assign(S,{trainingPlans32:config,logs,nxSessions:sessions,week,day:selectedDay});
+ if(save())return true;
+ [S.trainingPlans32,S.logs,S.nxSessions,S.week,S.day]=previous;return false;
+}
+function planSwitcher(){
+ const id=scheduledPlanId(S.week,S.day),name=S.trainingPlans32?.plans?.[id]?.name||'Original program';
+ return btn('Workout plan · '+name,()=>{
+   const {a,d}=dialog('Workout plans'),form=el('div','meal-editor'),config=trainingConfig();
+   const plans=el('select'),scope=el('select'),week=el('input'),day=el('select'),note=el('p');
+   for(const [id,p] of Object.entries(config.plans))plans.add(new Option(p.name,id));
+   plans.add(new Option('Original program','program'));plans.value=id;
+   for(const [v,label] of [['day','This day'],['week','This week'],['default','Default plan']])scope.add(new Option(label,v));
+   scope.value='week';
+   Object.assign(week,{type:'number',min:1,step:1,value:S.week,required:true});
+   days.forEach((name,i)=>day.add(new Option(name,i)));day.value=S.day;
+   mealField(form,'Workout plan',plans);mealField(form,'Apply to',scope);
+   const weekLabel=mealField(form,'Program week',week).parentElement,dayLabel=mealField(form,'Workout day',day).parentElement;
+   const dayNameField=el('input');dayNameField.maxLength=40;
+   mealField(form,'Day name (optional)',dayNameField);
+   const readDayName=()=>{dayNameField.value=config.labels?.[week.value+'-'+day.value]||'';dayNameField.placeholder=dayName(+day.value,+week.value)};
+   week.oninput=day.onchange=readDayName;readDayName();
+   const inherit=btn('Use inherited plan',()=>apply(''));
+   function refresh(){weekLabel.hidden=scope.value==='default';dayLabel.hidden=scope.value!=='day';dayNameField.parentElement.hidden=scope.value!=='day';inherit.hidden=scope.value==='default';
+    note.textContent=scope.value==='default'?'Used when a day or week has no assignment.':scope.value==='week'?'Individual day assignments take priority.':'';}
+   function apply(value){
+     if(scope.value!=='default'&&!week.reportValidity())return;
+     const w=scope.value==='default'?S.week:+week.value,dd=scope.value==='day'?+day.value:S.day;
+     const next=trainingConfig();assignTrainingPlan(next,scope.value,value,w,dd);
+     if(scope.value==='day'){
+       const labels=next.labels??={},key=w+'-'+dd;
+       if(value && dayNameField.value.trim())labels[key]=dayNameField.value.trim();else delete labels[key];
+     }
+     if(!saveTrainingConfig(next,w,scope.value==='day'?dd:0,scope.value==='day'?dd:S.day)){note.textContent='Could not save the plan.';return}
+     d.remove();render();
+   }
+   scope.onchange=refresh;refresh();form.append(note,btn('Apply plan',()=>apply(plans.value),'nx-gold'),inherit,
+    btn('Edit current plan',()=>customWorkoutPlan(true)),btn('Create workout plan',()=>customWorkoutPlan()));a.append(form);
+ },'rb-toolslink');
+}
+function customWorkoutPlan(editActive=false) {
+ editActive=editActive===true;
  const {d,a}=dialog('Create workout plan'),form=el('form','custom-plan-form tracker-form');
  const title=el('input');title.required=true;title.maxLength=70;title.placeholder='Workout plan name';
  const day=el('select'),dayTitle=el('input'),list=el('div','plan-exercise-rows'),status=el('p','rb-note');
  day.setAttribute('aria-label','Plan day');days.forEach((name,i)=>day.add(new Option(name,i)));
  dayTitle.maxLength=40;dayTitle.placeholder='e.g. Upper body';
  function field(label,input){const wrap=el('label','',label);wrap.append(input);return wrap;}
- const rows=days.map(()=>[]),names=days.map(()=>'');
+ const rows=days.map(()=>[]),names=days.map(()=>''),preferences=days.map(()=>({}));
  const loadUnit=el('select');loadUnit.setAttribute('aria-label','Starting weight unit');
  loadUnit.add(new Option('Pounds','lb'));loadUnit.add(new Option('Kilograms','kg'));loadUnit.value=preferredLiftUnit();
  const catalog=el('datalist');catalog.id='plan-exercise-library';
@@ -1159,6 +1291,8 @@ function customWorkoutPlan() {
  }
  function drawDay(){
    const i=+day.value;dayTitle.value=names[i];list.replaceChildren();summarize();
+   focus.value=preferences[i].focus||focus.options[0].value;
+   equipment.value=preferences[i].equipment||equipment.options[0].value;suggest();
    rows[i].forEach((row,j)=>{
      const line=el('div','plan-exercise'),exercise=el('input'),sets=el('input'),load=el('input');
      for(const [n,control,label,limit] of [[0,exercise,'Exercise name',90],[1,sets,'Sets and reps',45],[2,load,'Starting weight ('+loadUnit.value+', optional)',40]]){
@@ -1182,51 +1316,77 @@ function customWorkoutPlan() {
  const week=el('input');Object.assign(week,{type:'number',min:first,step:1,value:first,required:true});
  const saved=el('select');saved.setAttribute('aria-label','Start from a saved plan');
  saved.add(new Option('Blank weekly plan',''));
- (S.templates11||[]).forEach((plan,i)=>saved.add(new Option(plan.name,i)));
+ const savedPlans=Object.values(trainingConfig().plans);savedPlans.forEach((plan,i)=>saved.add(new Option(plan.name,i)));
  saved.onchange=()=>{
-   const template=S.templates11?.[saved.value];
+   const template=savedPlans[saved.value];
    days.forEach((_,i)=>{
      const values=template?.values, lines=values?.[i*2+1]||'';
-     names[i]=template?.n?.[i]||values?.[i*2]||'';
+     preferences[i]={...template?.preferences?.[i]};names[i]=template?.n?.[i]||values?.[i*2]||'';
      rows[i]=template?.r?.[i]?.map(r=>[r[0]||'',r[1]||'',r[2]||''])||
        lines.split('\n').filter(line=>line.trim()).map(line=>{const [n='',sets='',weight='']=line.split('|').map(x=>x.trim());return [n,sets,weight]});
    });
    title.value=template?.name||'';drawDay();
  };
+ const config=trainingConfig(),active=scheduledPlanId(S.week,S.day);
+ const scope=el('select');
+ for(const [v,label] of [['period','From this week forward'],['day','One day'],['week','One week'],['default','Default plan'],['library','Save without scheduling']])scope.add(new Option(label,v));
+ const mode=el('select');mode.add(new Option('Create another plan','new'));mode.add(new Option('Edit current plan','edit'));
+ function loadMode(){
+   editActive=mode.value==='edit';week.min=1;week.value=editActive?S.week:first;
+   const update=scope.querySelector('[value="update"]');
+   if(update)update.remove();
+   if(editActive && active!=='program')scope.add(new Option('Update saved plan everywhere it is assigned','update'));
+   scope.value=editActive?(active==='program'?(config.days[key()]?'day':'week'):'update'):'period';day.value=editActive?S.day:0;
+   title.value=editActive?(config.plans[active]?.name||'My workout plan'):'';
+   days.forEach((_,i)=>{preferences[i]=editActive?{...config.plans[active]?.preferences?.[i]}:{};rows[i]=editActive?structuredClone(config.plans[active]?.r[i]??dayRoutine(i)):[];names[i]=editActive?(config.plans[active]?.n[i]??dayName(i)):'';});drawDay();
+ }
+ mode.value=editActive?'edit':'new';mode.onchange=loadMode;
+ const focus=el('select'),equipment=el('select'),picks=el('div','today-choices'),library=window.nexusExerciseCatalog();
+ for(const group of [...new Set(library.map(x=>x.group))].sort())focus.add(new Option(group,group));
+ for(const item of [...new Set(library.map(x=>x.eq).filter(Boolean))].sort())equipment.add(new Option(item,item));
+ function suggest(){
+   picks.replaceChildren();const items=library.filter(x=>x.group===focus.value&&x.eq===equipment.value);
+   for(const item of items)picks.append(btn(item.name,()=>{if(!rows[+day.value].some(r=>r[0]===item.name))rows[+day.value].push([item.name,'3 × 10','']);drawDay();}));
+   if(!items.length)picks.append(el('small','','No exercises match this equipment and focus.'));
+ }
+ focus.onchange=equipment.onchange=()=>{preferences[+day.value]={focus:focus.value,equipment:equipment.value};suggest()};
+ const suggestions=el('details');suggestions.append(el('summary','','Choose exercises by focus and equipment'),field('Training focus',focus),field('Available equipment',equipment),picks);
  const submit=el('button','nx-gold','Save and use plan');submit.type='submit';
  const scheduling=el('details','plan-scheduling');
- scheduling.append(el('summary','','Plan options · starts in week '+first),field('Start in program week',week),field('Starting weights',loadUnit));
- week.oninput=()=>scheduling.firstElementChild.textContent='Plan options · starts in week '+(week.value||first);
- form.append(field('Plan name',title));
+ scheduling.append(el('summary','','Plan options · starts in week '+first),field('Apply plan to',scope),field('Start in program week',week),field('Starting weights',loadUnit));
+ const showScope=()=>{scheduling.firstElementChild.textContent='Schedule · '+scope.selectedOptions[0].textContent;
+  week.parentElement.hidden=['library','default','update'].includes(scope.value);submit.textContent=scope.value==='library'?'Save plan':'Save and use plan';};
+ week.oninput=scope.onchange=showScope;
+ form.append(field('Plan action',mode),field('Plan name',title));
  if(saved.options.length>1){const reuse=el('details');reuse.append(el('summary','','Use a saved plan'),saved);form.append(reuse);}
- form.append(field('Day',day),field('Workout name (optional)',dayTitle),list,add,overview,scheduling,catalog,status,submit);
+ form.append(field('Day',day),field('Day name',dayTitle),suggestions,list,add,overview,scheduling,catalog,status,submit);
  form.onsubmit=e=>{
    e.preventDefault();if(!form.reportValidity())return;
    const start=+week.value,planName=title.value.trim();
-   if(!planName||!Number.isSafeInteger(start)||start<first){status.textContent='Enter a plan name and a valid start week.';return;}
+   if(!planName||!Number.isSafeInteger(start)||start<1){status.textContent='Enter a plan name and a valid start week.';return;}
    const clean=rows.map(dayRows=>dayRows.map(row=>row.map(v=>v.trim())));
    const missing=clean.findIndex(dayRows=>dayRows.some(row=>!row[0]||!row[1]));
    if(missing>=0){day.value=missing;drawDay();status.textContent='Enter an exercise name and sets and reps for '+days[missing]+'.';return;}
    if(!clean.some(r=>r.length)){status.textContent='Add at least one exercise to your week.';return;}
    for(const routine of clean)for(const row of routine)if(/^\d+(?:\.\d+)?$/.test(row[2]))row[2]+=' '+loadUnit.value;
-   const titles=names.map((n,i)=>clean[i].length?n.trim()||'Training':'Rest');
-   const previous=[S.templates11,S.routineHistory,S.nameHistory,S.week];
-   const template={name:planName,r:clean,n:titles,values:titles.flatMap((n,i)=>[n,clean[i].map(r=>r.join(' | ')).join('\n')])};
-   const templates=[...(S.templates11||[])];
-   const replaced=(S.routineHistory||[]).find(h=>h.week===start)?.value;
-   if(replaced&&!templates.some(t=>JSON.stringify(t.r)===JSON.stringify(replaced))){
-     const named=effective(S.nameHistory,start,days.map(()=>'')),priorNames=days.map((_,i)=>named[i]||'');
-     templates.push({name:'Previous plan · week '+start,r:replaced,n:priorNames,values:priorNames.flatMap((n,i)=>[n,(replaced[i]||[]).map(r=>r.join(' | ')).join('\n')])});
+   const titles=names.map((n,i)=>n.trim()||(clean[i].length?'Training':'Rest'));
+   const next=trainingConfig(),update=editActive&&scope.value==='update';
+   const id=update?active:(crypto.randomUUID?.()||'plan-'+Date.now());
+   let savedName=planName;
+   if(!update && Object.values(next.plans).some(p=>p.name===planName)){
+     const suffix=scope.value==='day'?days[+day.value]+' · Week '+start:scope.value==='week'?'Week '+start:'Copy';
+     savedName=planName+' · '+suffix;
+     let n=2;while(Object.values(next.plans).some(p=>p.name===savedName))savedName=planName+' · '+suffix+' '+n++;
    }
-   S.templates11=[...templates,template];
-   for(const [k,value] of [['routineHistory',clean],['nameHistory',titles]]){
-     S[k]=[...(S[k]||[]).filter(h=>h.week!==start),{week:start,value}];
+   const template={name:savedName,r:clean,n:titles,preferences,values:titles.flatMap((n,i)=>[n,clean[i].map(r=>r.join(' | ')).join('\n')])};
+   next.plans[id]=template;
+   if(!update && scope.value!=='library')assignTrainingPlan(next,scope.value,id,start,+day.value);
+   if(!saveTrainingConfig(next,scope.value==='library'||scope.value==='default'?S.week:start,scope.value==='day'?+day.value:0,scope.value==='day'?+day.value:S.day)){
+     status.textContent='Unable to save the plan. Try again.';return;
    }
-   S.week=start;
-   if(!save()){[S.templates11,S.routineHistory,S.nameHistory,S.week]=previous;status.textContent='Unable to save the plan. Try again.';return;}
    d.remove();openSection('Week');
  };
- drawDay();a.append(form);
+ loadMode();showScope();mode.onchange=()=>{loadMode();showScope()};a.append(form);
 }
 
 const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw(),watchUpdated:()=>{if((page==='training'&&sub.training==='Cardio'||page==='progress'&&['Overview','Trends'].includes(sub.progress))&&!tools&&!q('dialog[open],#rb-dialog'))draw();},
@@ -1241,7 +1401,7 @@ window.openExerciseCardio=()=>{
 function training(){
  const sections=['Today','Week','Cardio','Exercises'];if(sub.training!=='Today')tabs(sections);
  if(sub.training==='Cardio'){cardioUI.page(shell);return}
- if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
+ if(sub.training==='Week'){shell.append(planSwitcher());weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
  if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')),exerciseTracker());return}
  const routine=dayRoutine(S.day),trackers=dailyTrackers(),mission=card('Today’s training',true);
  mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
@@ -1262,7 +1422,7 @@ function training(){
  if(!routine.length)c.append(el('p','','Recovery day'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
- shell.append(c,exerciseTracker());tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+ shell.append(c,exerciseTracker(),planSwitcher());tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
 }
 function showMovement(r){
  const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');
@@ -1360,7 +1520,11 @@ function pickMeal(slot,suggested,planned,scannedFood){
   showChoice();
  }
  select.onchange=showChoice;servings.oninput=rate;rate();
- const form=el('div','meal-editor');form.append(clock.group,picker.box);mealField(form,'Meal choice',select);mealField(form,'Servings',servings);form.append(preview,recs);
+ const form=el('div','meal-editor');form.append(clock.group,picker.box,restaurantChoice(food=>{
+   const recipe={...food,slot:slotKey||'any'},row=[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])];
+   const i=choices.push({recipe,row,taste:taste(recipe,row)})-1;
+   servings.value=1;rate();picker.choose(i);
+ }));mealField(form,'Meal choice',select);mealField(form,'Servings',servings);form.append(preview,recs);
  function commit(mode){
   if(!search.querySelector('input').reportValidity()||!servings.reportValidity()||!choices[+select.value])return;
   const o=choices[+select.value],count=servings.valueAsNumber;
@@ -1378,7 +1542,10 @@ function pickMeal(slot,suggested,planned,scannedFood){
    if(plan && slotKey && storedId!=='slot_'+slotKey)nextLog['custom_plan_slot_'+slotKey]=false;
    if(!plan && o.i!=null && count===1){
     nextLog[done]=true;nextLog[slotKey]=o.i+slot[4];nextLog['custom_'+foodId]=false;
-    if(legacyIndex!==o.i)for(let i=0;i<5;i++)delete nextLog['override_'+done+'_'+i];
+    if(legacyIndex!==o.i){
+      for(let i=0;i<5;i++)delete nextLog['override_'+done+'_'+i];
+      nextLog.labelNutrients={...nextLog.labelNutrients};delete nextLog.labelNutrients[done];
+    }
    }else{
     const food=o.scanned && count===1?{...scannedFood,id:foodId}:plannedFood201(edit);
     nextLog.customFoods=[...(nextLog.customFoods||[]).filter(x=>x.id!==food.id),food];
@@ -1443,15 +1610,27 @@ function nutrientSettings(){
   check.onchange=()=>{if(check.checked)selected.add(key);else selected.delete(key)};
   label.append(check,document.createTextNode(name+' ('+unit+')'));a.append(label);
  }
+ if(activeNutrients().length)a.append(optionalTotals());
  a.append(btn('Save trackers',()=>{S.trackedNutrients=[...selected];save();d.remove();render()},'rb-gold'));
 }
 function optionalTotals(){
  const block=card('Nutrient trackers',true), rows=dailyExtraNutrients();
  block.append(el('h2','plate-title','Daily nutrients'));
  for(const key of activeNutrients()){
-  const line=el('div','rb-row rb-between');line.append(el('span','',extraNutrients[key][0]),el('strong','',nutrientTotal(rows,key)));block.append(line);
+  const line=el('div','rb-row rb-between');line.append(el('span','',extraNutrients[key][0]),el('strong','',nutrientTotal(rows,key)));
+  if(!rows.length){block.append(line);continue}
+  const details=el('details','consumed-nutrient'),summary=el('summary');
+  summary.append(line);details.append(summary);
+  for(const row of rows){
+    const value=row[key],reported=value!=null&&value!==''&&Number.isFinite(+value);
+    details.append(el('p','',[row.name,row.portion,reported?round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
+  }
+  block.append(details);
  }
  return block;
+}
+function restaurantChoice(onChoose){
+ return btn('Browse restaurant menu',()=>scan19({mode:'restaurants',onChoose}));
 }
 function customMeal(mode='log',day=S.day,initialRecipe) {
  const planning=mode==='plan', {a,d}=dialog(planning?'Add meal to plan':'Custom meal');
@@ -1460,7 +1639,12 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
  const picker=mealPicker(library,'Search meal library'),taste=foodTaste(recipes);
  const candidates=recipes.map((r,i)=>{const fit=taste(r);return {name:r.name,value:i,slot:r.slot,relevant:fit.allowed,matches:fit.matches,priority:fit.priority,family:r.ingredients?.split(', ')[0]};}).sort((a,b)=>b.matches-a.matches||b.priority-a.priority);
  picker.update([{name:'Create a custom meal',value:'',slot:'any'},...candidates],initialRecipe??'');
- form.append(picker.box);mealField(form,'Meal library',library);
+ form.append(picker.box,restaurantChoice(food=>{
+   const value=recipes.push({...food,slot:'any'})-1;
+   candidates.push({name:food.name,value,slot:'any'});
+   picker.update([{name:'Create a custom meal',value:'',slot:'any'},...candidates],value);
+   picker.choose(value);servings.value=1;
+ }));mealField(form,'Meal library',library);
  const name=mealField(form,'Meal name',el('input'));name.required=true;name.maxLength=120;
  const portion=mealField(form,'Portion per serving',el('input'));portion.placeholder='e.g. 1 bowl';
  const inputs={},fields=el('div','meal-nutrients');form.append(fields);
@@ -1502,7 +1686,7 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
    const plan={...createPlan201(recipe,day,count),time};
    S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
   }else{
-   const food={id,name:recipe.name,portion:count+' × '+recipe.portion,time};
+   const food={id,name:recipe.name,scannerSource:recipe.scannerSource,portion:count+' × '+recipe.portion,time};
    for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
    S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
   }
@@ -1614,7 +1798,7 @@ function scheduledMeals(day,edit) {
  }
  return c;
 }
-function nutrition(){tabs(['Today','Plan','Consumed']);shell.querySelector('.rb-tabs')?.after(btn('Smart meal planner',()=>legacy('nutritionlog'),'smart-planner-shortcut'));if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]+' · '+servingText201(mealPortion201({name:r[0],portion:r[1]}))));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,x.portion||'Portion size unrecorded',mealClockParts(x.time)?mealClockLabel(x.time):'',x.quickNutrient?'':(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions());if(activeNutrients().length)shell.append(optionalTotals());shell.append(foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title,mealSearch(()=>recipesFor201().map((recipe,i)=>({name:recipe.name,value:i})),i=>{
+function nutrition(){tabs(['Today','Plan','Consumed']);shell.querySelector('.rb-tabs')?.after(btn('Smart meal planner',()=>legacy('nutritionlog'),'smart-planner-shortcut'));if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]+' · '+servingText201(mealPortion201({name:r[0],portion:r[1]}))));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,x.portion||'Portion size unrecorded',mealClockParts(x.time)?mealClockLabel(x.time):'',x.quickNutrient?'':(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);if(activeNutrients().length)shell.append(optionalTotals());return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions());if(activeNutrients().length)shell.append(optionalTotals());shell.append(foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title,mealSearch(()=>recipesFor201().map((recipe,i)=>({name:recipe.name,value:i})),i=>{
  const recipe=recipesFor201()[i],slot=trackerSlots().find(s=>s[1]===recipe.slot && !log().hiddenMealSlots?.includes(s[1]));
  const row=slot?.[3].findIndex(r=>r[0]===recipe.name);
  if(row>=0)pickMeal(slot,row);else customMeal('log',S.day,i);
@@ -1925,7 +2109,7 @@ function openProfileSettings(){
      modal.hidden=true;document.body.style.overflow='';
      const {a}=dialog('Workout start sound');ChamberLaunch.workoutSoundSettings(a);
    });
-   modal.prepend(q('header',modal),button,sound);
+   modal.prepend(q('header',modal),button,sound,btn('Reset cardio',()=>{if(cardioUI.reset())trackerReceipt('Cardio reset')}));
  }
  modal.scrollTop=0;
  return modal;
@@ -1961,13 +2145,14 @@ function guidedWorkout(){
  let timer=0,elapsed,rest,selection;
  function stop(){
    if(st.status!=='active')return;
-   st.elapsed=sec();st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());
+   cardioUI.recordLifting(st.started,Date.now(),st.energyId);st.elapsed=sec();st.restLeft=Math.max(0,(st.restEnd||0)-Date.now());
    st.started=st.restEnd=0;st.status='paused';clearInterval(timer);save();
    ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();
  }
  function start(){
    if(st.status==='active')return;
    if(st.status==='finished'){st.elapsed=0;st.restLeft=0;}
+   if(!st.energyId||st.status==='finished')st.energyId=crypto.randomUUID?.()||'workout-'+Date.now();
    st.status='active';st.started=Date.now();
    st.restEnd=st.restLeft?st.started+st.restLeft:0;st.restLeft=0;save();
    ChamberLaunch.prepareRestSound();ChamberLaunch.setRestDeadline(st.restEnd);
@@ -1979,6 +2164,10 @@ function guidedWorkout(){
 function required(i){return Math.max(1,Math.min(20,parseInt(routine[i][1])||3))}function sets(i){return (record['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r)&&+x.r>0)}function nextIncomplete(i){for(let j=1;j<=routine.length;j++){let x=(i+j)%routine.length;if(!record['done'+x])return x}return (i+1)%routine.length}function updateClock(){
  if(!d.isConnected){clearInterval(timer);return}
  elapsed.textContent=clock(sec());
+ const energy=body.querySelector('[data-lifting-calories]');if(energy){
+   const burned=cardioUI.liftingCalories(st);
+   energy.textContent=burned==null?'Burned calories · add your weight to estimate':(burned.estimated?'~':'')+burned.value+' burned calories';
+ }
  const seconds=Math.max(0,Math.ceil(((st.restEnd||0)-Date.now())/1000));
  if(st.status==='active')rest.textContent=seconds?'Rest · '+clock(seconds):'Ready for next set';
  else rest.textContent=st.status==='paused'?'Workout stopped':st.status==='finished'?'Workout finished':'Ready to start';
@@ -1987,6 +2176,7 @@ function drawSession(){body.replaceChildren();let top=el('div','session-clock');
  const active=st.status==='active';
  close.setAttribute('aria-label',active?'Pause and close workout':'Close workout');
  body.append(btn(active?'Stop workout':st.status==='paused'?'Resume workout':'Start workout',active?()=>{stop();drawSession()}:start,active?'session-toggle':'session-toggle nx-gold'));
+ const burn=el('small');burn.dataset.liftingCalories='';body.append(burn);
  let done=routine.filter((_,i)=>record['done'+i]).length;body.append(el('small','',done+' / '+routine.length+' exercises complete'),bar(done,routine.length,'green'));selection=el('div','nx-exselect');routine.forEach((r,i)=>{let b=btn('',()=>{st.index=i;save();drawSession()},i===st.index?'nx-current':'');b.append(muscleDiagram(r[0]),(()=>{let t=el('div');t.append(el('b','',r[0]),el('small','',muscleGroups(r[0]).join(' · ')),el('small','',sets(i).length+' / '+required(i)+' sets · '+r[1]));return t})(),el('span','',record['done'+i]?'✓':i===st.index?'▶':'○'));selection.append(b)});const queue=el('details','session-queue');queue.append(el('summary','','Exercises · '+routine.length),selection);body.append(queue);let i=st.index,r=routine[i],logged=sets(i),prior=previousSets(r[0]),j=logged.length,reference=prior[Math.min(j,prior.length-1)],last=logged.at(-1)||reference;const recommended=recommendedSetRest(r),restKey='exercise:'+r[0];
 let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=required(i)?'Extra set '+(j-required(i)+1):'Set '+(j+1)+' of '+required(i))),el('small','',r[1]+' · Target '+r[2]));let media=el('div','nx-motion');media.append(exercisePicture(r[0]),muscleDiagram(r[0]));let tips=el('a','','Movement reference & instructions');tips.href='https://www.google.com/search?q='+encodeURIComponent(r[0]+' proper exercise form');tips.target='_blank';tips.rel='noopener noreferrer';media.append(tips);panel.append(media,el('p','movement-cue',movement(r[0])));if(reference)panel.append(el('small','','Previous session: '+fmt(reference.w*factor())+' '+unit()+' × '+reference.r+' reps'));let inputs=el('div','nx-set-inputs');let w=el('input'),rep=el('input');for(let x of [w,rep]){x.type='number';x.min='0';x.inputMode='decimal'}w.step='any';rep.min='1';rep.step='1';rep.inputMode='numeric';const guessed=String(r[2]).match(/\d+(?:\.\d+)?/);w.value=last?+(last.w*factor()).toFixed(2):guessed?+(startingPounds(r[2])*factor()).toFixed(2):'';const repTarget=String(r[1]).match(/[x×]\s*(\d+)/i);rep.value=last?.r??(repTarget?+repTarget[1]:'');if(st.drafts[i]){w.value=st.drafts[i].w==null?'':+(st.drafts[i].w*factor()).toFixed(2);rep.value=st.drafts[i].r??''}w.oninput=rep.oninput=()=>{st.drafts[i]={w:w.value===''?null:+w.value/factor(),r:rep.value};save()};for(const [label,x] of [['Weight ('+unit()+')',w],['Reps',rep]]){let l=el('label','',label);l.append(x);inputs.append(l)}panel.append(inputs);let message=el('small','nx-message','');panel.append(message);let complete=btn('✓ COMPLETE SET',()=>{if(w.value===''||rep.value===''||!Number.isFinite(+w.value)||+w.value<0||!Number.isInteger(+rep.value)||+rep.value<1){message.textContent='Enter a valid weight and positive whole reps.';return}delete st.drafts[i];const entry={w:+w.value/factor(),r:+rep.value};const list=[...sets(i),entry];record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`;if(list.length>=required(i))record['done'+i]=true;st.restEnd=Date.now()+1000*(st.restOverrides[restKey]??recommended);ChamberLaunch.setRestDeadline(st.restEnd);save();drawSession();window.ascAchievement?.('set',q('.nx-active-set',a))},'nx-gold');complete.disabled=!active;panel.append(complete);if(logged.length){const history=el('details');history.append(el('summary','','Logged sets ('+logged.length+')'));logged.forEach((x,k)=>{let line=el('div','rb-row rb-between');line.append(el('span','',`Set ${k+1} · ${fmt(x.w*factor())} ${unit()} × ${x.r}`),btn('Edit',()=>{line.replaceChildren();const weight=el('input'),reps=el('input');Object.assign(weight,{type:'number',step:'any',min:'0',value:+(x.w*factor()).toFixed(2)});Object.assign(reps,{type:'number',min:'1',step:'1',value:x.r});weight.setAttribute('aria-label','Edit set weight');reps.setAttribute('aria-label','Edit set repetitions');line.append(weight,reps,btn('Save edit',()=>{if(weight.value===''||!weight.checkValidity()||!reps.value||!reps.checkValidity())return;const list=sets(i);list[k]={w:+weight.value/factor(),r:+reps.value};record['sets19_'+i]=list;const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=best.w+' x '+best.r+' x '+list.length;save();drawSession()}),btn('Cancel',drawSession));weight.focus()}),btn('Remove',()=>{if(!confirm('Remove this logged set?'))return;let list=sets(i);list.splice(k,1);record['sets19_'+i]=list;if(list.length){const best=list.reduce((a,b)=>a.w>=b.w?a:b);record['lift'+i]=`${+best.w.toFixed(2)} x ${best.r} x ${list.length}`}else delete record['lift'+i];record['done'+i]=list.length>=required(i);save();drawSession()}));history.append(line)});panel.append(history)}body.append(panel);const restRow=el('div','rb-row rb-between'),restSelect=el('select');
  restSelect.setAttribute('aria-label','Rest after '+r[0]);
@@ -1999,7 +2189,7 @@ let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=requ
  };
  restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=st.restLeft=0;ChamberLaunch.setRestDeadline(0);save();updateClock()}));
  body.append(restRow,ChamberLaunch.restToggle());
- let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();st.elapsed=sec();st.restLeft=0;st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
+ let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();if(st.status==='active')cardioUI.recordLifting(st.started,Date.now(),st.energyId);st.elapsed=sec();st.restLeft=0;st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
  body.append(nav,cardioUI.exerciseTracker(workoutCardioLink()));updateClock()}
 drawSession();
 }

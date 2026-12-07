@@ -1,3 +1,4 @@
+import {restaurantFoods, beverages} from './menu-additions.mjs';
 import {listings, groups, sources} from './restaurant-listings.mjs';
 // USDA FoodData Central, SR Legacy (April 2018). Keys are FDC IDs. Nutrients are per 100 g.
 export const items = {
@@ -115,6 +116,7 @@ for (const [brand, rows] of Object.entries(listings)) {
     menu.push(food);
   }
 }
+menu.push(...restaurantFoods);
 for (const food of menu) {
   food.category ||= food.kind==='meal'?'Meals':'Individual items';
   food.searchText = normalize(food.name+' '+(food.components || '')+' '+(food.portionLabel || ''));
@@ -141,6 +143,19 @@ export function searchMenu(query, restaurant = '', kind = '', category = '', lim
       matches.push(food);
       if (matches.length>=limit) break;
     }
+  }
+  return matches;
+}
+
+const drinkCategories=/beverages?|drinks?|coffee|espresso|tea bar|cocktails?|margaritas?|beers?|wines?|mules|spirits|smoothies/i;
+const drinkItems=menu.filter(food=>drinkCategories.test(food.category));
+export function searchDrinks(query,limit=40) {
+  const terms=normalize(query).split(/\s+/).filter(Boolean);
+  const matches=[];
+  for(const food of [...beverages,...drinkItems]){
+    const name=food.searchText||normalize(food.name);
+    if(terms.every(term=>name.includes(term)))matches.push(food);
+    if(matches.length>=limit)break;
   }
   return matches;
 }

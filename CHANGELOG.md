@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.32
+
+- Training supports multiple named workout plans. Edit your current routine, choose exercises by focus and equipment, name each day, and assign plans by day, week, or default.
+- Home nutrition trackers can subtract a quick entry amount or undo the latest entry for that nutrient. Daily nutrient totals show contributions from consumed foods.
+- Nutrition’s meal editors can use restaurant portions for planned and logged meals. The scanner adds 1,018 restaurant menu listings and 229 USDA drink entries, including 67 alcoholic drinks.
+- Timed lifting contributes estimated burned calories. Settings can reset local cardio history and step totals.
+
 ## Android 1.4.31
 
 - Rest timers can play the workout start/resume sound, a chime, or a double beep. Toggle the alert during a workout or in Settings. Android keeps time while another app is open. Stopping, finishing, or skipping rest cancels the pending alert.

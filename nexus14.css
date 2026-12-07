@@ -1211,3 +1211,9 @@ body.rb-mode :is(.chamber-close,.close-dialog,button[data-close],button[data-clo
 :is(.rb-dialogbox,.asc11-dialog>article,.cardio-dialog,.hud-settings) {scroll-padding-top:62px}
 
 label.rest-alert-toggle{display:flex;align-items:center;gap:.6rem;min-height:44px}label.rest-alert-toggle input{width:auto;margin:0}
+
+.asc11-dialog.food-scanner.meal-lookup {z-index:110020}
+.consumed-nutrient {margin-block:.45rem}
+.consumed-nutrient summary {cursor:pointer}
+.consumed-nutrient summary .rb-row {display:inline-flex;width:calc(100% - 1.3rem)}
+.consumed-nutrient p {margin:.4rem 1rem;font-size:.9rem}

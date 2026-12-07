@@ -82,6 +82,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       </details><button type="submit">Log portion</button><p role="status" data-save-status></p>
     </form>`);
   dialog.classList.add('food-scanner');
+  if(options.onChoose)dialog.classList.add('meal-lookup');
   const find = selector => dialog.querySelector(selector);
   const form = find('form'), fields = form.elements, grams = find('[data-grams19]');
   const massUnit=find('[data-portion-unit]');
@@ -237,7 +238,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const whole=find('[data-whole]');whole.hidden=!(food.packageAmount>0 && Math.abs(food.packageAmount-fullAmount)>.01);
     if(!whole.hidden)find('[data-package-size]').textContent=portionText(food.packageAmount);
     find('[data-attach-label]').hidden=true;form.hidden=false;manual.hidden=true;changeFood.hidden=false;picker.hidden=false;useLabel.hidden=true;submit.hidden=false;
-    find('[data-destination]').hidden=false;find('[data-save-status]').textContent='';
+    find('[data-destination]').hidden=!!options.onChoose;submit.textContent=options.onChoose?'Use this portion in meal':'Log portion';find('[data-save-status]').textContent='';
     portionControls('full');displayPortion();portion();results.replaceChildren();
     const needsLabel=food.brand && Object.values(food.basis==='serving'?food.perServing:food.per100g).every(value=>value==null);
     status.textContent=needsLabel?'Nutrition values are unavailable for this item. Enter the values from the restaurant to log it.':'';
@@ -323,13 +324,14 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     query = query.trim();
     if (query.length<2) {cancel(); status.textContent = 'Enter at least two letters.'; return;}
     clearMatch();run('Searching the food catalog…', async signal => {
-      const local = drinks ? [] : (await import('./restaurant-menu.mjs')).searchMenu(query,'','','',12);
+      const catalog=await import('./restaurant-menu.mjs');
+      const local=drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',12);
       let data;
       try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':''), signal); }
       catch (error) { if (!local.length || signal.aborted) throw error; data={foods:[]}; }
       if (local.length) {
         const q=query.toLowerCase();
-        const named=local.some(food=>food.title.toLowerCase()===q || q.includes(food.brand.toLowerCase()));
+        const named=local.some(food=>(food.title||food.name).toLowerCase()===q || (food.brand && q.includes(food.brand.toLowerCase())));
         data={foods:named?[...local,...data.foods]:[...data.foods,...local]};
       }
       return () => {
@@ -348,7 +350,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   function findDrink(){searchFood(drinkQuery.value,true);}
   drinkQuery.oninput=changed;drinkQuery.onkeydown=event=>{if(event.key==='Enter')findDrink();};
   find('[data-drink-search]').onclick=findDrink;
-  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','cola'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer']]){
+  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','cola'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer'],['Cider','cider'],['Sake','sake'],['Rum','rum'],['Gin','gin'],['Smoothie','smoothie'],['Latte','latte'],['Iced tea','iced tea'],['Daiquiri','daiquiri']]){
     button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'),{name:label,group:'drink'});
   }
   changeFood.onclick=()=>{
@@ -420,7 +422,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   };
   // Once the user starts correcting a result, a late response must not overwrite it.
   form.addEventListener('input',event=>{if(selected&&event.target.name in nutrients)summary();if(request){cancel();status.textContent='Review your entry before logging.';}});
-  method(options.food?'search':'photo');
+  method(options.food?'search':options.mode||'photo');
   if(options.food)choose(options.food);
   const customClock=mealClockInput('Custom time');
   find('[data-custom]').append(customClock.group);
@@ -448,6 +450,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       for(const key of Object.keys(extraNutrients))if(!(key in nutrientValues)&&scaled[key]!=null)food[key]=scaled[key];
       food.scannerSource={name:selected.source,id:selected.id,[selected.basis==='serving'?'servings':selected.basis==='ml'?'ml':'grams']:servingAmount};
     }
+    if(options.onChoose){cleanup();dialog.remove();options.onChoose(food);return;}
     const replace=fields.replace.checked, library=fields.library.checked;
     form.dataset.busy='1'; form.querySelector('[type=submit]').disabled=true;
     find('[data-close17]').disabled=true; cancel();

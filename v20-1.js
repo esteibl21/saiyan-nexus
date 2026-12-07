@@ -10,10 +10,15 @@ function activeNutrients() {
   return Object.keys(extraNutrients).filter(key=>S.trackedNutrients?.includes(key));
 }
 function dailyExtraNutrients() {
-  const record=log(), foods=(record.customFoods||[]).filter(food=>record['custom_'+food.id]);
-  const nutrientRows=trackerSlots().filter(slot=>slot[3][smartIndex(slot,record)])
-    .map(slot=>record.labelNutrients?.[slot[2]]||{});
-  return [...nutrientRows,...foods];
+  const record=log(),recipes=recipesFor201(),rows=[];
+  for(const slot of trackerSlots()){
+    const row=slot[3][smartIndex(slot,record)];
+    if(!row)continue;
+    const recipe=recipes.find(r=>r.name===row[0] && r.portion===row[1] && (r.slot===slot[1]||r.slot==='any'));
+    rows.push({...recipe,...record.labelNutrients?.[slot[2]],name:row[0],portion:row[1]});
+  }
+  for(const food of record.customFoods||[])if(record['custom_'+food.id] && !food.quickNutrient && food.id!=='nexus_quick_intake')rows.push(food);
+  return rows;
 }
 function nutrientTotal(rows,key) {
   let known=0,total=0;
@@ -184,7 +189,8 @@ function measuredServing201(count,amount,unit){
 function mealPortion201(meal,library){
  const previous=/^(\d+(?:\.\d+)?)\s+servings?$/i.exec(meal.portion||'');
  if(previous && meal.scannerSource){
-  const {grams,ml}=meal.scannerSource;
+  const {grams,ml,servings}=meal.scannerSource;
+  if(Number.isFinite(servings))return servings+' menu '+(servings===1?'serving':'servings');
   if(Number.isFinite(grams)||Number.isFinite(ml))return measuredServing201(+previous[1],grams??ml,grams!=null?'g':'mL');
  }
  const specific=s=>typeof s==='string' && s.trim() && !/^(?:label serving|(?:\d+(?:\.\d+)?\s*(?:×\s*)?)?servings?)$/i.test(s.trim());
@@ -201,12 +207,12 @@ function servingText201(portion,count=1){
  return portion?(amount===1?portion:servings+' · '+portion+' per serving'):servings+' · portion size unrecorded';
 }
 function createPlan201(recipe,day,servings){
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
 function plannedFood201(plan){
  const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
- const food={id:'plan_'+plan.id,name:plan.name,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ const food={id:'plan_'+plan.id,name:plan.name,scannerSource:plan.scannerSource,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
  nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
  for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
  return food;
