@@ -995,8 +995,16 @@ dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-ro
 .meal-clock legend{margin-bottom:.25rem}
 .meal-clock select{flex:1;min-width:0}
 .meal-editor .meal-remember{display:flex;align-items:center;gap:.5rem}
-.planned-meal-row{display:flex;align-items:center;gap:.4rem;padding:.5rem 0;border-bottom:1px solid #526070}
-.planned-meal-row div{flex:1;min-width:0;overflow-wrap:anywhere}
+.planned-meals-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+.planned-meal-row{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.8rem 0;border-bottom:1px solid #526070}
+.planned-meal-summary{display:flex;align-items:flex-start;gap:.7rem}
+.planned-meal-summary>.nx-mealpic{flex:none;width:clamp(48px,15vw,64px);height:clamp(44px,13vw,56px);object-fit:cover}
+.planned-meal-info{flex:1;min-width:0;overflow-wrap:break-word;word-break:normal;line-height:1.35}
+.planned-meal-info strong{font-size:1rem}
+.planned-meal-info .meal-portion{margin-top:.2rem}
+.planned-meal-time{margin-bottom:.15rem;color:#ffda91;font-variant-numeric:tabular-nums}
+.planned-meal-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.console .planned-meal-actions button{flex:1 1 auto;min-height:44px;max-width:100%;margin:0;padding:.4rem .6rem;white-space:normal;word-break:normal}
 .plan-macros span{font-variant-numeric:tabular-nums}
 .fast-elapsed{display:block;font-size:1.6rem;color:#ffd87b;font-variant-numeric:tabular-nums}
 .fast-history summary{cursor:pointer}
@@ -1096,7 +1104,6 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .slot-recs summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700}
 .slot-recs-list {display:grid;gap:.3rem}
 .slot-recs-list button {text-align:left;min-height:44px}
-.planned-meal-row {flex-wrap:wrap}
 
 .water-entry .water-presets {display:flex;gap:.35rem;flex-wrap:wrap;margin:.55rem 0}
 .asc11-dialog.water-entry button.water-save {
@@ -1112,15 +1119,13 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .tracker-receipt {position:fixed;z-index:120000;bottom:calc(var(--nx-dock,64px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:.65rem .9rem;border:1px solid #c89e4c;border-radius:6px;background:#102135;color:#fff;pointer-events:none}
 
 .week-day-meals {margin-top:1rem}
-.week-day-meals .rb-shoprow {display:flex;align-items:center;gap:.4rem}
-.week-day-meals .rb-shoprow>div {flex:1;min-width:0;overflow-wrap:anywhere}
 .meal-pair,.meal-saved-photo{display:inline-flex;overflow:hidden;align-items:stretch;border-radius:5px;flex-shrink:0}
 .console .meal-pair>img,.console .meal-saved-photo>img{width:100%;height:100%;min-width:0;object-fit:cover;border:0;border-radius:0}
 .console .meal-pair>img{width:53%}.console .meal-pair>img+img{width:47%;border-left:1px solid #c8b9ab}
 .console .feature-meal>span.nx-mealpic{width:27%;height:clamp(60px,17vw,80px)}
 .nx-meal-preview>.nx-mealpic{display:block;width:auto;max-width:100%;height:96px;margin:0 auto 6px;object-fit:contain}
 .nx-meal-preview>.meal-pair,.nx-meal-preview>.meal-saved-photo{display:flex;width:150px}
-.planned-meal-row .nx-mealpic,.rb-shoprow .nx-mealpic{float:left;margin-right:8px}
+.rb-shoprow .nx-mealpic{float:left;margin-right:8px}
 .meal-picker{display:grid;gap:5px}
 .meal-picker>select{font-size:.94em;min-height:40px}
 .meal-page,.planner-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

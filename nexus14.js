@@ -1568,23 +1568,34 @@ function removePlannedMeal(plan) {
 }
 let planSelection=null;
 function selectedMealDay(){return planSelection?.context===key()?planSelection.day:S.day}
+function plannedMealRow(plan,library,...buttons){
+ const row=el('article','planned-meal-row'),summary=el('div','planned-meal-summary');
+ row.setAttribute('aria-label',plan.name);
+ const picture=mealPicture(plan);
+ if(picture)summary.append(picture);
+ const info=el('div','planned-meal-info');
+ if(plan.time)info.append(el('small','planned-meal-time',mealClockLabel(plan.time)));
+ info.append(el('strong','',plan.name),el('small','meal-portion',servingText201(mealPortion201(plan,library),plan.servings)));
+ summary.append(info);
+ const actions=el('div','planned-meal-actions');actions.append(...buttons);
+ row.append(summary,actions);return row;
+}
 function scheduledMeals(day,edit) {
  const c=card('Planned meals',true),library=recipesFor201(), plans=currentPlans201().filter(p=>Number(p.day)===day);
- c.append(el('h2','plate-title',edit?'Meal plan':'Planned meals'));
+ const header=el('div','planned-meals-heading');
+ header.append(el('h2','plate-title',edit?'Meal plan':'Planned meals'),btn('Add meal',()=>customMeal('plan',day)));c.append(header);
  if(edit){
   const dropdown=el('select');days.forEach((name,i)=>dropdown.add(new Option(name,i)));dropdown.value=day;
   dropdown.onchange=()=>{planSelection={context:key(),day:+dropdown.value};draw()};
   mealField(c,'Plan day',dropdown);
  }
- c.append(btn('Add meal',()=>customMeal('plan',day)));
  const record=S.logs[S.week+'-'+day]||{};
  for(const p of plans){
-  const row=el('div','planned-meal-row'), title=el('strong','',p.name), count=el('small','',servingText201(mealPortion201(p,library),p.servings)+(p.time?' · '+mealClockLabel(p.time):''));
-  const detail=el('div');detail.append(title,count);const image=mealPicture(p);if(image)detail.prepend(image);row.append(detail);
   const logged=!!record['custom_plan_'+p.id],logMeal=btn(logged?'Logged':'Log as eaten',()=>logPlan201(p));
-  logMeal.disabled=logged;row.append(logMeal);
-  const change=btn('Change',()=>pickMeal(null,undefined,p));change.setAttribute('aria-label','Change '+p.name);row.append(change);
-  const remove=btn('Remove',()=>removePlannedMeal(p));remove.setAttribute('aria-label','Remove '+p.name+' from plan');row.append(remove);c.append(row);
+  logMeal.disabled=logged;
+  const change=btn('Change',()=>pickMeal(null,undefined,p));change.setAttribute('aria-label','Change '+p.name);
+  const remove=btn('Remove',()=>removePlannedMeal(p));remove.setAttribute('aria-label','Remove '+p.name+' from plan');
+  c.append(plannedMealRow(p,library,logMeal,change,remove));
  }
  if(!plans.length)c.append(el('p','','No meals planned for '+days[day]+'.'));
  if(edit){
@@ -1700,11 +1711,9 @@ function weeklyMealPlan(plans){
   list.setAttribute('aria-label',name+' meals');list.replaceChildren(el('h3','',name+'’s meals'));
   if(!items.length)list.append(el('p','','No meals planned for '+name+'.'));
   for(const plan of items){
-   const row=el('div','rb-shoprow'),details=el('div');
-   details.append(el('strong','',plan.name),el('small','',[plan.time?mealClockLabel(plan.time):'',servingText201(mealPortion201(plan,recipes),plan.servings)].filter(Boolean).join(' · ')));
    const change=btn('Change',()=>pickMeal(null,undefined,plan)),remove=btn('Remove',()=>setPlans201(currentPlans201().filter(p=>p.id!==plan.id)));
    change.setAttribute('aria-label','Change '+plan.name);remove.setAttribute('aria-label','Remove '+plan.name);
-   row.append(details,change,remove);list.append(row);
+   list.append(plannedMealRow(plan,recipes,change,remove));
   }
  }
  day.onchange=()=>{planSelection={context:key(),day:+day.value};showDay()};serv.onchange=showDay;showDay();

@@ -2100,6 +2100,54 @@ class MobileTests(unittest.TestCase):
         expect(row).to_contain_text("pancakes")
         expect(planned.get_by_role("button",name="Logged",exact=True)).to_be_disabled()
 
+    def test_planned_meal_rows_fit_phone_screens(self):
+        self.page.set_default_navigation_timeout(30000)
+        self.open("nutrition")
+        p=self.page
+        p.evaluate("""() => {
+          const dishes=[
+            ['Chicken tenders and fries','6 oz chicken, ¼ cup breadcrumbs, 1 egg, 250 g potatoes, oil','06:30'],
+            ['Black beans and Quinoa lunch','100 g black beans and 1 serving of quinoa','11:30'],
+            ['Chicken quesadillas','6 oz chicken, 2 flour tortillas, 1 oz cheese','13:05']
+          ];
+          S.weekPlans201={[S.week]:dishes.map(([name,portion,time],i)=>({
+            id:'meal'+i,name,portion,time,day:S.day,slot:['breakfastChoice','lunchChoice','dinner'][i],
+            parts:[],servings:1,nutrition:[400,25,4,50,12]
+          }))};save();render();
+        }""")
+        card=p.locator('[data-card="Planned meals"]')
+        rows=card.locator(".planned-meal-row")
+        for width,size in [(320,20),(393,16),(430,16)]:
+            p.set_viewport_size({"width":width,"height":820})
+            p.evaluate("(size)=>document.documentElement.style.fontSize=size+'px'",size)
+            expect(rows).to_have_count(3)
+            for row in rows.all():
+                info=row.locator(".planned-meal-info").bounding_box()
+                actions=row.locator(".planned-meal-actions").bounding_box()
+                self.assertGreaterEqual(info["width"],width*.5)
+                self.assertGreaterEqual(actions["y"],info["y"]+info["height"]-1)
+                self.assertLessEqual(actions["x"]+actions["width"],width)
+                self.assertTrue(row.evaluate("r=>r.scrollWidth<=r.clientWidth+1"))
+                for button in row.get_by_role("button").all():
+                    self.assertGreaterEqual(button.bounding_box()["height"],44)
+                self.assertTrue(row.locator("strong").evaluate("""el=>{
+                  const text=el.firstChild;
+                  return [...text.textContent.matchAll(/\\S+/g)].every(m=>{
+                    const r=document.createRange();r.setStart(text,m.index);r.setEnd(text,m.index+m[0].length);
+                    return r.getClientRects().length===1;
+                  });
+                }"""))
+            if width==393:
+                card.evaluate("el=>el.scrollIntoView({block:'start',behavior:'instant'})")
+                self.capture("planned-meals-layout")
+        first=rows.first
+        expect(first).to_contain_text("6:30 AM")
+        first.get_by_role("button",name="Log as eaten").click()
+        expect(first.get_by_role("button",name="Logged")).to_be_disabled()
+        self.main_tab("Groceries")
+        p.locator(".rb-tabs").get_by_text("Meal Plan",exact=True).click()
+        expect(p.locator(".week-day-meals .planned-meal-row")).to_have_count(3)
+
     def test_weekly_meal_plan_filters_and_keeps_day(self):
         self.open("groceries/meal-plan")
         p=self.page

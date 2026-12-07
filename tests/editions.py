@@ -40,6 +40,8 @@ class EditionTests(unittest.TestCase):
             driver=resources.enter_context(sync_playwright())
             context=driver.chromium.launch_persistent_context(str(folder/"browser-state"),executable_path=shutil.which("chromium"),viewport={"width":393,"height":852})
             resources.callback(context.close);page=context.new_page()
+            # Open on the Tuesday recorded in the backup so device-day sync selects that log.
+            page.clock.set_fixed_time("2026-12-08T12:00:00")
             base=f"http://127.0.0.1:{server.server_port}/"
             page.goto(base+"personal/");page.wait_for_selector("#rb-dock")
             for field in fixture:self.assertEqual(page.evaluate("(k)=>S[k]",field),fixture[field])

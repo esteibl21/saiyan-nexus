@@ -2,6 +2,7 @@
 
 ## Android 1.4.30
 
+- Planned meals show the time, name, and portion beside the photo, with actions on their own row. The layout is shared by Nutrition and the weekly meal plan.
 - The plan builder and Suggested meals prioritize recipes that combine more of your liked foods. Lunch and dinner can share matching dishes, and suggestions respect your diet and exclusions.
 - Back in the plan builder returns to the previous step with your answers intact, including from Review your plan. Android’s Back gesture follows the same steps.
 - Close controls have a larger tap target, a high-contrast outline, and a visible label. The food scanner, hydration tracker, and libraries put Close next to the title.
