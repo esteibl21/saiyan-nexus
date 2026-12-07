@@ -438,6 +438,64 @@ class MobileTests(unittest.TestCase):
         p.go_back()
         expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Today")
 
+    def test_cardio_quick_log_and_active_lifting(self):
+        p=self.page
+        self.open("training")
+        p.evaluate("S.profile14={weight:180};S.week=2;S.day=0;save();render()")
+        p.locator("#rb-screen .rb-cta").click()
+        session=p.locator(".nx-session")
+        session.locator(".nx-set-inputs input").first.fill("47")
+        session.get_by_role("button",name="Log cardio",exact=True).click()
+        form=p.locator("dialog.cardio-dialog")
+        form.get_by_label("Activity",exact=True).select_option("Basketball")
+        form.get_by_role("button",name="10 min",exact=True).click()
+        form.get_by_role("button",name="Save activity").click()
+        expect(session).to_contain_text("Basketball")
+        expect(session.locator(".nx-set-inputs input").first).to_have_value("47")
+        row=p.evaluate("S.cardioSessions[0]")
+        self.assertEqual((row["minutes"],row["effort"],row["link"]["week"]),(10,"Moderate",2))
+        self.assertTrue(row["estimated"])
+        session.get_by_role("button",name="Start recording").click()
+        form.get_by_role("button",name="Start session").click()
+        expect(session.get_by_role("button",name="Finish & save")).to_be_visible()
+        session.get_by_role("button",name="Finish & save").click()
+        self.assertIsNone(p.evaluate("S.cardioRecording??null"))
+        session.get_by_label("Pause and close workout").click()
+        p.locator(".rb-tabs").get_by_role("button",name="Cardio").click()
+        expect(p.get_by_text("Activity history",exact=True)).to_be_visible()
+        p.reload()
+        expect(p.locator(".cardio-history")).to_have_count(2)
+
+    def test_cardio_device_import_and_step_deduplication(self):
+        p=self.page
+        p.add_init_script("""window.ChamberNative={friendsProof:()=>'',cardioStatus:()=>'connected',
+          phoneSteps:()=>JSON.stringify({enabled:window.stepsOn!==false,supported:true,today:2450,total:3150}),
+          setPhoneSteps:on=>window.stepsOn=on,
+          cardioRequest:(id,op)=>setTimeout(()=>ChamberCardio.receive({id,...(op==='list'?{rows:[window.w]}:{workout:window.w})}),5)};""")
+        self.open("training/cardio")
+        p.evaluate("""const start=Date.now()-1800000;
+          window.w={id:'aa',origin:'vendor.watch',source:'Watch',title:'Walking',type:53,start,end:start+900000,steps:1450,avgHr:130,maxHr:144,calories:110,meters:1300};
+          S.cardioSessions=[{id:'local',source:'recording',name:'Walking',minutes:15,start,calories:82,estimated:true,steps:1370,link:{week:2,day:0,dayName:'Monday'}}];save();render();""")
+        for _ in range(2):
+            p.get_by_role("button",name="Import watch workout").click()
+            p.locator("dialog.cardio-dialog .cardio-choice").first.click()
+            expect(p.locator("dialog.cardio-dialog")).to_have_count(0)
+        expect(p.locator(".step-total")).to_have_text("2,450")
+        row=p.evaluate("S.cardioSessions[0]")
+        self.assertEqual((row["steps"],row["calories"],row["avgHr"],row["link"]["week"]),(1450,110,130,2))
+        self.assertFalse(row["estimated"])
+        self.assertEqual(p.evaluate("S.cardioSessions.length"),1)
+        p.get_by_role("button",name="Turn off",exact=True).click()
+        expect(p.get_by_role("button",name="Start tracking",exact=True)).to_be_visible()
+        p.get_by_role("button",name="Start tracking",exact=True).click()
+        expect(p.get_by_role("button",name="Turn off",exact=True)).to_be_visible()
+        p.evaluate("w={...w,id:'bb',start:w.end-300000,end:w.end+600000}")
+        p.once("dialog",lambda dialog:dialog.dismiss())
+        p.get_by_role("button",name="Import watch workout").click()
+        p.locator(".cardio-choice").click()
+        expect(p.get_by_role("status").filter(has_text="Existing workout kept")).to_be_visible()
+        self.assertEqual(p.evaluate("S.cardioSessions.length"),1)
+
     def test_guided_training(self):
         self.open("training")
         p = self.page

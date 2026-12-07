@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.Window;
@@ -29,6 +30,36 @@ public final class ChamberActivity extends Activity {
     private static final String FRIENDS_HOST="training-chamber-friends.opalhake16384.chatgpt.site";
     private static final int PICK=20,CAPTURE=21,OWNER_KEY=22,EXPORT=23,CAMERA=24,FRIENDS_KEY=25;
     private WebView web;
+    private CardioHealth cardio;
+    private HeartPicker heart;
+    private boolean stepPermissionOpen,cardioDestination;
+    private void stepTracking(boolean user){
+        if(!personal && !approval.allowed())return;
+        android.content.SharedPreferences prefs=PhoneSteps.prefs(this);
+        if(user)prefs.edit().putBoolean("wanted",true).apply();
+        if(!prefs.getBoolean("wanted",true))return;
+        try{
+            if(!new org.json.JSONObject(PhoneSteps.snapshot(this)).optBoolean("supported"))return;
+            if(PhoneSteps.allowed(this)){
+                prefs.edit().putBoolean("enabled",true).apply();
+                PhoneSteps.start(this);
+            }else if(!stepPermissionOpen && (user||!prefs.getBoolean("asked",false))){
+                if(user && prefs.getBoolean("asked",false) && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)){
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));return;
+                }
+                stepPermissionOpen=true;prefs.edit().putBoolean("asked",true).apply();
+                requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION},PhoneSteps.PERMISSION);
+            }
+        }catch(Exception e){message("Open Android app permissions to allow Physical activity.");}
+    }
+    private void openCardioDestination(){
+        if(cardioDestination && web!=null && appInterfaceReady){
+            cardioDestination=false;web.evaluateJavascript("location.hash='training/cardio'",null);
+        }
+    }
+    private void cardioReply(org.json.JSONObject payload){
+        if(web!=null && !isDestroyed())web.evaluateJavascript("window.ChamberCardio?.receive("+payload.toString()+")",null);
+    }
     private FrameLayout root;
     private LaunchScene launchScreen;
     private View currentScreen;
@@ -43,6 +74,7 @@ public final class ChamberActivity extends Activity {
     private FileOutputStream output;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        cardioDestination="com.trainingchamber.CARDIO".equals(getIntent().getAction());
         if(state==null)receiveFriendInvite(getIntent());
         Window w=getWindow();
         WindowManager.LayoutParams attributes=w.getAttributes();
@@ -79,6 +111,7 @@ public final class ChamberActivity extends Activity {
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
         receiveFriendInvite(intent);
+        if("com.trainingchamber.CARDIO".equals(intent.getAction())){cardioDestination=true;openCardioDestination();}
     }
     private void receiveFriendInvite(Intent intent){
         if(intent==null || !Intent.ACTION_SEND.equals(intent.getAction()) || !"text/plain".equals(intent.getType()))return;
@@ -109,6 +142,7 @@ public final class ChamberActivity extends Activity {
     private void enterApp(){
         if(entrySent||!appInterfaceReady||launchScreen!=null||web==null||!resumed||!hasWindowFocus())return;
         entrySent=true;
+        web.post(()->stepTracking(false));
         web.evaluateJavascript("window.ChamberLaunch?.enter("+android.animation.ValueAnimator.areAnimatorsEnabled()+")",null);
     }
     private void prepareApp(){
@@ -132,6 +166,7 @@ public final class ChamberActivity extends Activity {
         resumed=true;
         hideSystemBars();
         enterApp();
+        if(entrySent && PhoneSteps.allowed(this) && PhoneSteps.prefs(this).getBoolean("wanted",true) && !PhoneSteps.prefs(this).getBoolean("enabled",false))stepTracking(false);
     }
     @Override protected void onPause(){
         resumed=false;
@@ -287,6 +322,7 @@ public final class ChamberActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         // Installed assets already work offline. Keep the storage origin stable across APK updates.
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        if(Build.VERSION.SDK_INT>=34)cardio=new CardioHealth(this,this::cardioReply);
         web.addJavascriptInterface(new NativeActions(),"ChamberNative");
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url){
@@ -371,6 +407,13 @@ public final class ChamberActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==HeartPicker.PERMISSIONS && heart!=null)heart.result();
+        if(code==PhoneSteps.PERMISSION){
+            stepPermissionOpen=false;
+            if(PhoneSteps.allowed(this))stepTracking(false);
+            else message("Step counting is off. Allow Physical activity in Android app permissions to start.");
+        }
+        if(code==26 && Build.VERSION.SDK_INT>=34 && cardio!=null)cardio.permissionResult();
         if(code==CAMERA)cameraResult(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED);
     }
     private void finishChooser(Uri[] values){if(chooser!=null){chooser.onReceiveValue(values);chooser=null;}}
@@ -394,12 +437,42 @@ public final class ChamberActivity extends Activity {
     }
     private synchronized void discardExport(){try{if(output!=null)output.close();}catch(IOException ignored){}output=null;if(exportFile!=null)exportFile.delete();exportFile=null;}
     private class NativeActions {
+        @JavascriptInterface public void pairHeart(String session){runOnUiThread(()->{if(heart==null)heart=new HeartPicker(ChamberActivity.this);heart.pick(session);});}
+        @JavascriptInterface public String recordedHeart(String session){return HeartMonitor.snapshot(ChamberActivity.this,session);}
+        @JavascriptInterface public void finishHeart(){runOnUiThread(()->{if(heart!=null)heart.close();stopService(new Intent(ChamberActivity.this,HeartMonitor.class));});}
+        @JavascriptInterface public String phoneSteps(){return PhoneSteps.snapshot(ChamberActivity.this);}
+        @JavascriptInterface public void setPhoneSteps(boolean on){
+            runOnUiThread(()->{
+                if(on)stepTracking(true);
+                else{
+                    PhoneSteps.prefs(ChamberActivity.this).edit().putBoolean("wanted",false).apply();
+                    PhoneSteps.stop(ChamberActivity.this);
+                }
+            });
+        }
+        @JavascriptInterface public String cardioStatus(){return Build.VERSION.SDK_INT>=34 && cardio!=null?cardio.status():"unavailable";}
+        @JavascriptInterface public void cardioRequest(int id,String action,String record){
+            runOnUiThread(()->{
+                if(Build.VERSION.SDK_INT<34 || cardio==null)return;
+                try{
+                    switch(action){
+                        case "connect": cardio.request(id);break;
+                        case "list": cardio.list(id);break;
+                        case "workout": cardio.details(id,record);break;
+                        case "settings": cardio.settings();break;
+                    }
+                }catch(RuntimeException e){
+                    try{cardioReply(new org.json.JSONObject().put("id",id).put("error","Health Connect is unavailable. Open permissions and try again."));}
+                    catch(org.json.JSONException ignored){}
+                }
+            });
+        }
         @JavascriptInterface public String launchFighter(){return LaunchScene.preferences(ChamberActivity.this).getString("fighter","rotate");}
         @JavascriptInterface public boolean launchSound(){return LaunchScene.preferences(ChamberActivity.this).getBoolean("sound",true);}
         @JavascriptInterface public void setLaunchOptions(String fighter,boolean sound){
             if(LaunchScene.valid(fighter))LaunchScene.preferences(ChamberActivity.this).edit().putString("fighter",fighter).putBoolean("sound",sound).apply();
         }
-        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->{appInterfaceReady=true;destinationReady();enterApp();notifyFriendInvite();});}
+        @JavascriptInterface public void interfaceReady(){runOnUiThread(()->{appInterfaceReady=true;destinationReady();enterApp();notifyFriendInvite();openCardioDestination();});}
         @JavascriptInterface public String pendingFriendInvite(){
             return getSharedPreferences("friend-inbox",MODE_PRIVATE).getString("code","");
         }
@@ -464,5 +537,5 @@ public final class ChamberActivity extends Activity {
             if(!"true".equals(handled)){if(web.canGoBack())web.goBack();else super.onBackPressed();}
         });
     }
-    @Override protected void onDestroy(){finishChooser(null);discardExport();if(web!=null){web.removeJavascriptInterface("ChamberNative");web.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){if(heart!=null)heart.close();finishChooser(null);discardExport();if(web!=null){web.removeJavascriptInterface("ChamberNative");web.destroy();}super.onDestroy();}
 }

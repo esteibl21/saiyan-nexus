@@ -20,6 +20,8 @@
     const a=event.target.closest?.('a');if(downloadable(a)){event.preventDefault();exportFile(a);}
   },true);
   window.chamberBack=()=>{
+    const cardio=document.querySelector("dialog.cardio-dialog[open]");
+    if(cardio){cardio.close();return true;}
     const overlays=[...document.querySelectorAll('#rb-dialog,.asc11-dialog,dialog[open]')].filter(n=>n.getClientRects().length);
     const active=overlays.at(-1);if(!active)return false;
     const close=active.querySelector('[aria-label="Pause and close workout"],[aria-label="Close Theme Studio"],[aria-label="Close"],[data-close17],[data-close],[data-cancel]');

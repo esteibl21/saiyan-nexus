@@ -1015,3 +1015,36 @@ body.rb-mode .food-scanner .scan-portions [aria-pressed=true] {color:#231605!imp
 .food-scanner .scan-item-title button {padding:.3rem .55rem;font-size:.78rem;}
 .food-scanner .scan-portions [aria-pressed=true] small {color:#443010!important;}
 body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!important;color:#231604!important;font-weight:700;border-color:#ffdf9c!important;text-shadow:none;}
+
+.cardio-dialog {box-sizing:border-box;width:min(94vw,32rem);max-height:88dvh;overflow:auto;background:#101d30;color:#f3f5f7;padding:1rem;border:1px solid #cb943b;border-radius:.8rem;color-scheme:dark}
+.cardio-dialog::backdrop {background:#040910ce}
+.cardio-head,.cardio-actions,.cardio-presets,.cardio-effort {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.cardio-head {justify-content:space-between;margin-bottom:1rem}
+.cardio-head h2 {margin:0}
+.cardio-form,.cardio-field,.cardio-line,.cardio-choice {display:grid;gap:.4rem}
+.cardio-form {gap:.85rem}
+.cardio-dialog input:not([type=checkbox]),.cardio-dialog select {box-sizing:border-box;width:100%;font-size:1rem;min-height:44px;margin:0}
+.cardio-dialog button,.workout-cardio button,.cardio-actions button {min-height:44px}
+.cardio-presets button,.cardio-effort button {flex:1 0 auto;padding:.45rem}
+.cardio-effort {border:none;padding:0;margin:0}
+.cardio-effort legend {margin-bottom:.3rem}
+.cardio-dialog [aria-pressed=true] {background:#ffd16d;color:#172030;border-color:#ffe5a2}
+.cardio-dialog details[open]>.cardio-field {margin-top:.6rem}
+.cardio-dialog summary,.cardio-history summary {cursor:pointer;padding:.45rem 0}
+.cardio-choice {text-align:left}
+.cardio-line span,.cardio-choice small,.cardio-week,.cardio-estimate {color:#d3e0eb}
+.cardio-line span {font-size:.9rem}
+.cardio-dialog p,.cardio-week {margin:.25rem 0}
+.cardio-status:empty {display:none}
+.cardio-link {display:flex;align-items:center;gap:.5rem}
+.cardio-link input {width:auto}
+.workout-cardio,.cardio-history {border-top:1px solid #41506a;margin-top:.5rem;padding-top:.4rem}
+.linked-cardio .cardio-line {margin-top:.4rem}
+.cardio-history summary .cardio-line {display:inline-grid;vertical-align:middle;max-width:91%}
+.cardio-history button {margin:.25rem}
+.workout-cardio,.cardio-recorder {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.workout-cardio .linked-cardio {flex-basis:100%}
+.cardio-recorder:has(>b) {width:100%;padding:.5rem 0}
+.cardio-recorder>span:empty {display:none}
+.cardio-recorder>strong,.step-total {font-variant-numeric:tabular-nums;color:#ffd16d}
+.step-total {display:block;font-size:2rem}

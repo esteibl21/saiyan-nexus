@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.20
+
+- Training → Cardio adds quick cardio, sports and lifting logs, three effort levels, preset durations and a workout timer. Today and active lifting sessions can log warm-ups and finishers on the same training day.
+- Android counts steps directly from the phone after Physical activity permission. Background counting continues when the app is closed and resumes after reboot. Turn off or restart counting in Cardio. Phones without a hardware step counter can estimate steps from motion while the sensor delivers readings.
+- A recording can collect steps and heart rate from a Bluetooth Heart Rate Service broadcast. Compatible workouts from Health Connect on Android 14+ can also import elapsed time, heart rate, active calories, steps and distance. Weight-based calorie estimates are labeled. Daily steps come from the phone. Matching watch and app recordings share one workout. Partial overlaps prompt a choice, and overlapping minutes count once.
+
 ## Android 1.4.19
 
 - Goku, Majin Vegeta, Teen Gohan and Future Trunks move between poses throughout the charge and release. The full and HD movies play at 60 fps, with a 30 fps version for slower decoders. The audio and transformation timing follow the original recordings.

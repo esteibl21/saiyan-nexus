@@ -1,0 +1,345 @@
+'use strict';
+window.ChamberCardio = (() => {
+  // Typical METs for easy, moderate and hard effort. Estimates exclude resting energy.
+  // Android type IDs are the platform ExerciseSessionType constants.
+  const activities = [
+    ['Walking',53,2.5,3.8,5.5], ['Running',33,6,8.5,12], ['Cycling',4,4,6.8,10],
+    ['Treadmill',34,3.5,6,9], ['Stationary bike',5,3.5,5.8,8.8], ['Elliptical',60,3.5,5,8],
+    ['Rowing machine',61,4,6,8.5], ['Stair climber',59,4,6.8,9], ['Jump rope',-1,6,9,12],
+    ['Swimming',49,4.5,6,10], ['Hiking',21,3.8,5.3,7.8], ['Dance',10,3,5,7.8],
+    ['Intervals / HIIT',20,4,7,10], ['Wheelchair propulsion',56,2.5,4,7],
+    ['Weight lifting',55,2.5,3.5,6], ['Circuit training',6,3.5,5,8],
+    ['Basketball',3,4.5,6,8], ['Soccer',41,4,7,10], ['Tennis',51,4.5,6,8],
+    ['Pickleball',-2,3,4.5,6], ['Volleyball',52,3,4,6], ['American football',13,4,6,8],
+    ['Boxing',7,4,6,9], ['Martial arts',24,4,7,10], ['Badminton',1,3.5,5.5,7],
+    ['Ice hockey',22,5,8,10], ['Softball',42,3,5,6], ['Baseball',2,3,5,6],
+    ['Other activity',58,null,null,null]
+  ];
+  const efforts = ['Easy','Moderate','Hard'];
+  const otherTypes = {8:'Calisthenics',9:'Cricket',11:'Exercise class',12:'Fencing',14:'Australian football',15:'Flying disc',16:'Golf',17:'Guided breathing',18:'Gymnastics',19:'Handball',23:'Ice skating',25:'Paddling',26:'Paragliding',27:'Pilates',28:'Racquetball',29:'Rock climbing',30:'Roller hockey',31:'Rowing',32:'Rugby',35:'Sailing',36:'Scuba diving',37:'Skating',38:'Skiing',39:'Snowboarding',40:'Snowshoeing',43:'Squash',44:'Stair climbing',45:'Strength training',46:'Stretching',47:'Surfing',48:'Open-water swimming',50:'Table tennis',54:'Water polo',57:'Yoga'};
+  const titleFor = row => row.title || activities.find(a => a[1] === row.type)?.[0] || otherTypes[row.type] || 'Workout';
+  const all = () => Array.isArray(S.cardioSessions) ? S.cardioSessions : [];
+  const nativeStatus = () => window.ChamberNative?.cardioStatus?.() || 'unavailable';
+  const formDefaults = () => all().filter(r=>r.source==='manual').sort((a,b)=>b.start-a.start)[0];
+  const pending = new Map();
+  let nextRequest = 0;
+  function request(action,record='') {
+    return new Promise((resolve,reject) => {
+      const id = ++nextRequest;
+      const timer = setTimeout(() => {pending.delete(id);reject(Error('The request timed out. Try again.'));},120000);
+      pending.set(id,{resolve,reject,timer});
+      try { ChamberNative.cardioRequest(id,action,record); }
+      catch(e) { clearTimeout(timer);pending.delete(id);reject(e); }
+    });
+  }
+  function receive(data) {
+    const task = pending.get(data?.id);
+    if (!task) return;
+    pending.delete(data.id);
+    clearTimeout(task.timer);
+    if (data.error) task.reject(Error(data.error));
+    else task.resolve(data);
+  }
+  const number = (n,places=0) => Number(n).toLocaleString(undefined,{maximumFractionDigits:places});
+  const distanceUnit = () => S.units16?.length === 'cm' ? 'km' : 'mi';
+  const metersPer = unit => unit==='km' ? 1000 : 1609.344;
+  const localDate = ms => new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
+  function persist(rows) {
+    const old = S.cardioSessions;
+    S.cardioSessions = rows;
+    if (save()) return;
+    if (old === undefined) delete S.cardioSessions;
+    else S.cardioSessions=old;
+    throw Error('Could not save on this device. Please try again.');
+  }
+  const endOf = row => row.start+row.minutes*60000;
+  function overlapMinutes(a,b) {
+    return Math.max(0,Math.min(endOf(a),endOf(b))-Math.max(a.start,b.start))/60000;
+  }
+  function uniqueMinutes(rows,since,until) {
+    let last=since,ms=0;
+    for(const row of rows.slice().sort((a,b)=>a.start-b.start)){
+      const end=Math.min(endOf(row),until);
+      ms+=Math.max(0,end-Math.max(last,row.start));last=Math.max(last,end);
+    }
+    return ms/60000;
+  }
+  function sameId(row,id) {return row.id===id || row.aliases?.includes(id);}
+  function mergeSession(old,added) {
+    // Prefer the watch for the canonical interval. Fill missing metrics without summing sources.
+    const main=old.source==='health' && added.source!=='health'?old:added;
+    const other=main===added?old:added;
+    const merged={...other,...main,id:old.id,aliases:[...new Set([old.id,added.id,...old.aliases||[],...added.aliases||[]])],
+      link:added.link||old.link||null,effort:added.effort||old.effort||null};
+    for(const key of ['avgHr','maxHr','meters','steps'])merged[key]=main[key]??other[key]??null;
+    const calories=[main,other].find(r=>r.calories!=null && !r.estimated)||[main,other].find(r=>r.calories!=null);
+    merged.calories=calories?.calories??null;merged.estimated=Boolean(calories?.estimated);
+    return merged;
+  }
+  function saveRow(row) {
+    const rows=all(),prior=rows.find(r=>sameId(r,row.id));
+    if(prior && row.source==='manual' && prior.source==='manual'){persist(rows.map(r=>r===prior?row:r));return true;}
+    const overlaps=rows.filter(r=>r!==prior && (r.source!=='manual'||row.source!=='manual') && overlapMinutes(r,row)>0.02);
+    if(!prior && overlaps.length===0){persist([row,...rows]);return true;}
+    const candidates=prior?[prior,...overlaps]:overlaps;
+    const existing=candidates[0];
+    const close=candidates.length===1 && (prior||overlapMinutes(existing,row)>=.8*Math.max(existing.minutes,row.minutes));
+    if(!close){
+      const names=candidates.map(r=>r.name+' ('+number(r.minutes,1)+' min)').join(', ');
+      if(!confirm('This overlaps '+names+'. Use '+row.name+' ('+number(row.minutes,1)+' min) for this time instead? Cancel keeps the existing log.'))return false;
+    }
+    // Partial or multiple matches require explicit replacement. Never copy calories or steps
+    // for a whole session into a shorter interval or discard the user's choice of interval.
+    const merged=close?mergeSession(existing,row):{...row,link:row.link||existing.link||null,
+      aliases:[...new Set(candidates.flatMap(r=>[r.id,...r.aliases||[]]))]};
+    persist([merged,...rows.filter(r=>!candidates.includes(r))]);return true;
+  }
+  function summary(row) {
+    const result = [number(row.minutes,1)+' min'];
+    if(row.effort) result.push(row.effort);
+    if(row.calories!=null) result.push((row.estimated?'~':'')+number(row.calories)+' active cal'+(row.estimated?' (est.)':''));
+    if(row.avgHr!=null) result.push(number(row.avgHr)+' bpm avg');
+    if(row.maxHr!=null) result.push(number(row.maxHr)+' bpm peak');
+    if(row.steps!=null) result.push(number(row.steps)+' steps');
+    if(row.meters!=null) result.push(number(row.meters/metersPer(distanceUnit()),2)+' '+distanceUnit());
+    return result.join(' · ');
+  }
+  function ui({el,btn,card,weightLb,refresh}) {
+    function field(label,control) {
+      const wrap=el('label','cardio-field');
+      control.setAttribute('aria-label',label);
+      wrap.append(el('span','',label),control);
+      return wrap;
+    }
+    function statusNode() {
+      const node=el('p','cardio-status');node.setAttribute('role','status');return node;
+    }
+    function modal(title) {
+      const d=el('dialog','cardio-dialog');
+      d.setAttribute('aria-label',title);
+      d.addEventListener('close',()=>d.remove(),{once:true});
+      const head=el('div','cardio-head');
+      const close=btn('Close',()=>d.close());
+      close.setAttribute('aria-label','Close');
+      head.append(el('h2','plate-title',title),close);
+      const area=el('div','cardio-form');
+      d.append(head,area);
+      document.body.append(d);d.showModal();
+      return {d,area};
+    }
+    function contextText(link) {return 'Week '+link.week+' · '+link.dayName;}
+    function logButton(link,onSaved) {return btn('Log cardio',()=>edit(link,onSaved),'cardio-log');}
+    function sessionLine(row) {
+      const line=el('div','cardio-line');
+      line.append(el('strong','',row.name),el('span','',summary(row)));
+      return line;
+    }
+    function linkedRows(link) {return all().filter(r=>r.link?.week===link.week && r.link?.day===link.day);}
+    function updateRows(link,host) {
+      host.replaceChildren(...linkedRows(link).map(sessionLine));
+      host.hidden=!host.childElementCount;
+    }
+    function readings(method,...args) {
+      try{return JSON.parse(window.ChamberNative?.[method]?.(...args)||'{}');}catch{return {};}
+    }
+    function watchVisible(node,fn) {
+      fn();
+      const interval=setInterval(()=>{if(!node.isConnected){clearInterval(interval);return;}if(!document.hidden)fn();},1500);
+    }
+    function stepPanel(){
+      const c=card('Phone steps',true),heading=el('h2','plate-title','Steps today'),value=el('strong','step-total'),info=el('p','rb-note');
+      const action=btn('',()=>{const state=readings('phoneSteps');ChamberNative.setPhoneSteps(!state.enabled);});
+      c.append(heading,value,info,action);
+      if(window.ChamberNative?.phoneSteps)c.append(el('small','rb-note','Daily steps use this phone. Watch steps appear in the workout details.'));
+      watchVisible(c,()=>{
+        const st=readings('phoneSteps');
+        value.textContent=st.today==null?'—':number(st.today);
+        action.hidden=!st.supported;action.textContent=st.enabled?'Turn off':'Start tracking';
+        info.textContent=st.enabled?(st.estimated?'Phone motion estimate · background counting uses extra battery':'Phone step sensor · tracking in the background'):
+          st.supported?'Counting is off. Your saved steps are kept.':'Automatic step counting needs a motion sensor in the Android app.';
+      });
+      return c;
+    }
+    function startRecording(name,effort,link) {
+      if(S.cardioRecording)throw Error('Finish the current recording first.');
+      const st=readings('phoneSteps');
+      S.cardioRecording={id:crypto.randomUUID(),name,effort,link,start:Date.now(),baseSteps:st.enabled?st.total:null};
+      if(!save()){delete S.cardioRecording;throw Error('Could not start the recording on this device.');}
+    }
+    function recordingPanel(link,onSaved) {
+      const container=el('div','cardio-recorder'),rec=S.cardioRecording;
+      if(!rec){container.append(btn('Start recording',()=>edit(link,onSaved,null,true)));return container;}
+      const clock=el('strong'),metrics=el('span'),status=statusNode();
+      const finish=btn('Finish & save',()=>{
+        if(S.cardioRecording?.id!==rec.id)return;
+        const step=readings('phoneSteps'),heart=readings('recordedHeart',rec.id),minutes=Math.max(1/60,(Date.now()-rec.start)/60000);
+        const calories=estimatedCalories(rec.name,rec.effort,minutes);
+        const row={id:rec.id,source:'recording',name:rec.name,effort:rec.effort,start:rec.start,minutes,link:rec.link,
+          calories,estimated:calories!=null,avgHr:heart.avgHr??null,maxHr:heart.maxHr??null,
+          steps:rec.baseSteps!=null && step.total>=rec.baseSteps?step.total-rec.baseSteps:null};
+        delete S.cardioRecording;
+        try{if(!saveRow(row) && !save())throw Error('Could not finish the recording. Try again.');}catch(error){S.cardioRecording=rec;status.textContent=error.message;return;}
+        window.ChamberNative?.finishHeart?.();onSaved();
+      },'nx-gold');
+      container.append(el('b','',rec.name),clock,metrics,finish);
+      if(window.ChamberNative?.pairHeart)container.append(btn('Heart-rate monitor',()=>ChamberNative.pairHeart(rec.id)));
+      container.append(status);
+      watchVisible(container,()=>{
+        const sec=Math.max(0,Math.floor((Date.now()-rec.start)/1000));
+        clock.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+        const step=readings('phoneSteps'),heart=readings('recordedHeart',rec.id),values=[];
+        if(rec.baseSteps!=null && step.total>=rec.baseSteps)values.push(number(step.total-rec.baseSteps)+' steps');
+        if(heart.bpm && Date.now()-heart.last<15000)values.push(heart.bpm+' bpm');
+        else if(heart.status)values.push(heart.status==='Connected'?'Waiting for a heart-rate reading':heart.status);
+        metrics.textContent=values.join(' · ');
+      });
+      return container;
+    }
+    function estimatedCalories(name,effort,minutes){
+      const met=activities.find(a=>a[0]===name)?.[efforts.indexOf(effort)+2];
+      const weight=+weightLb()*.45359237;
+      return (met && weight>0 && minutes>0)?Math.round((met-1)*3.5*weight/200*minutes):null;
+    }
+    function edit(link,onSaved=refresh,row,recording=false) {
+      const {d,area}=modal(recording?'Record activity':row?'Edit activity':'Log cardio or sport');
+      const status=statusNode(),previous=formDefaults();
+      const activity=el('select');
+      const groups=['Cardio','Strength','Sports','Other'].map(label=>{const g=el('optgroup');g.label=label;activity.append(g);return g;});
+      activities.forEach(([name],i)=>groups[i<14?0:i<16?1:i<activities.length-1?2:3].append(new Option(name,name)));
+      activity.value=row?.name||(recording && link?'Weight lifting':previous?.name)||'Walking';
+      const duration=el('input');
+      Object.assign(duration,{type:'number',inputMode:'decimal',min:'0.1',max:'1440',step:'any',value:String(row?.minutes??20),required:true});
+      const presets=el('div','cardio-presets');
+      const adjustPreset=()=>{for(const b of presets.children)b.setAttribute('aria-pressed',String(+b.value===duration.valueAsNumber));};
+      for(const n of [5,10,20,30,45,60]){
+        const b=btn(n+' min',()=>{duration.value=n;changed();});b.value=n;presets.append(b);
+      }
+      let effort=row?.effort||'Moderate';
+      const intensity=el('fieldset','cardio-effort');intensity.append(el('legend','','Effort'));
+      for(const name of efforts)intensity.append(btn(name,()=>{effort=name;changed();}));
+      const extras=el('details');extras.append(el('summary','','Optional details'));
+      function numeric(min,max,initial) {
+        const n=el('input');Object.assign(n,{type:'number',inputMode:'decimal',min:String(min),max:String(max),step:'any',value:initial??''});return n;
+      }
+      const recorded=numeric(0,30000,row?.estimated?null:row?.calories);
+      const hr=numeric(20,260,row?.avgHr),dist=numeric(0,2500,row?.meters==null?null:+(row.meters/metersPer(distanceUnit())).toFixed(3));
+      const instant=el('input');
+      const start=new Date(row?.start??(Date.now()-duration.valueAsNumber*60000));
+      instant.type='datetime-local';instant.value=new Date(start-start.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      const estimate=el('p','cardio-estimate');
+      const linked=el('input');linked.type='checkbox';linked.checked=Boolean(link);
+      const selectedLink=row?.link||link;
+      extras.append(field('Started',instant),field('Recorded active calories',recorded),field('Average heart rate (bpm)',hr),field('Distance ('+distanceUnit()+')',dist));
+      const weight=+weightLb()*.45359237;
+      function activeCalories() {
+        return duration.checkValidity()?estimatedCalories(activity.value,effort,duration.valueAsNumber):null;
+      }
+      let startEdited=Boolean(row);
+      instant.oninput=()=>{startEdited=true;};
+      function changed(){
+        if(!startEdited&&duration.checkValidity()){const t=new Date(Date.now()-duration.valueAsNumber*60000);instant.value=new Date(t-t.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+        adjustPreset();
+        for(const b of intensity.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.textContent===effort));
+        const c=activeCalories();
+        estimate.textContent=recorded.value!==''?'Recorded active calories · '+recorded.value:
+          c!=null?'Estimated active calories · '+number(c):
+          weight>0?'You can save this activity with duration and effort.':'Save with duration and effort. A weight in your profile enables calorie estimates.';
+      }
+      const form=el('form','cardio-form');
+      const submit=el('button','nx-gold','Save activity');submit.type='submit';
+      form.append(field('Activity',activity));
+      if(!recording)form.append(field('Minutes',duration),presets);
+      form.append(intensity);
+      if(!recording)form.append(estimate,extras);
+      else submit.textContent='Start session';
+      if(selectedLink){const l=el('label','cardio-link');l.append(linked,document.createTextNode('Include in '+contextText(selectedLink)));form.append(l);}
+      form.append(status,submit);
+      area.append(form);
+      if(!row && !recording && nativeStatus()!=='unavailable')area.append(btn('Use a watch or phone workout',()=>{d.close();chooseWatch(link,onSaved);}));
+      for(const n of [duration,activity,recorded])n.addEventListener('input',changed);
+      changed();
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(recording){
+          try{startRecording(activity.value,effort,linked.checked?selectedLink:null);d.close();onSaved();}
+          catch(error){status.textContent=error.message;}
+          return;
+        }
+        const startTime=Date.parse(instant.value);
+        if(!form.reportValidity()||!Number.isFinite(startTime)||startTime>Date.now()+60000){status.textContent='Enter a start time in the past or present.';return;}
+        const value=recorded.value===''?activeCalories():recorded.valueAsNumber;
+        try{
+          const logged=saveRow({id:row?.id||crypto.randomUUID(),source:'manual',name:activity.value,minutes:duration.valueAsNumber,
+            start:startTime,effort,calories:value,estimated:recorded.value===''&&value!=null,
+            avgHr:hr.value===''?null:hr.valueAsNumber,meters:dist.value===''?null:dist.valueAsNumber*metersPer(distanceUnit()),
+            link:linked.checked?selectedLink:null});
+          if(!logged){status.textContent='Existing workout kept.';return;}
+          d.close();onSaved();
+        }catch(error){status.textContent=error.message;}
+      };
+    }
+    function chooseWatch(link,onSaved=refresh) {
+      const {d,area}=modal('Watch & phone workouts'),status=statusNode(),list=el('div','cardio-form');
+      const reload=btn('Refresh workouts',()=>load('list'));
+      const permissions=btn('Health Connect permissions',()=>ChamberNative.cardioRequest(0,'settings',''));
+      area.append(el('p','','Record a workout on your phone or watch and let its fitness app share exercise with Health Connect. Choose a session from the last four weeks.'),status,list,reload,permissions);
+      async function load(action){
+        list.replaceChildren();reload.disabled=true;status.textContent='Reading workouts…';
+        try{
+          const {rows}=await request(action);
+          if(!d.open)return;
+          status.textContent=rows.length?'Tap a workout to log its recorded measurements.':'No workouts found in the last four weeks. Sync your watch with its phone app, then refresh.';
+          for(const item of rows.sort((a,b)=>b.start-a.start)){
+            const id='health:'+item.origin+':'+item.id,prior=all().find(r=>sameId(r,id));
+            const b=btn('',async()=>{
+              for(const x of list.children)x.disabled=true;
+              reload.disabled=true;status.textContent='Reading measurements…';
+              try{
+                const {workout:w}=await request('workout',item.id);
+                if(!d.open)return;
+                if(w.id!==item.id||w.origin!==item.origin||!Number.isFinite(w.start)||!(w.end>w.start))throw Error('Could not match this workout. Refresh and try again.');
+                const saved=all().find(r=>sameId(r,id));
+                const logged=saveRow({id,source:'health',sourceLabel:w.source,name:titleFor(w),start:w.start,minutes:(w.end-w.start)/60000,
+                  calories:w.calories??null,avgHr:w.avgHr??null,maxHr:w.maxHr??null,steps:w.steps??null,meters:w.meters??null,link:link||saved?.link||null});
+                if(!logged){status.textContent='Existing workout kept.';return;}
+                d.close();onSaved();
+              }catch(error){status.textContent=error.message;}
+              finally{reload.disabled=false;for(const x of list.children)x.disabled=false;}
+            },'cardio-choice');
+            b.append(el('strong','',titleFor(item)+(prior?' · Logged':'')),el('small','',localDate(item.start)+' · '+number((item.end-item.start)/60000)+' min · '+item.source));
+            list.append(b);
+          }
+        }catch(error){status.textContent=error.message;}
+        finally{reload.disabled=false;}
+      }
+      load(nativeStatus()==='connected'?'list':'connect');
+    }
+    function page(shell){
+      const c=card('Cardio & sports',true);
+      c.append(el('h2','plate-title','Cardio & sports'));
+      const until=Date.now(),since=until-7*86400000,week=all().filter(r=>endOf(r)>since && r.start<=until);
+      c.append(el('p','cardio-week',number(uniqueMinutes(week,since,until),1)+' min · '+week.length+' '+(week.length===1?'session':'sessions')+' in the last 7 days'));
+      const actions=el('div','cardio-actions');
+      actions.append(btn('Log activity',()=>edit(null),'nx-gold'));
+      if(nativeStatus()!=='unavailable')actions.append(btn(nativeStatus()==='connected'?'Import watch workout':'Connect watch or phone',()=>chooseWatch(null)));
+      c.append(actions,recordingPanel(null,refresh));if(nativeStatus()==='unavailable')c.append(el('p','rb-note','Watch import uses Health Connect in the Android app on Android 14 or later.'));
+      shell.append(c,stepPanel());
+      const history=card('Cardio history',true);
+      history.append(el('h2','plate-title','Activity history'));
+      const rows=all().slice().sort((a,b)=>b.start-a.start);
+      if(!rows.length)history.append(el('p','','Your logged cardio, sports, and watch workouts appear here.'));
+      for(const row of rows){
+        const item=el('details','cardio-history');
+        const head=el('summary');head.append(sessionLine(row));item.append(head);
+        item.append(el('p','',localDate(row.start)+' · '+(row.source==='health'?row.sourceLabel+' via Health Connect':row.source==='recording'?'Recorded in Training Chamber':'Manual log')+(row.link?' · '+contextText(row.link):'')));
+        if(row.source==='health' && [row.avgHr,row.calories,row.meters].some(v=>v==null))item.append(el('small','','Only available measurements from the recording app are shown.'));
+        if(row.source==='manual')item.append(btn('Edit activity',()=>edit(row.link,refresh,row)));
+        item.append(btn('Remove',()=>{if(confirm('Remove this activity from Training Chamber?')){try{persist(all().filter(x=>x.id!==row.id));refresh();}catch(error){alert(error.message);}}}));
+        history.append(item);
+      }
+      shell.append(history);
+    }
+    return {page,logButton,updateRows,recordingPanel};
+  }
+  return {ui,receive};
+})();
