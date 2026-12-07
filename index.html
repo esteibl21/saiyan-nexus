@@ -71,7 +71,92 @@ function plus(a,b){return a.map((x,i)=>x+b[i]);}
 function snapshot(){let l=log(),slots=trackerSlots(),values=slots.map(s=>{let r=s[3][smartIndex(s,l)];return r?vec(r).map((v,i)=>Math.max(0,Number(l['override_'+s[2]+'_'+i]??v)||0)):[0,0,0]});let total=values.reduce(plus,[0,0,0]);for(let x of l.customFoods||[])if(l['custom_'+x.id])total=plus(total,[x.c,x.p,x.f].map(v=>Number(v)||0));return {slots,values,total,l};}
 function score(v){return v.reduce((n,x,i)=>n+Math.max(0,lows()[i]-x,x-highs()[i])/[180,15,5][i],0);}
 function searchMeals(base,slots){let beam=[{v:base,p:[]}];for(let j=0;j<slots.length;j++){let s=slots[j],next=[];let choices=s[3].map((r,k)=>({v:vec(r),k}));if(s[1]==='extra')choices.unshift({v:[0,0,0],k:-1});let frac=(j+1)/slots.length;let target=base.map((v,i)=>v+(mids()[i]-v)*frac);let rank=v=>j===slots.length-1?score(v):Math.abs(v[0]-target[0])/250+Math.abs(target[1]-v[1])/20+Math.abs(target[2]-v[2])/6;for(let b of beam)for(let c of choices){let v=plus(b.v,c.v);next.push({v,p:[...b.p,c.k],r:rank(v)});}next.sort((a,b)=>a.r-b.r);beam=next.slice(0,48);}return beam[0];}
-function smartDecorate(){var snap=snapshot(), slots=snap.slots,total=snap.total,l=snap.l;var els=main.querySelectorAll('.foodslot');var head=document.createElement('div');head.className='smartnote';head.innerHTML='<b>Smart meal planner</b><p>🟢 Closer fit · 🟡 Possible fit · 🔴 Less aligned. No foods are forbidden.</p><p><button onclick="recommend11()">Recommend remaining meals</button></p><div id="recommendResult"></div>';if(els.length)els[0].parentNode.insertBefore(head,els[0]);slots.forEach(function(s,j){var el=els[j]&&els[j].querySelector('select');if(!el)return;var base=total.map(function(v,i){return v-snap.values[j][i]});var future=slots.slice(j+1).filter(function(f){return smartIndex(f,l)<0&&f[1]!=='extra'});var projected=base.slice();future.forEach(function(f){var mean=[0,0,0];f[3].forEach(function(r){mean=plus(mean,vec(r))});projected=plus(projected,mean.map(function(v){return v/f[3].length}))});var scores=s[3].map(function(r){return score(plus(projected,vec(r)))});var best=Math.min.apply(null,scores);Array.from(el.options).forEach(function(o){var k=Number(o.value);if(k<0||!s[3][k])return;var delta=scores[k]-best;o.textContent=(delta<=.35?'🟢 ':delta<=1.5?'🟡 ':'🔴 ')+s[3][k][0]})});}
+function mealSearch(choices,choose,label='Search meals'){
+ const box=document.createElement('div'),input=document.createElement('input'),results=document.createElement('div'),status=document.createElement('small');
+ box.className='meal-search';input.type='search';input.placeholder=label;input.setAttribute('aria-label',label);input.autocomplete='off';
+ results.className='meal-search-results';status.setAttribute('role','status');box.append(input,status,results);
+ function clear(){input.value='';input.setCustomValidity('');results.replaceChildren();status.textContent='';}
+ input.oninput=()=>{
+  const terms=input.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if(!terms.length){clear();return}
+  const matches=choices().filter(o=>terms.every(term=>o.name.toLocaleLowerCase().includes(term)));
+  status.textContent=matches.length?matches.length+(matches.length===1?' match':' matches'):'No meals found. Try another name.';
+  input.setCustomValidity('Choose a meal from the results or clear the search.');
+  const buttons=matches.map(o=>{
+   const b=document.createElement('button');b.type='button';b.textContent=o.name;
+   b.onclick=()=>{clear();choose(o.value);};return b;
+  });
+  results.replaceChildren(...buttons);
+ };
+ input.onkeydown=e=>{
+  if(e.key==='Escape' && input.value){e.preventDefault();e.stopPropagation();clear();}
+  if(e.key==='Enter' && input.value){e.preventDefault();results.firstElementChild?.click();}
+  if(e.key==='ArrowDown' && results.firstElementChild){e.preventDefault();results.firstElementChild.focus();}
+ };
+ return box;
+}
+function searchMealSelect(select,label){
+ const box=mealSearch(()=>Array.from(select.options).filter(o=>o.value!=='' && o.value!=='-1').map(o=>({value:o.value,name:o.textContent})),value=>{
+  select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+ },label);
+ select.addEventListener('change',()=>{const input=box.querySelector('input');input.value='';input.oninput();});
+ return box;
+}
+const mealFitLabels=['🟢 Closer fit','🟡 Possible fit','🔴 Less aligned'];
+function mealFitLevels(rows,projected){
+ const scores=rows.map(row=>row.slice(2,5).length===3 && row.slice(2,5).every(n=>n!=null && n!=='' && Number.isFinite(+n))?score(plus(projected,vec(row))):Infinity);
+ const best=scores.reduce((a,b)=>Math.min(a,b),Infinity);
+ return scores.map(s=>!Number.isFinite(s)?-1:s-best<=.35?0:s-best<=1.5?1:2);
+}
+function expectedMealMacros(rows){
+ return rows.length?rows.reduce((sum,row)=>plus(sum,vec(row)),[0,0,0]).map(n=>n/rows.length):[0,0,0];
+}
+function mealScheduleForDay({slots,l}){
+ const timeOf=label=>{const t=mealClockParts(label);return t?t.hour*60+t.minute:Infinity};
+ const scanned=new Set((l.customFoods||[]).filter(x=>l['custom_'+x.id]).map(x=>x.slot17));
+ const base=slots.map(slot=>({slot,time:timeOf(slot[0]),eaten:!!l[slot[2]] || scanned.has(slot[2])}));
+ const replaced=new Set(),entries=[];
+ for(const plan of currentPlans201().filter(p=>+p.day===S.day)){
+  const time=timeOf(plan.time);
+  const match=base.find(e=>e.slot[1]===plan.slot) || base.find(e=>Number.isFinite(time) && e.time===time);
+  if(match)replaced.add(match);
+  entries.push({plan,slot:match?.slot,time:Number.isFinite(time)?time:(match?.time??Infinity),
+   eaten:!!l['custom_plan_'+plan.id] || !!match?.eaten});
+ }
+ return entries.concat(base.filter(e=>!replaced.has(e) && e.slot[3].length && !l.hiddenMealSlots?.includes(e.slot[1]) &&
+  (e.slot[1]!=='extra' || Number.isFinite(e.time)))).sort((a,b)=>a.time-b.time);
+}
+function planNutrition(plan){
+ return (plan.nutrition||[]).map(n=>n==null||n===''?null:round201(n*plan.servings));
+}
+function projectedMealTotals(schedule,current,total){
+ return schedule.reduce((sum,e)=>{
+  if(e===current || e.eaten || e.time<current.time)return sum;
+  return plus(sum,e.plan?vec([e.plan.name,'',...planNutrition(e.plan)]):expectedMealMacros(e.slot[3]));
+ },total);
+}
+function slotMealFits(slot,snap,schedule=mealScheduleForDay(snap)){
+ const current=schedule.find(e=>e.slot?.[1]===slot[1]) || {time:Infinity};
+ const index=snap.slots.findIndex(s=>s[1]===slot[1]);
+ const base=snap.total.map((n,k)=>n-(snap.values[index]?.[k]||0));
+ return mealFitLevels(slot[3],projectedMealTotals(schedule,current,base));
+}
+function smartDecorate(){
+ const snap=snapshot(),{slots}=snap,schedule=mealScheduleForDay(snap),fields=main.querySelectorAll('.foodslot');
+ const head=document.createElement('div');head.className='smartnote';head.innerHTML='<b>Smart meal planner</b><p>🟢 Closer fit · 🟡 Possible fit · 🔴 Less aligned. Ratings use your calorie, protein and fiber goals.</p><p><button onclick="recommend11()">Recommend remaining meals</button></p><div id="recommendResult"></div>';
+ if(fields.length){
+  fields[0].before(head);
+  head.append(mealSearch(()=>slots.flatMap(slot=>slot[3].map((row,i)=>({name:row[0]+' · '+slot[0],value:{slot,i}}))),({slot,i})=>window.nexusPickMeal(slot,i),'Search scheduled meals'));
+ }
+ slots.forEach((slot,i)=>{
+  const select=fields[i]?.querySelector('select');if(!select)return;
+  const fits=slotMealFits(slot,snap,schedule);
+  for(const option of select.options){
+   const k=Number(option.value);if(!slot[3][k])continue;
+   option.textContent=(mealFitLabels[fits[k]]||'Limited data')+' · '+slot[3][k][0];
+  }
+ });
+}
 let pending11=null;
 function recommend11(){let {slots,total,l}=snapshot();let remaining=slots.filter(s=>smartIndex(s,l)<0&&s[3].length);let out=document.getElementById('recommendResult');if(!remaining.length){out.textContent='All eating times have selections. Change a dropdown if you want to adjust your day.';return;}let best=searchMeals(total,remaining);pending11={key:key(),p:remaining.map((s,i)=>[s[1],s[2],s[4],best.p[i]])};out.innerHTML='<h3>Suggested remaining foods</h3>'+remaining.map((s,i)=>best.p[i]<0||!vec(s[3][best.p[i]])[0]?'':`<p><b>${esc(s[0])}</b><br>${esc(s[3][best.p[i]][0])}</p>`).join('')+`<p>Projected total: ${Math.round(best.v[0])} calories · ${Math.round(best.v[1])} g protein · ${Math.round(best.v[2])} g fiber.</p><small>Estimated best fit, not a guarantee. Apply only if you intend to count these foods; remove any you do not eat.</small><p><button onclick="apply11()">Log suggested foods as eaten</button></p>`;}
 function apply11(){if(!pending11||pending11.key!==key())return;let l=log();for(let [k,d,o,i] of pending11.p){if(!l[d]&&i>=0){l[k]=i+o;l[d]=true;for(let j=0;j<3;j++)delete l['override_'+d+'_'+j];}}pending11=null;save();render();}
@@ -743,15 +828,16 @@ function createPlan201(recipe,day,servings){
   return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
-function logPlan201(plan){
+function logPlan201(plan, useDisplayedPortion=false){
   const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
   if(record['custom_'+id])return;
   record.customFoods??=[];
-  if(!record.customFoods.some(x=>x.id===id)){
+  const existing=record.customFoods.findIndex(x=>x.id===id);
+  if(existing<0 || useDisplayedPortion){
     const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
     nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
     for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)x[key]=round201(plan.extraNutrition[key]*plan.servings);
-    record.customFoods.push(x);
+    if(existing<0)record.customFoods.push(x);else record.customFoods[existing]=x;
   }
   record['custom_'+id]=true;save();render();
 }

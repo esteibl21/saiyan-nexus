@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.23
+
+- Tap the next meal on Home to compare foods against your remaining calorie, protein and fiber goals. Recommendations follow the selected day’s meal times, planned portions and food log.
+- Find meals by typing part of their name in Nutrition, Home suggestions and the weekly meal planner. Tap a match to review or select it.
+- Nutrition opens the full Smart meal planner from a shortcut beneath its tabs. Meal choices show color and text for closer fit, possible fit and less aligned.
+
 ## Android 1.4.22
 
 - Cardio now fits in one collapsed row below today’s exercises, the exercise library tools, and the lifting session controls. Tap it to log an activity or manage a recording. Workout minutes, phone steps, and an active recording indicator stay visible in the row.

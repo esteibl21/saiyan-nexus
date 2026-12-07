@@ -1066,3 +1066,14 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .exercise-cardio-footer button:last-child {margin-left:auto}
 .exercise-cardio-footer .cardio-status {margin:0}
 .exercise-cardio-tracker [hidden] {display:none!important}
+
+.console .smart-planner-shortcut {width:100%;min-height:44px;margin-bottom:6px;text-align:center;color:#ffdb88;font-weight:700}
+.feature-meal .meal-card-action::after {content:'';position:absolute;inset:0;z-index:2;border-radius:inherit}
+.console .feature-meal .meal-card-action {position:static;max-width:none;font-size:.85rem}
+.feature-meal:focus-within {outline:2px solid #ffe3a3;outline-offset:2px}
+
+.meal-search {display:grid;gap:.25rem;min-width:0;margin:.45rem 0}
+.meal-search input[type=search] {box-sizing:border-box;width:100%;min-height:44px;margin:0}
+.meal-search-results {display:grid;gap:.2rem;max-height:13rem;overflow-y:auto}
+.meal-search-results button {min-height:44px;text-align:left}
+.meal-search small:empty,.meal-search-results:empty {display:none}

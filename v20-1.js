@@ -171,15 +171,16 @@ function createPlan201(recipe,day,servings){
   return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
-function logPlan201(plan){
+function logPlan201(plan, useDisplayedPortion=false){
   const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
   if(record['custom_'+id])return;
   record.customFoods??=[];
-  if(!record.customFoods.some(x=>x.id===id)){
+  const existing=record.customFoods.findIndex(x=>x.id===id);
+  if(existing<0 || useDisplayedPortion){
     const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
     nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
     for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)x[key]=round201(plan.extraNutrition[key]*plan.servings);
-    record.customFoods.push(x);
+    if(existing<0)record.customFoods.push(x);else record.customFoods[existing]=x;
   }
   record['custom_'+id]=true;save();render();
 }
