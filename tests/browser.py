@@ -1567,6 +1567,37 @@ class MobileTests(unittest.TestCase):
         box.get_by_label("Protein (g)").fill("9999")
         expect(p.get_by_label("Meal choice",exact=True)).to_contain_text("No meals meet")
 
+    def test_burned_calorie_entries_add_to_workouts_and_survive_reload(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        self.open("training/cardio")
+        p.evaluate("""() => {const start=Date.now()-60*60000;S.cardioSessions=[
+          {id:'a',source:'manual',name:'Walking',minutes:10,start,calories:70},
+          {id:'b',source:'manual',name:'Cycling',minutes:10,start,calories:30}];save();render()}""")
+        p.get_by_role("button",name="Add burned calories",exact=True).click()
+        dialog=p.get_by_role("dialog",name="Add burned calories")
+        expect(dialog).to_contain_text("Burned today · 100 cal")
+        for amount,total in [(100,200),(50,250)]:
+            dialog.get_by_label("Calories to add").fill(str(amount))
+            dialog.get_by_role("button",name="Add calories",exact=True).click()
+            expect(dialog).to_contain_text(f"Burned today · {total} cal")
+            expect(dialog.get_by_label("Calories to add")).to_have_value("")
+        dialog.get_by_role("button",name="Close",exact=True).click()
+        p.reload()
+        self.main_tab("Home")
+        expect(p.locator('[data-card="Activity today"]')).to_contain_text("250")
+        p.locator('[data-card="Activity today"] button').click()
+        p.get_by_role("button",name="Add burned calories",exact=True).click()
+        dialog.get_by_role("button",name="Remove",exact=True).first.click()
+        expect(dialog).to_contain_text("Burned today · 200 cal")
+        if dest:=os.getenv("NEXUS_SCREENSHOTS"):
+            dialog.screenshot(path=Path(dest)/"add-burned-calories.png")
+        dialog.get_by_role("button",name="Close",exact=True).click()
+        p.clock.fast_forward(86400000)
+        p.reload()
+        p.get_by_role("button",name="Add burned calories",exact=True).click()
+        expect(dialog).to_contain_text("Burned today · 0 cal")
+
     def test_checked_workouts_update_cardio_without_doubling_timer(self):
         p=self.page
         p.clock.install(time="2026-12-07T12:00:00")

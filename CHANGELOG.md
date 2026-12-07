@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.34
+
+- **Add burned calories** adds each entry to the day’s total alongside workout calories. You can review or remove an entry. Distinct manually logged activities also add together when their times overlap.
+
 ## Android 1.4.33
 
 - Checking off an exercise estimates active calories from body weight, sets, reps or hold time, and rest. Unchecking it updates the estimate. Timed lifting and watch measurements cover overlapping minutes first.

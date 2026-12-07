@@ -160,11 +160,11 @@ window.ChamberCardio = (() => {
     }
     function reset(){
       if(!confirm('Reset cardio history, burned calories and step totals in Training Chamber? Your workouts, sets and food logs will be kept.'))return false;
-      const old=[S.cardioSessions,S.liftingIntervals32,S.cardioReset32,S.cardioRecording];
+      const old=[S.cardioSessions,S.liftingIntervals32,S.cardioReset32,S.cardioRecording,S.cardioBurnEntries34];
       const rec=S.cardioRecording;
-      S.cardioSessions=[];S.liftingIntervals32=[];
+      S.cardioSessions=[];S.liftingIntervals32=[];S.cardioBurnEntries34=[];
       S.cardioReset32={at:Date.now(),steps:readings('phoneSteps').today||0};delete S.cardioRecording;
-      if(!save()){[S.cardioSessions,S.liftingIntervals32,S.cardioReset32,S.cardioRecording]=old;alert('Unable to save the reset. Try again.');return false}
+      if(!save()){[S.cardioSessions,S.liftingIntervals32,S.cardioReset32,S.cardioRecording,S.cardioBurnEntries34]=old;alert('Unable to save the reset. Try again.');return false}
       if(rec)window.ChamberNative?.finishHeart?.();
       refresh();return true;
     }
@@ -201,7 +201,15 @@ window.ChamberCardio = (() => {
         const from=bounds[i-1],to=bounds[i],minutes=(to-from)/60000;
         const active=rows.filter(r=>r.start<to && endOf(r)>from);
         const calorie=active.find(r=>Number.isFinite(r.calories)&&!r.estimated)||active.find(r=>Number.isFinite(r.calories));
-        if(calorie){calories+=calorie.calories*minutes/calorie.minutes;hasCalories=true;estimated||=!!calorie.estimated || calorie.start<since;}
+        if(calorie){
+          // Separate manual logs can share a start time (the form defaults to now).
+          // Watch and timer records that describe the same activity still count once.
+          const contributions=calorie.source==='manual'?
+            active.filter(r=>r.source==='manual'&&Number.isFinite(r.calories)):[calorie];
+          for(const entry of contributions){
+            calories+=entry.calories*minutes/entry.minutes;hasCalories=true;estimated||=!!entry.estimated||entry.start<since;
+          }
+        }
         const heart=active.find(r=>Number.isFinite(r.avgHr)&&r.avgHr>0);
         if(heart){heartSum+=heart.avgHr*minutes;heartTime+=minutes;}
         const step=active.find(r=>Number.isFinite(r.steps));
@@ -249,6 +257,11 @@ window.ChamberCardio = (() => {
 
         if(workout.extraCalories!=null){stats.calories=(stats.calories??0)+workout.extraCalories;stats.estimated=true;}
         else if(!stats.calories)stats.calories=null;
+      }
+      const nextDay=new Date(since);nextDay.setDate(nextDay.getDate()+1);
+      for(const entry of S.cardioBurnEntries34||[]){
+        if(entry.at>=since&&entry.at<=until&&entry.at<nextDay.getTime()&&Number.isFinite(entry.calories))
+          stats.calories=(stats.calories??0)+entry.calories;
       }
       stats.checkedMinutes=workouts.reduce((sum,w)=>sum+w.extra,0);
       stats.extraWorkouts=workouts.filter(w=>(w.minutes||w.timed)&&!w.rows.some(r=>r.source!=='lifting')).length;
@@ -571,11 +584,43 @@ window.ChamberCardio = (() => {
           }catch(error){feedback.textContent=error.message;}
         }));
       }
-      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo);
+      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo,btn('Add burned calories',addBurnedCalories));
       if(openHistory)footer.append(btn('Cardio history',openHistory));
       controls.append(burn,quick,actions,entries,footer);details.append(summary,controls);panel.append(details);
       details.ontoggle=()=>{if(details.open)update();else actions.replaceChildren();};
       update();return panel;
+    }
+    function addBurnedCalories(){
+      const {d,area}=modal('Add burned calories'),form=el('form','cardio-form'),amount=el('input');
+      Object.assign(amount,{type:'number',min:'.1',max:'30000',step:'any',required:true,placeholder:'0'});
+      const total=el('p'),status=el('small'),history=el('div','cardio-burn-history');
+      status.setAttribute('role','status');
+      function draw(){
+        const day=dailyActivity();
+        total.textContent='Burned today · '+(day.calories==null?'—':(day.estimated?'~':'')+number(day.calories,1)+' cal');
+        history.replaceChildren();
+        const today=new Date().toDateString();
+        for(const entry of (S.cardioBurnEntries34||[]).filter(e=>new Date(e.at).toDateString()===today).slice().reverse()){
+          const row=el('div','rb-row rb-between');
+          row.append(el('span','',localDate(entry.at)+' · +'+number(entry.calories,1)+' cal'),btn('Remove',()=>{
+            update((S.cardioBurnEntries34||[]).filter(e=>e.id!==entry.id),'Removed '+number(entry.calories,1)+' cal');
+          }));history.append(row);
+        }
+      }
+      function update(next,message){
+        const before=S.cardioBurnEntries34;S.cardioBurnEntries34=next;
+        if(!save()){S.cardioBurnEntries34=before;status.textContent='Could not save this change.';return false;}
+        status.textContent=message;draw();refresh();return true;
+      }
+      const add=el('button','nx-gold','Add calories');add.type='submit';
+      form.append(field('Calories to add',amount),add,status);
+      form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;
+        const calories=amount.valueAsNumber;
+        if(update([...(S.cardioBurnEntries34||[]),{id:crypto.randomUUID(),at:Date.now(),calories}],'Added '+number(calories,1)+' cal')){
+          amount.value='';amount.focus();
+        }
+      };
+      area.append(total,form,history);draw();amount.focus();
     }
     function page(shell){
       const c=card('Cardio & sports',true);
@@ -587,7 +632,7 @@ window.ChamberCardio = (() => {
       weekly.textContent=number(dates.reduce((sum,d)=>sum+d.minutes+d.checkedMinutes,0),1)+' min · '+count+' '+(count===1?'session':'sessions')+' in the last 7 days';
       activityStrip(today,'Today','');c.append(today,weekly);
       const actions=el('div','cardio-actions');
-      actions.append(btn('Log activity',()=>edit(null),'nx-gold'));
+      actions.append(btn('Log activity',()=>edit(null),'nx-gold'),btn('Add burned calories',addBurnedCalories));
       if(nativeStatus()!=='unavailable')actions.append(btn(nativeStatus()==='connected'?'Import watch workout':'Connect watch or phone',()=>chooseWatch(null)));
       c.append(actions,recordingPanel(null,refresh));
       if(nativeStatus()==='connected')c.append(el('small','watch-sync-status',syncMessage||'Watch sync on · Health Connect'));
