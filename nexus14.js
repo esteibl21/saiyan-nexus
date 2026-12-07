@@ -55,7 +55,7 @@ function readRoute(){
  if(Object.hasOwn(sections,p))sub[p]=sections[p].find(key=>slug(key)===section)||sections[p][0];
  go(p,false);
 }
-function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dialog';const a=el('div','rb-dialogbox');a.setAttribute('role','dialog');a.setAttribute('aria-label',title);const row=el('div','rb-row rb-between');row.append(el('h2','',title),btn('×',()=>d.remove(),'close-dialog'));q('button',row).setAttribute('aria-label','Close');
+function dialog(title){q('#rb-dialog')?.remove();const d=el('div');d.id='rb-dialog';const a=el('div','rb-dialogbox');a.setAttribute('role','dialog');a.setAttribute('aria-label',title);const row=el('div','rb-row rb-between chamber-dialog-head');row.append(el('h2','',title),btn('Close',()=>d.remove(),'close-dialog'));q('button',row).setAttribute('aria-label','Close');
  d.addEventListener('keydown', e => {
    if(e.key==='Escape') (q('.studio-head .gear',d)||q('button',d))?.click();
  });
@@ -642,7 +642,7 @@ function mealMacrosText(row){
 }
 function foodTaste(library){
  const key=s=>String(s||'').trim().toLowerCase(),tokens=foodWords;
- const match=foodPreferenceMatch(S.likedFoods,S.profile14?.exclude,S.profile14?.diet);
+ const match=foodPreferenceMatch(savedFoodLikes(),S.profile14?.exclude,S.profile14?.diet);
  const favorites=new Set(S.fav16||[]),saved=new Set([...(S.library11||[]),...(S.meals11||[])].filter(r=>!r.generated14).map(r=>key(r.name)));
  const favoriteNames=new Set(library.filter(r=>favorites.has(r.id)).map(r=>key(r.name)));
  const plannedNames=new Set(currentPlans201().map(p=>key(p.name)));
@@ -657,18 +657,17 @@ function foodTaste(library){
  const index=new Map(library.map(r=>[key(r.name),r]));
  return (recipe,row)=>{
   const name=key(recipe?.name||row?.[0]),r=recipe||index.get(name)||{};
-  const words=[name,r.portion||row?.[1],r.ingredients,...(r.parts201||[]).map(p=>p.name)].join(' ').toLowerCase();
-  const {allowed,liked}=match(words);
+  const {allowed,liked,matches}=match(recipePreferenceText({...index.get(name),...r,name,portion:r.portion||row?.[1]}));
   const reason=favoriteNames.has(name)||favorites.has(r.id)?'Favorite':liked?'Foods you like':
    plannedNames.has(name)?'In your meal plan':eaten.has(name)?'Previously logged':saved.has(name)?'In your library':pastPlans.has(name)?'Previously planned':
    tokens(name).some(w=>familiar.has(w))?'Similar to your meals':'';
   const priority={Favorite:6,'Foods you like':5,'In your meal plan':4,'Previously logged':3,'In your library':3,'Previously planned':2,'Similar to your meals':1}[reason]||0;
-  return {allowed,reason,priority,menu:r.id?.startsWith?.('classic_')||r.generated14||false};
+  return {allowed,reason,matches,priority,menu:r.id?.startsWith?.('classic_')||r.generated14||false};
  };
 }
 function foodPreferences(){
  const {a,d}=dialog('Food preferences'),form=el('form','meal-editor'),likes=el('input'),exclude=el('input'),diet=el('select');
- likes.value=S.likedFoods||'';likes.placeholder='e.g. tacos, chicken, rice';
+ likes.value=savedFoodLikes();likes.placeholder='e.g. tacos, chicken, rice';
  exclude.value=S.profile14?.exclude||'';exclude.placeholder='e.g. peanuts, tuna';
  for(const name of ['Omnivore','Vegetarian','Vegan'])diet.add(new Option(name,name));diet.value=S.profile14?.diet||'Omnivore';
  mealField(form,'Foods you like (comma separated)',likes);mealField(form,'Diet preference',diet);mealField(form,'Leave out of suggestions (comma separated)',exclude);
@@ -676,7 +675,7 @@ function foodPreferences(){
  const submit=el('button','rb-gold','Save preferences');submit.type='submit';form.append(status,submit);a.append(form);
  form.onsubmit=e=>{
   e.preventDefault();const old=S.profile14,oldLikes=S.likedFoods;
-  S.profile14={...old,diet:diet.value,exclude:exclude.value.trim()};S.likedFoods=likes.value.trim();
+  S.profile14={...old,likes:likes.value.trim(),diet:diet.value,exclude:exclude.value.trim()};S.likedFoods=likes.value.trim();
   if(!save()){S.profile14=old;S.likedFoods=oldLikes;status.textContent='Could not save preferences.';return}
   d.remove();render();
  };
@@ -685,7 +684,7 @@ const mealTypes={breakfastChoice:'Breakfast',lunchChoice:'Lunch',dinner:'Dinner'
 const sameMealType=(a,b)=>!!a && !!b && mealTypes[a]===mealTypes[b];
 const dishKey=name=>name.toLowerCase().replace(/\s+·.*$/,'').replace(/\s+(breakfast|lunch|snack|dinner)$/,'').replace(/\s*(?:&|\+|\bwith\b|\band\b)\s*/g,' ').replace(/\s+/g,' ').trim();
 function mealShortlist(rows,limit=8){
- if(rows.some(r=>r.personal))rows=rows.filter(r=>r.personal||r.planned);
+ if(rows.some(r=>r.personal&&!r.planned))rows=rows.filter(r=>r.personal||r.planned);
  const used=new Set(),families=new Map(),top=[];
  for(const r of rows){
   const key=dishKey(r.name),family=r.family||key;
@@ -760,11 +759,12 @@ function saveMealChoices(picks){
 }
 function mealSuggestions(entry,projected){
  const {slot,plan}=entry,library=recipesFor201(),taste=foodTaste(library);
+ const slotKey=slot?.[1]||plan?.slot;
  const byName=new Map(library.map(r=>[r.name,r]));
  const options=(slot?.[3]||[]).map((row,i)=>({row,i,recipe:byName.get(row[0])})),names=new Set(options.map(o=>o.row[0]));
  for(const recipe of library){
   if(names.has(recipe.name))continue;names.add(recipe.name);
-  options.push({recipe,row:[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])],outside:!!slot && !sameMealType(recipe.slot,slot[1]) && recipe.slot!=='any'});
+  options.push({recipe,row:[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])],outside:!!slotKey && slotKey!=='any' && !sameMealType(recipe.slot,slotKey) && recipe.slot!=='any'});
  }
  if(plan){
   // A plan can specify more than one serving. Compare the portions users will actually log.
@@ -774,11 +774,15 @@ function mealSuggestions(entry,projected){
   const alternatives=options.filter(o=>o.row[0]!==plan.name);
   options.splice(0,options.length,{planned:true,row:[plan.name,mealPortion201(plan,library),...planNutrition(plan)]},...alternatives);
  }
- for(const o of options){o.taste=taste(o.recipe,o.row);o.recommended=!!o.planned||(!o.outside && o.taste.allowed);}
+ for(const o of options){
+   o.taste=taste(o.planned?plan:o.recipe,o.row);
+   o.recommended=o.taste.allowed&&(!o.outside || (o.taste.matches>0&&mainMealSlot(slotKey)&&mainMealSlot(o.recipe?.slot)));
+ }
  const recommended=options.filter(o=>o.recommended),levels=mealFitLevels(recommended.map(o=>o.row),projected);
  recommended.forEach((o,i)=>o.fit=levels[i]);
- return options.sort((a,b)=>Number(!!b.planned)-Number(!!a.planned) || Number(b.recommended)-Number(a.recommended) ||
-  b.taste.priority-a.taste.priority || Number(b.taste.menu)-Number(a.taste.menu) || (a.fit>=0?a.fit:3)-(b.fit>=0?b.fit:3));
+ return options.sort((a,b)=>Number(b.recommended)-Number(a.recommended) || b.taste.matches-a.taste.matches ||
+  Number(!!b.planned)-Number(!!a.planned) || b.taste.priority-a.taste.priority || Number(a.outside||false)-Number(b.outside||false) ||
+  Number(b.taste.menu)-Number(a.taste.menu) || (a.fit>=0?a.fit:3)-(b.fit>=0?b.fit:3));
 }
 window.nexusRecommendRemaining=function(){
  const out=document.getElementById('recommendResult'),snap=snapshot(),schedule=mealScheduleForDay(snap);
@@ -810,7 +814,7 @@ window.nexusRecommendRemaining=function(){
      record[slot[1]]=choice.i+slot[4];record[slot[2]]=true;
      for(let i=0;i<5;i++)delete record['override_'+slot[2]+'_'+i];
     }else{
-     const food=plannedFood201(plan||{...createPlan201(choice.recipe,S.day,1),slot:slot[1],id:'slot_'+slot[1]});
+     const food=plannedFood201(suggestionPlan(entry,choice));
      record.customFoods=record.customFoods.filter(x=>x.id!==food.id);record.customFoods.push(food);record['custom_'+food.id]=true;
     }
    }
@@ -871,7 +875,8 @@ window.nexusPlannerSlot=function(field,slot,snap,schedule){
 };
 function showMealSuggestions(entry,options,label,initial=0){
  const {d,a}=dialog('Meal suggestions'),select=el('select');
- a.append(el('strong','',label),el('p','','Fit reflects your remaining calorie, protein and fiber goals.'));
+ const likes=savedFoodLikes().trim();
+ a.append(el('strong','',label),el('p','',likes?'Based on your liked foods · '+likes:'Fit reflects your remaining calorie, protein and fiber goals.'));
  const picker=mealPicker(select,'Search meal suggestions');picker.update(pickerRows(entry,options),initial===''?0:initial);
  select.setAttribute('aria-label','Meal suggestions');
  const preview=el('div','nx-meal-preview');
@@ -1331,14 +1336,18 @@ function pickMeal(slot,suggested,planned,scannedFood){
   const count=servings.valueAsNumber||1,rows=choices.map(o=>[o.recipe.name,'',...nutrientKeys201.map(k=>o.recipe[k]==null?null:o.recipe[k]*count)]);
   const projectedTotals=rows.map(r=>r.slice(2,5).every(n=>n!=null)?score(plus(projected,vec(r))):Infinity);
   // Compare the suggested foods for this meal time, while keeping the full library searchable.
-  const relevant=choices.map((o,i)=>i).filter(i=>choices[i].planned || (choices[i].taste.allowed && (choices[i].i!=null||!defaults.length||sameMealType(choices[i].recipe.slot,slotKey)||choices[i].recipe.slot==='any')));
+  const relevant=choices.map((o,i)=>i).filter(i=>{
+    const o=choices[i];
+    return o.taste.allowed && (o.planned||o.i!=null||slotKey==='any'||sameMealType(o.recipe.slot,slotKey)||o.recipe.slot==='any'||
+      (o.taste.matches>0 && mainMealSlot(o.recipe.slot) && mainMealSlot(slotKey)));
+  });
   const levels=mealFitLevels(relevant.map(i=>rows[i]),projected),byChoice=new Map(relevant.map((i,k)=>[i,levels[k]]));
   const selected=select.value;
   const preferred=suggested!=null?choices.findIndex(o=>o.i===suggested):-1;
   const logged=consumed?choices.findIndex(o=>o.recipe.name===consumed.name):choices.findIndex(o=>legacyIndex>=0 && o.i===legacyIndex);
   const ranked=choices.map((o,i)=>({value:i,name:o.recipe.name,planned:o.planned,personal:o.taste.priority>0,relevant:byChoice.has(i),slot:o.recipe.slot||(o.i!=null?slotKey:'any'),family:o.recipe.ingredients?.split(', ')[0],
    label:(byChoice.has(i)?(mealFitLabels[byChoice.get(i)]||'Limited data')+' · ':'')+o.recipe.name+(o.planned?' (planned)':'')+(o.taste.reason&&!o.planned?' · '+o.taste.reason:'')}))
-   .sort((a,b)=>Number(!!b.planned)-Number(!!a.planned)||Number(b.relevant)-Number(a.relevant)||
+   .sort((a,b)=>Number(b.relevant)-Number(a.relevant)||choices[b.value].taste.matches-choices[a.value].taste.matches||Number(!!b.planned)-Number(!!a.planned)||
      choices[b.value].taste.priority-choices[a.value].taste.priority||Number(choices[b.value].taste.menu)-Number(choices[a.value].taste.menu)||
      (byChoice.get(a.value)??4)-(byChoice.get(b.value)??4)||projectedTotals[a.value]-projectedTotals[b.value]);
   list.replaceChildren();
@@ -1449,7 +1458,7 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
  const form=el('form','meal-editor'), library=el('select'), recipes=recipesFor201();
 
  const picker=mealPicker(library,'Search meal library'),taste=foodTaste(recipes);
- const candidates=recipes.map((r,i)=>({name:r.name,value:i,slot:r.slot,relevant:taste(r).allowed,priority:taste(r).priority,family:r.ingredients?.split(', ')[0]})).sort((a,b)=>b.priority-a.priority);
+ const candidates=recipes.map((r,i)=>{const fit=taste(r);return {name:r.name,value:i,slot:r.slot,relevant:fit.allowed,matches:fit.matches,priority:fit.priority,family:r.ingredients?.split(', ')[0]};}).sort((a,b)=>b.matches-a.matches||b.priority-a.priority);
  picker.update([{name:'Create a custom meal',value:'',slot:'any'},...candidates],initialRecipe??'');
  form.append(picker.box);mealField(form,'Meal library',library);
  const name=mealField(form,'Meal name',el('input'));name.required=true;name.maxLength=120;
@@ -1681,7 +1690,7 @@ function weeklyMealPlan(plans){
   const alreadyPlanned=items.reduce((total,p)=>plus(total,vec([p.name,'',...planNutrition(p)])),[0,0,0]);
   const picks=recipes.map((r,i)=>({i,r,taste:taste(r)})).filter(o=>o.taste.allowed);
   const fits=mealFitLevels(picks.map(o=>[o.r.name,'',...nutrientKeys201.map(k=>o.r[k]==null?null:o.r[k]*serv.valueAsNumber)]),alreadyPlanned);
-  picks.forEach((o,i)=>o.fit=fits[i]);picks.sort((a,b)=>b.taste.priority-a.taste.priority||Number(b.taste.menu)-Number(a.taste.menu)||(a.fit<0?3:a.fit)-(b.fit<0?3:b.fit));
+  picks.forEach((o,i)=>o.fit=fits[i]);picks.sort((a,b)=>b.taste.matches-a.taste.matches||b.taste.priority-a.taste.priority||Number(b.taste.menu)-Number(a.taste.menu)||(a.fit<0?3:a.fit)-(b.fit<0?3:b.fit));
   const ranked=picks.map(o=>({name:o.r.name,value:o.i,personal:o.taste.priority>0,slot:o.r.slot,family:o.r.ingredients?.split(', ')[0]}));
   const allowed=new Set(ranked.map(r=>r.value));
   picker.update([...ranked,...recipes.flatMap((r,i)=>allowed.has(i)?[]:[{name:r.name,value:i,slot:r.slot,relevant:false}])],meal.value||ranked[0]?.value||'0');
@@ -2097,7 +2106,7 @@ function quickPanel(panel) {
  const input=el('input');input.type='file';input.accept='image/*,video/*';input.hidden=true;
  const uploads=new Set();
  let section='Colors',seq=0,saved=false,busy=false;
- const close=btn('Cancel',()=>dialog.close()),apply=btn('Apply',commit,'quick-apply');
+ const close=btn('Cancel',()=>dialog.close(),'chamber-close'),apply=btn('Apply',commit,'quick-apply');
  const upload=btn('Upload artwork',()=>input.click(),'quick-upload');
  const opacityRow=el('label','quick-opacity'),slider=el('input'),percent=el('output');
  Object.assign(slider,{type:'range',min:'0',max:'100',step:'1'});slider.setAttribute('aria-label','Background opacity');
@@ -2382,7 +2391,7 @@ function studio() {
    uploadVersion++; busy = false;
    a.replaceChildren();
    const head = el('div','studio-head');
-   const close = btn('×',cancel,'gear'); close.setAttribute('aria-label','Close Theme Studio');
+   const close = btn('Close',cancel,'gear chamber-close'); close.setAttribute('aria-label','Close Theme Studio');
    head.append(el('small','kicker','Saiyan Training Chamber'),el('h2','','Theme Studio'),close);
    a.append(head);
    function field(label,input,parent) {

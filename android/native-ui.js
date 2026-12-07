@@ -24,6 +24,10 @@
     if(cardio){cardio.close();return true;}
     const overlays=[...document.querySelectorAll('#rb-dialog,.asc11-dialog,dialog[open]')].filter(n=>n.getClientRects().length);
     const active=overlays.at(-1);if(!active)return false;
+    if(active.id==='setup13'){
+      const back=active.querySelector('[data-setup-back]:not([hidden])');
+      if(back){back.click();return true;}
+    }
     const close=active.querySelector('[aria-label="Pause and close workout"],[aria-label="Close Theme Studio"],[aria-label="Close"],[data-close17],[data-close],[data-cancel]');
     if(close)close.click();else if(active.id==='setup13'&&chamberEdition==='shared'&&!S.setup13)return false;
     else if(active.tagName==='DIALOG')active.close();else active.remove();

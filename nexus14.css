@@ -1175,3 +1175,32 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .has-default-fill{isolation:isolate;background:transparent!important}
 :where(.has-default-fill){position:relative}
 chamber-panel-fill{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none}
+
+/* Put the same high-contrast exit control on themed pages and dialogs. */
+body.rb-mode :is(#hudClose,.chamber-close,.close-dialog,button[data-close],button[data-close17],button[data-cancel],button[aria-label="Close"]):not([hidden]) {
+  display:inline-flex!important; align-items:center; justify-content:center; gap:.35em;
+  flex:0 0 auto; width:auto!important; min-width:44px; min-height:44px; height:auto!important;
+  padding:6px 10px!important; border:2px solid #ffd487!important; border-radius:7px!important;
+  background:#311c28!important; color:white!important; font:700 15px/1.1 system-ui!important;
+  text-shadow:none!important; white-space:nowrap; cursor:pointer;
+}
+body.rb-mode :is(#hudClose,.chamber-close,.close-dialog,button[data-close],button[data-close17],button[data-cancel],button[aria-label="Close"])::before {
+  content:"×" / ""; font:700 21px/1 system-ui; color:#ffd487;
+}
+body.rb-mode :is(#hudClose,.chamber-close,.close-dialog,button[data-close],button[data-close17],button[data-cancel],button[aria-label="Close"]):focus-visible {
+  outline:3px solid #8cddff; outline-offset:2px;
+}
+body.rb-mode :is(.chamber-close,.close-dialog,button[data-close],button[data-close17]):disabled {opacity:.6;cursor:default}
+.chamber-dialog-head,.setup-step-nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chamber-dialog-head>h2,.setup-step-nav>h2 {min-width:0;margin-block:0;overflow-wrap:anywhere}
+.chamber-dialog-head,.setup-step-nav {margin-block-end:12px}
+#setup13 .setup-step-nav .setup-step-indicator {flex:1;margin:0}
+#setup13 [data-setup-back] {min-height:44px;flex:none;font-weight:700}
+#setup13 [data-setup-back]::before {content:"‹ " / ""}
+#setup13 .setup-step-nav [data-cancel] {margin-inline-start:auto}
+#setup13 .setup-step-nav [hidden] {display:none!important}
+#rb-dialog .studio-head {padding-right:100px}
+.chamber-dialog-head,#setup13 .setup-step-nav,.cardio-dialog .cardio-head,.hud-settings>header,.friend-art-viewer>header {
+  position:sticky; top:0; z-index:3; background-color:#0c1829;
+}
+:is(.rb-dialogbox,.asc11-dialog>article,.cardio-dialog,.hud-settings) {scroll-padding-top:62px}

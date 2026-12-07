@@ -154,7 +154,16 @@ function recipeParts201(meal){
   return [qty201(base,meal.slot==='am'?.5:1,'servings'),qty201(side,1,'servings')];
 }
 function recipesFor201(){
-  return [...classicRecipes201(),...window.recipes201,...(S.library11||[]),...(S.meals11||[])];
+  const recipes=[...classicRecipes201(),...window.recipes201,...(S.library11||[]),...(S.meals11||[])];
+  if(!S.blankFood13||!savedFoodLikes().trim())return recipes;
+  // Setup clears the default menu slots. Their recipes can still match a person's likes.
+  const known=new Set(recipes.map(r=>r.name.toLowerCase()));
+  const match=foodPreferenceMatch(savedFoodLikes(),S.profile14?.exclude,S.profile14?.diet);
+  for(const r of classicRecipes201(true)){
+    const fit=match(recipePreferenceText(r)),name=r.name.toLowerCase();
+    if(fit.allowed&&fit.liked&&!known.has(name)){recipes.push(r);known.add(name);}
+  }
+  return recipes;
 }
 function required201(plans){
   const items=new Map();

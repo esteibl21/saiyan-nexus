@@ -47,7 +47,7 @@ async function installChamber() {
     : 'Open the browser menu and choose Install app. On Safari for Mac, choose File → Add to Dock.';
   modal.className = 'chamber-install-sheet';
   const title = document.createElement('h2'), detail = document.createElement('p'), close = document.createElement('button');
-  title.textContent = 'Install Saiyan Training Chamber';detail.textContent = message;close.textContent = 'Done';
+  title.textContent = 'Install Saiyan Training Chamber';detail.textContent = message;close.textContent = 'Close';close.className = 'chamber-close';
   close.onclick = () => modal.close();
   modal.addEventListener('close', () => modal.remove(), {once:true});
   modal.append(title, detail, close);document.body.append(modal);modal.showModal();
@@ -148,9 +148,14 @@ function setupNutritionGoal(goals){
 function foodWords(text){
  return String(text||'').toLowerCase().replace(/berries\b/g,'berry').replace(/(potato|tomato)es\b/g,'$1').replace(/([a-z]{3,}?)s\b/g,'$1').match(/[\p{L}\p{N}]+/gu)||[];
 }
+function savedFoodLikes(){return S.likedFoods??S.profile14?.likes??'';}
+function recipePreferenceText(r){
+ return [r.name,r.portion,r.ingredients,...(r.parts201||r.parts||[]).map(p=>p.name)].join(' ');
+}
+function mainMealSlot(slot){return slot==='lunchChoice'||slot==='dinner';}
 function foodPreferenceMatch(likes,avoid,diet){
  const terms=s=>String(s||'').split(/[,\n]/).map(foodWords).filter(words=>words.length).map(words=>' '+words.join(' ')+' ');
- const liked=terms(likes),excluded=terms(avoid);
+ const liked=[...new Set(terms(likes))],excluded=terms(avoid);
  const families={pasta:/\b(spaghetti|linguine|macaroni|fettuccine|penne|ravioli|lasagna|tortellini|rigatoni)\b/,
   vegetable:/\b(broccoli|carrot|spinach|lettuce|kale|zucchini|cabbage|cauliflower|asparagus|vegetable|veggie|salad|bell pepper|green bean)\b/,
   bean:/\b(chickpea|garbanzo|edamame|soybean|black bean|kidney bean|pinto bean|white bean)\b/};
@@ -159,7 +164,8 @@ function foodPreferenceMatch(likes,avoid,diet){
    const description=' '+[words,...familiesFound].join(' ')+' ';
    const meat=/\b(chicken|turkey|pork|beef|steak|bacon|ham|sausage|fish|tuna|salmon|shrimp|pepperoni|prosciutto|brisket|lamb|sardine|anchovy|anchovie)\b/.test(words);
    const animal=/\b(milk|cheese|egg|honey|whey|yogurt|butter|cream|cheddar|mozzarella|parmesan|fairlife)\b/.test(words.replace(/(?:peanut|nut|almond|sunflower) butter|(?:soy|oat|almond|coconut) milk/g,''));
-   return {liked:liked.some(t=>description.includes(t)),allowed:!excluded.some(t=>description.includes(t))&&!(diet!=='Omnivore'&&diet&&meat)&&!(diet==='Vegan'&&animal)};
+   const matches=liked.filter(t=>description.includes(t)).length;
+   return {matches,liked:matches>0,allowed:!excluded.some(t=>description.includes(t))&&!(diet!=='Omnivore'&&diet&&meat)&&!(diet==='Vegan'&&animal)};
  };
 }
 function setupMealChoices(staples,profile){
@@ -168,19 +174,18 @@ function setupMealChoices(staples,profile){
  const options=[...basic,...classicRecipes201(true),...(S.library11||[]),...(S.meals11||[]),...window.recipes201];
  const seen=new Set(),sections=new Map();
  for(const recipe of options){
-   const words=[recipe.name,recipe.portion,recipe.ingredients,...(recipe.parts201||[]).map(p=>p.name)].join(' ');
-   const fit=match(words),name=recipe.name.toLowerCase();
+   const fit=match(recipePreferenceText(recipe)),name=recipe.name.toLowerCase();
    if(!fit.allowed||seen.has(name))continue;
    seen.add(name);
    const slot=recipe.slot||'any';
    if(!sections.has(slot))sections.set(slot,[]);
-   sections.get(slot).push({recipe,liked:fit.liked});
+   sections.get(slot).push({recipe,liked:fit.liked,matches:fit.matches});
  }
  return [...sections.values()].flatMap(rows=>{
-   rows.sort((a,b)=>Number(b.liked)-Number(a.liked));
+   rows.sort((a,b)=>b.matches-a.matches);
    const personal=rows.filter(x=>x.liked);
    return (personal.length?personal:rows).slice(0,4);
- }).sort((a,b)=>Number(b.liked)-Number(a.liked));
+ }).sort((a,b)=>b.matches-a.matches);
 }
 function saveSetupMeals(choices,week,schedule){
  const slots=trackerSlots();
@@ -194,17 +199,19 @@ function saveSetupMeals(choices,week,schedule){
    S[destination].push({...r,id:'setup_'+r.name.toLowerCase(),parts201:recipeParts201(r),generated14:true});known.add(r.name.toLowerCase());
  }
  if(!schedule)return;
- const plans=[...(S.weekPlans201?.[week]||[])],any=choices.filter(r=>r.slot==='any');
- const taste=foodPreferenceMatch(S.likedFoods,S.profile14?.exclude,S.profile14?.diet);
+ const plans=[...(S.weekPlans201?.[week]||[])];
+ const taste=foodPreferenceMatch(savedFoodLikes(),S.profile14?.exclude,S.profile14?.diet);
+ const ranked=choices.map(recipe=>({recipe,...taste(recipePreferenceText(recipe))})).filter(r=>r.allowed);
  for(const [index,slot] of ['breakfastChoice','lunchChoice','dinner'].entries()){
-   const sameSlot=choices.filter(r=>r.slot===slot);
-   const pool=index?[...sameSlot,...any]:sameSlot;
-   const favorites=pool.filter(r=>taste([r.name,r.ingredients,r.portion,...(r.parts201||[]).map(p=>p.name)].join(' ')).liked);
-   const source=favorites.length?favorites:sameSlot.length?sameSlot:pool;
+   const pool=ranked.filter(({recipe,liked})=>recipe.slot===slot || (mainMealSlot(slot) &&
+     (recipe.slot==='any'||(liked&&mainMealSlot(recipe.slot)))));
+   const best=Math.max(0,...pool.map(r=>r.matches));
+   const preferred=pool.filter(r=>r.matches===best),sameSlot=preferred.filter(r=>r.recipe.slot===slot);
+   const source=sameSlot.length?sameSlot:preferred;
    if(!source.length)continue;
    for(let day=0;day<7;day++){
      if(plans.some(p=>+p.day===day&&p.slot===slot))continue;
-     const r=source[(day+index)%source.length];
+     const r=source[(day+index)%source.length].recipe;
      plans.push(createPlan201({...r,slot},day,1));
    }
  }
@@ -214,7 +221,8 @@ function saveSetupMeals(choices,week,schedule){
 window.chamberSetupSteps = (article,preview) => {
   const form=article.querySelector('form');
   const indicator=document.createElement('p');indicator.className='setup-step-indicator';indicator.setAttribute('aria-live','polite');
-  form.before(indicator);
+  const navigation=document.createElement('div');navigation.className='setup-step-nav';
+  form.before(navigation);
   const titles=['Your profile','Your training','Your meals'];
   const fields=titles.map(()=>{const f=document.createElement('fieldset');f.className='setup-stage';return f;});
   let group=0;
@@ -227,7 +235,10 @@ window.chamberSetupSteps = (article,preview) => {
   const submit=form.querySelector('button:not([type=button])');
   const back=document.createElement('button'),next=document.createElement('button');
   back.type=next.type='button';back.textContent='Back';next.textContent='Continue';
-  submit.before(back,next);let step=0;
+  back.dataset.setupBack='';navigation.append(back,indicator);
+  const close=form.querySelector('[data-cancel]');
+  if(close){close.textContent='Close';navigation.append(close);}
+  submit.before(next);let step=0;
   const show=()=>{
     fields.forEach((f,i)=>f.hidden=i!==step);
     indicator.textContent=(preview?'Preview · ':'')+'Step '+(step+1)+' of 3 · '+titles[step];
@@ -245,12 +256,36 @@ window.chamberSetupSteps = (article,preview) => {
     }
     status.textContent='';step++;show();
   }
-  back.onclick=()=>{step--;show()};next.onclick=advance;
+  back.onclick=()=>{form.querySelector('[role=status]').textContent='';step--;show();indicator.focus();};next.onclick=advance;
+  indicator.tabIndex=-1;
   form.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&step<2&&e.target.tagName==='INPUT'){e.preventDefault();advance();}
   });
   show();
 };
+
+// Keep the live form controls so Back also preserves units, checkboxes and review edits.
+function setupReview(article){
+  const steps=document.createDocumentFragment(),review=document.createDocumentFragment();
+  let lastAnswers;
+  return (answers,build)=>{
+    const key=JSON.stringify([...answers]);
+    steps.append(...article.childNodes);
+    if(key===lastAnswers && review.childNodes.length){
+      article.replaceChildren(review);
+    }else{
+      review.replaceChildren();build();lastAnswers=key;
+    }
+    const back=article.querySelector('[data-setup-back]');
+    back.onclick=()=>{
+      review.append(...article.childNodes);
+      article.replaceChildren(steps);
+      article.querySelector('.setup-step-indicator').focus();
+      article.scrollTop=0;
+    };
+    back.focus();article.scrollTop=0;
+  };
+}
 
 // Saved meal labels may use either a 24-hour clock or the original abbreviated AM/PM format.
 function mealClockParts(label) {

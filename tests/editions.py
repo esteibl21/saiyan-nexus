@@ -50,7 +50,7 @@ class EditionTests(unittest.TestCase):
             expect(page.get_by_role("button",name="Install app",exact=True)).to_be_visible()
             page.evaluate("chamberInstallPrompt=null");page.get_by_role("button",name="Install app",exact=True).click()
             expect(page.locator(".chamber-install-sheet")).to_be_visible()
-            page.get_by_role("button",name="Done",exact=True).click()
+            page.get_by_role("button",name="Close",exact=True).click()
             page.evaluate("document.querySelector('#rb-dock').querySelectorAll('button')[1].click();showLibrary17('exercise')")
             thumbnails=page.locator("movement-thumbnail")
             self.assertGreater(thumbnails.count(),120)
