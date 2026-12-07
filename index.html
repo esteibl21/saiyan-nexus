@@ -835,9 +835,9 @@ function nutrientTotal(rows,key) {
     if(row[key]==null || row[key]==='' || !Number.isFinite(Number(row[key])))continue;
     total+=Number(row[key]);known++;
   }
-  const missing=rows.length-known;
-  return (known || !missing ? (rows.some(r=>r.estimatedNutrients?.includes(key))?'~':'')+round201(total)+' '+extraNutrients[key][1] : '—')+
-    (missing?' · '+missing+' unreported':'');
+  const missing=rows.length-known,partial=rows.filter(r=>r[key]!=null&&r.partialNutrients?.includes(key)).length;
+  return (known || !missing ? (partial?'≥ ':'')+(rows.some(r=>r.estimatedNutrients?.includes(key))?'~':'')+round201(total)+' '+extraNutrients[key][1] : '—')+
+    (missing?' · '+missing+' unreported':'')+(partial?' · '+partial+' partial':'');
 }
 const nutrientNames201 = ['Calories','Protein','Fiber','Carbohydrate','Fat'];
 const category201 = () => ['shop','meals','groceries','rotation'].includes(view) ? 'groceries' :
@@ -935,10 +935,10 @@ function addMacroFields201(el,title,values,update,extra={}){
     input.value=values[i]??'';input.placeholder='Enter label value';
     input.onchange=()=>{if(!input.validity.valid)return;update(i,input.value);save();render()};label.append(input);d.append(label);
   });
-  for(const key of activeNutrients()){
+  for(const key of Object.keys(extraNutrients)){
     const [name,unit]=extraNutrients[key],label=document.createElement('label'),input=document.createElement('input');
     label.textContent=name+' ('+unit+')';input.type='number';input.step='any';input.min=0;input.value=extra[key]??'';
-    input.onchange=()=>{if(input.validity.valid){if(input.value==='')delete extra[key];else extra[key]=input.valueAsNumber;save();render()}};
+    input.onchange=()=>{if(input.validity.valid){if(input.value==='')delete extra[key];else extra[key]=input.valueAsNumber;for(const flag of ['estimatedNutrients','partialNutrients'])if(extra[flag])extra[flag]=extra[flag].filter(k=>k!==key);save();render()}};
     label.append(input);d.append(label);
   }
   el.append(d);
@@ -984,7 +984,7 @@ function groceryMeasure201(part){
   const mass={g:1,grams:1,kg:1000,oz:28.349523125,lb:453.59237};
   const volume={ml:1,l:1000,'fl oz':29.5735295625,cups:236.5882365,tbsp:14.78676478125,tsp:4.92892159375};
   const ref=foodPortions.ingredient({...part,amount:1});
-  if(ref?.source.basis==='g')return {key:ref.source.name.toLowerCase()+'|mass',factor:ref.amount};
+  if(ref?.source.basis==='g')return {key:foodPortions.canonicalName(ref.source).toLowerCase()+'|mass',factor:ref.amount};
   if(mass[unit])return {key:name+'|mass',factor:mass[unit]};
   if(volume[unit])return {key:name+'|volume',factor:volume[unit]};
   return {key:name+'|'+unit,factor:1};
@@ -1042,11 +1042,11 @@ function servingText201(portion,count=1){
 function createPlan201(recipe,day,servings){
   recipe=foodPortions.enrich(recipe,recipeParts201(recipe));
   return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
-    parts:recipeParts201(recipe),estimatedNutrients:recipe.estimatedNutrients,extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
+    parts:recipeParts201(recipe),partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
 function plannedFood201(plan){
  const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
- const food={id:'plan_'+plan.id,name:plan.name,parts201:plan.parts,estimatedNutrients:plan.estimatedNutrients,scannerSource:plan.scannerSource,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ const food={id:'plan_'+plan.id,name:plan.name,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,scannerSource:plan.scannerSource,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
  nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
  for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
  return food;

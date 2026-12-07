@@ -1513,7 +1513,7 @@ function pickMeal(slot,suggested,planned,scannedFood){
   choices.push({recipe,row:[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])]});
  }
  if(plan){
-  const recipe={name:plan.name,foodPhoto201:plan.foodPhoto201,parts201:plan.parts,portion:mealPortion201(plan,library),...plan.extraNutrition,
+  const recipe={name:plan.name,foodPhoto201:plan.foodPhoto201,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,portion:mealPortion201(plan,library),...plan.extraNutrition,
    ...Object.fromEntries(nutrientKeys201.map((k,i)=>[k,plan.nutrition?.[i]]))};
   choices.unshift({recipe,row:[plan.name,recipe.portion,...(plan.nutrition||[])],planned:true});
  }
@@ -1648,7 +1648,7 @@ function nutritionActions() {
 }
 function nutrientSettings(){
  const {a,d}=dialog('Nutrient trackers'),selected=new Set(activeNutrients());
- a.append(el('p','','Choose which nutrients to show in Nutrition and meal editors.'));
+ a.append(el('p','','Choose which daily totals to show. The scanner saves all available nutrient values when you log a portion.'));
  for(const [key,[name,unit]] of Object.entries(extraNutrients)){
   const label=el('label','nutrient-toggle'),check=el('input');check.type='checkbox';check.checked=selected.has(key);
   check.onchange=()=>{if(check.checked)selected.add(key);else selected.delete(key)};
@@ -1667,7 +1667,7 @@ function optionalTotals(){
   summary.append(line);details.append(summary);
   for(const row of rows){
     const value=row[key],reported=value!=null&&value!==''&&Number.isFinite(+value);
-    details.append(el('p','',[row.name,row.portion,reported?round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
+    details.append(el('p','',[row.name,row.portion,reported?(row.partialNutrients?.includes(key)?'≥ ':'')+round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
   }
   block.append(details);
  }
@@ -1700,7 +1700,7 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
  const name=mealField(form,'Meal name',el('input'));name.required=true;name.maxLength=120;
  const portion=mealField(form,'Portion per serving',el('input'));portion.placeholder='e.g. 1 bowl';
  const inputs={},fields=el('div','meal-nutrients');form.append(fields);
- for(const key of ['c','p','carb','fat','f',...activeNutrients()]) {
+ for(const key of ['c','p','carb','fat','f',...Object.keys(extraNutrients)]) {
   const labels={c:'Calories',p:'Protein (g)',carb:'Carbs (g)',fat:'Fat (g)',f:'Fiber (g)'};
   const input=el('input');input.type='number';input.min='0';input.step='any';input.placeholder='—';
   inputs[key]=mealField(fields,labels[key]||extraNutrients[key].join(' · '),input);
@@ -1730,7 +1730,11 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
   const selected=library.value===''?null:recipes[+library.value];
   const id=crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
   const recipe={...selected,id,parts201:selected?recipeParts201(selected):undefined,name:name.value.trim(),portion:portion.value.trim()||'1 serving',slot:selected?.slot||'any'};
-  for(const [key,input] of Object.entries(inputs))recipe[key]=input.value===''?null:input.valueAsNumber;
+  for(const [key,input] of Object.entries(inputs)){
+   const value=input.value===''?null:input.valueAsNumber;
+   if(value!==recipe[key])for(const flag of ['partialNutrients','estimatedNutrients'])if(recipe[flag])recipe[flag]=recipe[flag].filter(k=>k!==key);
+   recipe[key]=value;
+  }
   const count=servings.valueAsNumber, time=clock.read(), dest=S.week+'-'+day;
   const previousLibrary=S.meals11, previousPlans=S.weekPlans201, previousLog=S.logs[dest];
   if(remember.checked)S.meals11=[...(S.meals11||[]),recipe];
@@ -1738,7 +1742,7 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
    const plan={...createPlan201(recipe,day,count),time};
    S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
   }else{
-   const food={id,name:recipe.name,parts201:recipe.parts201,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,portion:count+' × '+recipe.portion,time};
+   const food={id,name:recipe.name,parts201:recipe.parts201,partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,portion:count+' × '+recipe.portion,time};
    for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
    S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
   }
@@ -1843,7 +1847,7 @@ function scheduledMeals(day,edit) {
    totals.append(el('span','',label+' '+round201(value)+suffix+(missing?' + unrecorded':'')));
   }
   for(const key of activeNutrients()){
-   const rows=plans.map(p=>({[key]:p.extraNutrition?.[key]==null?null:p.extraNutrition[key]*p.servings}));
+   const rows=plans.map(p=>({partialNutrients:p.partialNutrients,[key]:p.extraNutrition?.[key]==null?null:p.extraNutrition[key]*p.servings}));
    totals.append(el('span','',extraNutrients[key][0]+' '+nutrientTotal(rows,key)));
   }
   c.append(el('h3','','Planned daily macros'),totals);

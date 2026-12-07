@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.35
+
+- Choose T-bone, porterhouse, New York strip or filet mignon and enter cooked ounces directly in a meal. Poultry, fish, grains and sides have their own choices. Each portion updates the plate macros and meal log.
+- Food and drink scans show and save caffeine, total sugar, sodium, saturated fat and alcohol for the logged portion. You can enter missing values from a label before logging, even if the tracker is hidden.
+- Mixed plates keep the known amounts of each tracked nutrient and mark incomplete totals. Barcodes with only salt on the label now contribute sodium.
+
 ## Android 1.4.34
 
 - **Add burned calories** adds each entry to the day’s total alongside workout calories. You can review or remove an entry. Distinct manually logged activities also add together when their times overlap.

@@ -1533,6 +1533,78 @@ class MobileTests(unittest.TestCase):
         self.assertGreater(result[1],0)
         self.assertAlmostEqual(result[2],20*28.349523125,places=2)
 
+    def test_plate_cut_ounces_and_multiple_foods(self):
+        p=self.page
+        self.open("nutrition")
+        p.evaluate("""() => {
+          const r=recipesFor201().find(r=>r.name.toLowerCase()==='steak and potatoes');
+          S.weekPlans201={[S.week]:[createPlan201(r,S.day,1)]};save();render();
+        }""")
+        p.get_by_role("button",name=re.compile("Change Steak and potatoes",re.I)).first.click()
+        p.get_by_role("button",name="Edit ingredients & portions").click()
+        d=p.locator(".food-scanner")
+        rows=d.locator("[data-plate-list] > div")
+        cut=rows.nth(0).locator("select").first
+        for label in ["T-bone steak","New York strip","Filet mignon","Porterhouse"]:
+            cut.select_option(label=label)
+        rows.nth(0).get_by_label("Unit for ingredient").select_option("oz")
+        rows.nth(0).get_by_label("Amount for ingredient").fill("8.5")
+        rows.nth(1).locator("select").first.select_option(label="Mashed potatoes")
+        rows.nth(1).get_by_label("Amount for ingredient").fill("125")
+        d.get_by_label("Add a common ingredient").select_option(label="Chicken thigh")
+        rows.last.get_by_label("Amount for ingredient").fill("3")
+        review=d.get_by_role("button",name="Review plate")
+        review.click()
+        d.get_by_role("button",name="Edit plate").click()
+        rows.nth(0).get_by_label("Amount for ingredient").fill("")
+        expect(review).to_be_disabled()
+        expect(d.get_by_role("button",name="Use this portion in meal")).to_be_hidden()
+        rows.nth(0).get_by_label("Amount for ingredient").fill("8.5")
+        self.capture("meal-cuts-and-ounces")
+        review.click()
+        macros=[float(d.locator('[name="'+k+'"]').input_value()) for k in ["c","p","f","carb","fat"]]
+        d.get_by_role("button",name="Use this portion in meal").click()
+        p.get_by_role("button",name="Save to plan",exact=True).click()
+        plan=p.evaluate("currentPlans201()[0]")
+        self.assertEqual(plan["nutrition"],macros)
+        self.assertEqual([x["name"] for x in plan["parts"]],["Porterhouse","Mashed potatoes","Butter","Chicken thigh"])
+        self.assertAlmostEqual(plan["parts"][0]["amount"],8.5*28.349523125)
+        self.assertAlmostEqual(plan["parts"][1]["amount"],125)
+        self.assertAlmostEqual(plan["parts"][3]["amount"],3*28.349523125)
+        expected=sum(row["source"]["per100g"]["p"]*row["amount"]/100 for row in plan["parts"])
+        self.assertAlmostEqual(macros[1],expected,delta=.2)
+        self.assertEqual(p.evaluate("dailyExtraNutrients().length"),0)
+        p.get_by_role("button",name="Log as eaten").click()
+        p.reload()
+        values=p.evaluate("""() => {const f=dailyExtraNutrients()[0];return [f.c,f.p,f.sodium,f.satFat,f.sugar]}""")
+        self.assertEqual(values[:2],macros[:2])
+        for i,key in enumerate(["sodium","satFat","sugar"]):
+            self.assertAlmostEqual(values[i+2],plan["extraNutrition"][key])
+        p.get_by_role("button",name=re.compile("Change Steak and potatoes",re.I)).first.click()
+        p.get_by_role("button",name="Remove from food log").click()
+        self.assertEqual(p.evaluate("dailyExtraNutrients().length"),0)
+
+    def test_mixed_plate_keeps_reported_nutrients_and_zero(self):
+        self.open("nutrition")
+        self.page.evaluate("""() => {
+          scan19({mode:'ingredients',recipe:{name:'Turkey and house sauce',parts201:[
+            {name:'Turkey breast',amount:100,unit:'g'},
+            {name:'House sauce',amount:1,unit:'servings',source:{name:'House sauce',
+              basis:'serving',source:'Your label',perServing:{c:10,sodium:25,sugar:0}}}
+          ]}});
+        }""")
+        d=self.page.locator(".food-scanner")
+        d.get_by_role("button",name="Review plate").click()
+        d.get_by_text("Nutrients per portion",exact=True).click()
+        values=d.locator("[data-tracker-values]")
+        expect(values).to_contain_text("492 mg")
+        expect(values).to_contain_text("≥ 0.59 g")
+        d.get_by_role("button",name="Log plate").click()
+        self.page.reload()
+        totals=self.page.evaluate("""() => {const rows=dailyExtraNutrients();
+          return ['sodium','sugar','satFat'].map(key=>nutrientTotal(rows,key));}""")
+        self.assertEqual(totals,["492 mg","0 g","≥ 0.59 g · 1 partial"])
+
     def test_daily_nutrients_from_consumed_servings(self):
         self.open("nutrition")
         results=self.page.evaluate("""() => {

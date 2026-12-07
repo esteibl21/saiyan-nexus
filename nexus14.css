@@ -1223,3 +1223,13 @@ label.rest-alert-toggle{display:flex;align-items:center;gap:.6rem;min-height:44p
 .food-needs-fields input{width:100%;min-width:0}
 .scan-results button small,.meal-search-results button small,[data-plate-list] strong,.rb-shoprow div small{display:block}
 [data-plate-list]>div{padding:.5rem 0;border-bottom:1px solid #41556a}
+
+.scan-nutrients{margin:.5rem 0}
+.scan-nutrients dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;margin:.5rem 0}
+.scan-nutrients dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+.food-scanner .plate-portion{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.35rem .65rem;margin:.4rem 0}
+.food-scanner .plate-portion label,.food-scanner .plate-preset{display:grid;gap:.18rem;font-size:.86em}
+.food-scanner .plate-variant{grid-column:1/-1}
+.food-scanner .plate-portion input,.food-scanner .plate-portion select,.food-scanner .plate-preset select{width:100%;min-width:0;margin:0;box-sizing:border-box}
+.food-scanner .plate-preset{margin:.65rem 0}

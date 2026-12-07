@@ -134,6 +134,9 @@ def lookup_product(code):
     for key, field, factor in (("sugar","sugars",1),("caffeine","caffeine",1000),("sodium","sodium",1000),("satFat","saturated-fat",1)):
         n = number(field)
         nutrients[key] = n * factor if n is not None else None
+    if nutrients["sodium"] is None:
+        salt = number("salt")
+        nutrients["sodium"] = salt * 400 if salt is not None else None
     abv = number("alcohol")
     if abv is not None and abv > 100:
         abv = None

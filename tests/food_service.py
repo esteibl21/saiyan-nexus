@@ -232,6 +232,27 @@ class ScannerTests(TestCase):
         self.page.reload()
         self.assertEqual(self.page.evaluate("log().customFoods.at(-1).alcohol"),14)
 
+    def test_label_nutrients_save_with_trackers_hidden(self):
+        d=self.dialog
+        d.get_by_role("button",name="Drinks & alcohol").click()
+        d.get_by_role("button",name="Enter label manually").click()
+        d.get_by_label("Food name on label").fill("Cold brew")
+        for key,value in {"c":"20","caffeine":"35","sugar":"0","sodium":"2.5","satFat":"0"}.items():
+            d.locator('input[name="'+key+'"]').fill(value)
+        d.get_by_role("button",name="Use this serving").click()
+        d.get_by_role("button",name="Custom amount").click()
+        d.get_by_label("Serving unit").select_option("ml")
+        d.get_by_label("Serving milliliters").fill("250")
+        d.get_by_text("Nutrients per portion",exact=True).click()
+        expect(d.locator("[data-tracker-values]")).to_contain_text("87.5 mg")
+        expect(d.locator("[data-tracker-values]")).to_contain_text("Unreported")
+        self.capture("scanner-tracked-nutrients")
+        d.get_by_role("button",name="Log portion").click()
+        self.page.reload()
+        got=self.page.evaluate("""() => {S.trackedNutrients=Object.keys(extraNutrients);
+          const foods=dailyExtraNutrients();return Object.fromEntries(S.trackedNutrients.map(k=>[k,nutrientTotal(foods,k)]));}""")
+        self.assertEqual(got,{"caffeine":"87.5 mg","sugar":"0 g","sodium":"6.25 mg","satFat":"0 g","alcohol":"— · 1 unreported"})
+
     def test_packaged_seltzer_pour_and_label_abv(self):
         api=self.page.request
         drink=api.get(self.url+"api/barcode/635985100331").json()

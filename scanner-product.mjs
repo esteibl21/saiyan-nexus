@@ -21,6 +21,6 @@ export function openFactsProduct(product, code) {
     abv:abv!=null && abv<=100 ? abv : null,
     per100g:{c:amount('energy-kcal') ?? (amount('energy-kj')==null?null:amount('energy-kj')/4.184),
       p:amount('proteins'),f:amount('fiber'),carb:amount('carbohydrates'),fat:amount('fat'),
-      caffeine:amount('caffeine',1000),sugar:amount('sugars'),sodium:amount('sodium',1000),
+      caffeine:amount('caffeine',1000),sugar:amount('sugars'),sodium:amount('sodium',1000) ?? amount('salt',400),
       satFat:amount('saturated-fat'),alcohol:liquid && abv!=null && abv<=100 ? abv*.789 : null}};
 }
