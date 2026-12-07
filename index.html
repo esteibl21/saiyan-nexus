@@ -114,7 +114,7 @@ function expectedMealMacros(rows){
 function mealScheduleForDay({slots,l}){
  const timeOf=label=>{const t=mealClockParts(label);return t?t.hour*60+t.minute:Infinity};
  const scanned=new Set((l.customFoods||[]).filter(x=>l['custom_'+x.id]).map(x=>x.slot17));
- const base=slots.map(slot=>({slot,time:timeOf(slot[0]),eaten:!!l[slot[2]] || scanned.has(slot[2])}));
+ const base=slots.map(slot=>({slot,time:timeOf(slot[0]),eaten:!!l[slot[2]] || !!l['custom_plan_slot_'+slot[1]] || scanned.has(slot[2])}));
  const replaced=new Set(),entries=[];
  for(const plan of currentPlans201().filter(p=>+p.day===S.day)){
   const time=timeOf(plan.time);
@@ -158,7 +158,7 @@ function smartDecorate(){
  });
 }
 let pending11=null;
-function recommend11(){let {slots,total,l}=snapshot();let remaining=slots.filter(s=>smartIndex(s,l)<0&&s[3].length);let out=document.getElementById('recommendResult');if(!remaining.length){out.textContent='All eating times have selections. Change a dropdown if you want to adjust your day.';return;}let best=searchMeals(total,remaining);pending11={key:key(),p:remaining.map((s,i)=>[s[1],s[2],s[4],best.p[i]])};out.innerHTML='<h3>Suggested remaining foods</h3>'+remaining.map((s,i)=>best.p[i]<0||!vec(s[3][best.p[i]])[0]?'':`<p><b>${esc(s[0])}</b><br>${esc(s[3][best.p[i]][0])}</p>`).join('')+`<p>Projected total: ${Math.round(best.v[0])} calories · ${Math.round(best.v[1])} g protein · ${Math.round(best.v[2])} g fiber.</p><small>Estimated best fit, not a guarantee. Apply only if you intend to count these foods; remove any you do not eat.</small><p><button onclick="apply11()">Log suggested foods as eaten</button></p>`;}
+function recommend11(){if(window.nexusRecommendRemaining)return window.nexusRecommendRemaining();let {slots,total,l}=snapshot();let remaining=slots.filter(s=>smartIndex(s,l)<0&&s[3].length);let out=document.getElementById('recommendResult');if(!remaining.length){out.textContent='All eating times have selections. Change a dropdown if you want to adjust your day.';return;}let best=searchMeals(total,remaining);pending11={key:key(),p:remaining.map((s,i)=>[s[1],s[2],s[4],best.p[i]])};out.innerHTML='<h3>Suggested remaining foods</h3>'+remaining.map((s,i)=>best.p[i]<0||!vec(s[3][best.p[i]])[0]?'':`<p><b>${esc(s[0])}</b><br>${esc(s[3][best.p[i]][0])}</p>`).join('')+`<p>Projected total: ${Math.round(best.v[0])} calories · ${Math.round(best.v[1])} g protein · ${Math.round(best.v[2])} g fiber.</p><small>Estimated best fit, not a guarantee. Apply only if you intend to count these foods; remove any you do not eat.</small><p><button onclick="apply11()">Log suggested foods as eaten</button></p>`;}
 function apply11(){if(!pending11||pending11.key!==key())return;let l=log();for(let [k,d,o,i] of pending11.p){if(!l[d]&&i>=0){l[k]=i+o;l[d]=true;for(let j=0;j<3;j++)delete l['override_'+d+'_'+j];}}pending11=null;save();render();}
 const render11prev=render;render=function(){if(!['nutritionlog','daymeals'].includes(view)){render11prev();return;}pending11=null;try{let l=log();if(!mixers[Number(l.mixer??0)])l.mixer=0;main.innerHTML=dayPicker()+tracker9()+customPanel()+'<button class="backnav" onclick="window.scrollTo(0,0)">↑ Back to shortcuts</button>';if(view==='daymeals'){let h=main.querySelector('h2');if(h)h.textContent='Daily meals';}document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));}catch(e){main.innerHTML='<section><h2>Meal screen could not load</h2><p>Export your backup before changing files. Try another day or reload.</p><button onclick="tab(\'daily\')">Return to workout log</button></section>';console.error(e);return;}setTimeout(function(){if(!['nutritionlog','daymeals'].includes(view)||main.querySelector('.smartnote'))return;try{smartDecorate();}catch(e){console.error(e);let note=document.createElement('p');note.textContent='Smart suggestions unavailable. Food dropdowns and nutrition totals still work.';main.prepend(note);}},50);};
 </script><script>
@@ -170,7 +170,7 @@ const paths=['<path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/>','<path d="M3 8v8m4-11v1
 let bar=document.createElement('div');bar.className='bottom';bar.innerHTML=Object.keys(groups).map((g,i)=>`<button data-group="${g}" onclick="gravityGo('${g}')"><svg viewBox="0 0 24 24">${paths[i]}</svg>${['Home','Training','Nutrition','Groceries','Progress'][i]}</button>`).join('');document.body.append(bar);
 window.gravityGo=function(g){tab(g==='home'?'home':groups[g][0]);};
 let old=render;render=function(){let g=Object.keys(groups).find(k=>groups[k].includes(view))||'home';document.querySelectorAll('.bottom button').forEach(b=>b.classList.toggle('active',b.dataset.group===g));document.querySelector('.backupwrap').classList.toggle('show',g==='progress');document.querySelectorAll('nav .navgroup').forEach(x=>x.classList.remove('show'));document.querySelectorAll('nav button').forEach(b=>{let show=groups[g].includes(b.dataset.view);b.hidden=!show;if(show)b.closest('.navgroup').classList.add('show');});if(view!=='home'){old();return;}
-let {total,l,slots}=snapshot(),water=Number(l.water)||0,goal=waterGoal();let names=['Upper A','Lower A','Rest','Upper B','Lower B','Rest','Rest'];let dinner=slots.find(x=>x[1]==='dinner'),idx=smartIndex(dinner,l),r=idx>=0?dinner[3][idx]:dinner[3][searchMeals(total,slots.filter(x=>smartIndex(x,l)<0)).p[slots.filter(x=>smartIndex(x,l)<0).indexOf(dinner)]]||dinner[3][0];let cards=[['Calories',Math.round(total[0]).toLocaleString(),rangeText(0)+' calories',total[0]/mids()[0]],['Protein',Math.round(total[1])+' g',rangeText(1)+' g',total[1]/mids()[1]],['Fiber',Math.round(total[2])+' g',rangeText(2)+' g',total[2]/mids()[2]],['Water',typeof unitWater16==='function'?unitWater16(water):water.toFixed(1)+' L',typeof unitWater16==='function'?unitWater16(goal):goal+' L',water/goal]];main.innerHTML=`<div class="homecard"><small>WEEK ${S.week} · CYCLE ${Math.floor((S.week-1)/12)+1}</small><div class="homeweek">${days[S.day]} · ${dayName(S.day)}</div><div class="meter"><i style="width:${cycleWeek()/12*100}%"></i></div><details><summary>Change week / day</summary>${dayPicker()}</details><button onclick="tab('daily')">Open workout</button></div><div class="homegrid" style="margin-top:10px">${cards.map(c=>`<div class="homecard"><small>${c[0]}</small><div class="homevalue">${c[1]}</div><small>Goal: ${c[2]}</small><div class="meter"><i style="width:${Math.min(100,c[3]*100)}%"></i></div></div>`).join('')}</div><section><h3 style="color:white">${idx>=0?'Selected dinner':'Recommended dinner'}</h3><div style="display:flex;gap:12px;align-items:center"><img style="width:100px;height:80px;object-fit:cover;border-radius:12px" src="${photoAssets[dinner[3].indexOf(r)]}" alt="Illustrative dinner photo"><b style="color:#8de0a4">${esc(r[0])}</b></div><p>${r[2]} calories · ${r[3]} g protein · ${r[4]} g fiber</p><small>${idx>=0?'Included in your totals':'Estimated fit for remaining goals'}</small><p><button onclick="tab('nutritionlog')">Open meal planner</button></p></section><section><h3>Hydration</h3><button onclick="set('water',Math.round(((Number(log().water)||0)+0.25)*100)/100,true)">+ 250 mL</button><button onclick="set('water',Math.round(((Number(log().water)||0)+0.5)*100)/100,true)">+ 500 mL</button></section>`;};view='home';})();</script><script>
+let {total,l,slots}=snapshot(),water=Number(l.water)||0,goal=waterGoal();let names=['Upper A','Lower A','Rest','Upper B','Lower B','Rest','Rest'];let dinner=slots.find(x=>x[1]==='dinner'),idx=smartIndex(dinner,l),remaining=slots.filter(x=>x[3].length && smartIndex(x,l)<0),r=(idx>=0?dinner[3][idx]:dinner[3][searchMeals(total,remaining)?.p[remaining.indexOf(dinner)]])||dinner[3][0];let cards=[['Calories',Math.round(total[0]).toLocaleString(),rangeText(0)+' calories',total[0]/mids()[0]],['Protein',Math.round(total[1])+' g',rangeText(1)+' g',total[1]/mids()[1]],['Fiber',Math.round(total[2])+' g',rangeText(2)+' g',total[2]/mids()[2]],['Water',typeof unitWater16==='function'?unitWater16(water):water.toFixed(1)+' L',typeof unitWater16==='function'?unitWater16(goal):goal+' L',water/goal]];main.innerHTML=`<div class="homecard"><small>WEEK ${S.week} · CYCLE ${Math.floor((S.week-1)/12)+1}</small><div class="homeweek">${days[S.day]} · ${dayName(S.day)}</div><div class="meter"><i style="width:${cycleWeek()/12*100}%"></i></div><details><summary>Change week / day</summary>${dayPicker()}</details><button onclick="tab('daily')">Open workout</button></div><div class="homegrid" style="margin-top:10px">${cards.map(c=>`<div class="homecard"><small>${c[0]}</small><div class="homevalue">${c[1]}</div><small>Goal: ${c[2]}</small><div class="meter"><i style="width:${Math.min(100,c[3]*100)}%"></i></div></div>`).join('')}</div><section ${r?'':'hidden'}><h3 style="color:white">${idx>=0?'Selected dinner':'Recommended dinner'}</h3><div style="display:flex;gap:12px;align-items:center"><img style="width:100px;height:80px;object-fit:cover;border-radius:12px" src="${photoAssets[dinner[3].indexOf(r)]}" alt="Illustrative dinner photo"><b style="color:#8de0a4">${esc(r?.[0]||'')}</b></div><p>${r?.[2]} calories · ${r?.[3]} g protein · ${r?.[4]} g fiber</p><small>${idx>=0?'Included in your totals':'Estimated fit for remaining goals'}</small><p><button onclick="tab('nutritionlog')">Open meal planner</button></p></section><section><h3>Hydration</h3><button onclick="set('water',Math.round(((Number(log().water)||0)+0.25)*100)/100,true)">+ 250 mL</button><button onclick="set('water',Math.round(((Number(log().water)||0)+0.5)*100)/100,true)">+ 500 mL</button></section>`;};view='home';})();</script><script>
 (function(){
 function allStats(){let w=S.week,d=S.day,rows=[];try{for(let i of recordedWeeks())for(let j=0;j<7;j++){let k=i+'-'+j;if(!S.logs[k])continue;S.week=i;S.day=j;let a=snapshot(),l=a.l;rows.push({w:i,d:j,t:a.total,water:Number(l.water)||0,complete:dayRoutine(j,i).length>0&&dayRoutine(j,i).every((_,n)=>l['done'+n]),l});}}finally{S.week=w;S.day=d;}return rows;}
 window.allStats=allStats;
@@ -259,9 +259,62 @@ body[data-layout] #main section,body[data-layout] #main .homecard,body[data-layo
 body[data-layout] #main button,body[data-layout] #main input:not([type=checkbox]),body[data-layout] #main select,body[data-layout] #main textarea,body[data-layout] .hud-settings button,body[data-layout] .hud-settings input:not([type=checkbox]),body[data-layout] .hud-settings select,body[data-layout] .hud-settings textarea,body[data-layout] .asc11-dialog article,body[data-layout] .asc11-dialog button,body[data-layout] .asc11-dialog input:not([type=checkbox]),body[data-layout] .asc11-dialog select,body[data-layout] .asc11-dialog textarea,body[data-layout] .bottom button{clip-path:none!important;border:1px solid #536b80!important;border-radius:8px!important;background:#14263d!important;box-shadow:none!important;filter:none!important}body[data-layout] .asc11-dialog article{border:1px solid var(--frame15)!important;background:#121e2d!important}body[data-layout] .bottom button{border:0!important;background:transparent!important}body[data-layout] .bottom button.active{border-bottom:3px solid var(--frame15)!important;background:#18283b!important}.lib16row{border-bottom:1px solid #526478;padding:10px 0}.lib16row button{margin:4px}.lib16controls{display:grid;gap:8px}.lib16controls input,.lib16controls select{width:100%;box-sizing:border-box}
 </style><script>
 (()=>{
-const factors={L:1,mL:1000,'fl oz':33.8140227,cups:4.22675284,gal:.264172052};const prefs=()=>S.units16??={water:'L',weight:'lb',length:'in'};const rnd=(n,d=2)=>Number(Number(n).toFixed(d));window.unitWater16=n=>rnd(n*factors[prefs().water],prefs().water==='mL'?0:2)+' '+prefs().water;
+const factors={L:1,mL:1000,'fl oz':33.8140227,cups:4.22675284,gal:.264172052};const prefs=()=>S.units16??={water:'L',weight:'lb',length:'in'};const rnd=(n,d=2)=>Number(Number(n).toFixed(d));const waterUnit=()=>Object.hasOwn(factors,prefs().water)?prefs().water:'L';window.unitWater16=n=>rnd(n*factors[waterUnit()],waterUnit()==='mL'?0:2)+' '+waterUnit();
 const settings=document.querySelector('.hud-settings');let panel=document.createElement('section');panel.innerHTML='<h2>Measurement preferences</h2>'+[['water','Hydration',Object.keys(factors)],['weight','Body weight',['lb','kg']],['length','Waist',['in','cm']]].map(([k,n,a])=>`<label>${n}<select data-unit16="${k}">${a.map(x=>`<option>${x}</option>`).join('')}</select></label>`).join('');settings.append(panel);panel.querySelectorAll('select').forEach(e=>{e.value=prefs()[e.dataset.unit16];e.onchange=()=>{prefs()[e.dataset.unit16]=e.value;save();render()}});
-window.asc11Water=()=>{document.querySelector('.asc11-dialog')?.remove();let el=document.createElement('div');el.className='asc11-dialog';let u=prefs().water,f=factors[u],steps=({L:[.25,.5,.75,1],mL:[250,500,750,1000],'fl oz':[8,12,16,24],cups:[1,2,3,4],gal:[.0625,.125,.25,.5]})[u];el.innerHTML=`<article><h2>Hydration</h2><p data-total></p><label>Units<select data-unit>${Object.keys(factors).map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select></label>${[-steps[1],-steps[0],...steps].map(n=>`<button data-n="${n}">${n>0?'+':''}${n} ${u}</button>`).join('')}<form><label>Amount to add (${u})<input type="number" min="0.0001" step="any" required></label><button>Add water</button></form><button data-undo>Undo last entry</button><button data-close>Close</button></article>`;document.body.append(el);let prev=window.waterUndo17?.key===key()?window.waterUndo17.value:null;el.querySelector('[data-unit]').onchange=e=>{prefs().water=e.target.value;panel.querySelector('[data-unit16=water]').value=e.target.value;save();render();asc11Water()};function update(){el.querySelector('[data-total]').textContent=unitWater16(+log().water||0)+' / '+unitWater16(waterGoal());el.querySelector('[data-undo]').disabled=prev===null}function add(n){if(!Number.isFinite(n))return;prev=+log().water||0;window.waterUndo17={key:key(),value:prev};set('water',Math.max(0,prev+n/f),true);update()}el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>add(+b.dataset.n));el.querySelector('form').onsubmit=e=>{e.preventDefault();let i=el.querySelector('input');add(+i.value);i.value=''};el.querySelector('[data-undo]').onclick=()=>{if(prev!==null){set('water',prev,true);prev=null;window.waterUndo17=null;update()}};el.querySelector('[data-close]').onclick=()=>el.remove();update()};
+window.asc11Water=()=>{
+ document.querySelector('.asc11-dialog')?.remove();
+ const el=document.createElement('div');el.className='asc11-dialog water-entry';
+ el.innerHTML='<article role="dialog" aria-label="Hydration"><h2>Hydration</h2><p data-total></p><label>Units<select data-unit></select></label><div class="water-presets"></div><form><label><span data-label></span><input type="number" step="any" inputmode="decimal" required id="water-adjustment"></label><p role="status"></p><button class="water-save" type="submit">Save entry</button></form><button data-undo>Undo last entry</button><button data-close>Close</button></article>';
+ document.body.append(el);
+ const target=key(),get=s=>el.querySelector(s),unit=get('[data-unit]'),amount=get('input'),status=get('[role=status]'),submit=get('[type=submit]'),undo=get('[data-undo]');
+ const presets={L:[.25,.5,.75,1],mL:[250,500,750,1000],'fl oz':[8,12,16,24],cups:[1,2,3,4],gal:[.0625,.125,.25,.5]};
+ for(const u of Object.keys(factors))unit.add(new Option(u,u));unit.value=waterUnit();
+ let draft=0,receipt='';
+ const current=()=>Number(S.logs[target]?.water)||0;
+ const signed=liters=>(liters>0?'+':'')+unitWater16(liters);
+ const adjusted=()=>Math.max(0,current()+draft);
+ function refresh(){
+  get('[data-total]').textContent=unitWater16(current())+' / '+unitWater16(waterGoal());
+  get('[data-label]').textContent='Amount to add or remove ('+unit.value+')';
+  const change=adjusted()-current();
+  submit.disabled=!amount.validity.valid || !Number.isFinite(draft) || Math.abs(change)<1e-12;
+  undo.disabled=window.waterUndo17?.key!==target;
+  status.textContent=receipt||(draft?'Pending '+signed(change)+' · total after saving '+unitWater16(adjusted()):'');
+ }
+ function showAmount(){amount.value=draft?rnd(draft*factors[unit.value],6):'';}
+ function showPresets(){
+  const steps=presets[unit.value];
+  get('.water-presets').replaceChildren(...[-steps[1],-steps[0],...steps].map(n=>{
+   const b=document.createElement('button');b.type='button';b.dataset.n=n;b.textContent=(n>0?'+':'')+n+' '+unit.value;
+   b.onclick=()=>{receipt='';draft=(Number.isFinite(draft)?draft:0)+n/factors[unit.value];showAmount();refresh();};return b;
+  }));
+ }
+ unit.onchange=()=>{
+  const previous=prefs().water;prefs().water=unit.value;
+  if(!save()){prefs().water=unit.value=previous;receipt='Could not save the unit.';}
+  else {panel.querySelector('[data-unit16=water]').value=unit.value;receipt='';render();}
+  showAmount();showPresets();refresh();
+ };
+ amount.oninput=()=>{receipt='';draft=amount.value===''?0:amount.valueAsNumber/factors[unit.value];refresh();};
+ function write(liters){
+  const prior=S.logs[target];S.logs[target]={...prior,water:liters};
+  if(save())return true;
+  if(prior)S.logs[target]=prior;else delete S.logs[target];
+  receipt='Could not save this entry. Try again.';refresh();return false;
+ }
+ get('form').onsubmit=e=>{
+  e.preventDefault();if(submit.disabled||!amount.reportValidity())return;
+  const before=current(),after=adjusted();if(!write(after))return;
+  window.waterUndo17={key:target,value:before};draft=0;showAmount();
+  receipt='Saved '+signed(after-before)+' · daily total '+unitWater16(after);
+  render();refresh();
+ };
+ undo.onclick=()=>{
+  if(window.waterUndo17?.key!==target || !write(window.waterUndo17.value))return;
+  window.waterUndo17=null;draft=0;showAmount();receipt='Entry undone · daily total '+unitWater16(current());render();refresh();
+ };
+ get('[data-close]').onclick=()=>el.remove();showPresets();refresh();
+};
 const oldField=field;field=function(k,label,type){let u=k==='water'?prefs().water:k==='weight'?prefs().weight:k==='waist'?prefs().length:null;if(!u)return oldField(k,label,type);let f=k==='water'?factors[u]:u==='kg'?.45359237:u==='cm'?2.54:1;return `<label>${k==='water'?'Fluids · goal '+unitWater16(waterGoal()):k==='weight'?'Morning weight ('+u+')':'Waist ('+u+')'}<input type="number" step="any" min="0" value="${log()[k]==null?'':rnd(+log()[k]*f,3)}" oninput="set('${k}',this.value===''?'':Number(this.value)/${f})"></label>`};
 const meals=[];function meal(name,slot,portion,c,p,f,carb,fat,ingredients){meals.push({id:'m16_'+meals.length,name,slot,portion,c,p,f,carb,fat,ingredients})}
 const bases=[['Chicken breast',165,31,0,0,3.6],['Lean beef',200,27,0,0,10],['Turkey breast',135,29,0,0,2],['Salmon',208,20,0,0,13],['Tofu',144,17,2,3,9],['Lentils',116,9,8,20,.4],['Chickpeas',164,9,8,27,3],['Black beans',132,9,9,24,.5],['Tuna',116,26,0,0,1],['Eggs',155,13,0,1,11]];const sides=[['Potatoes',150,4,3,34,0],['Brown rice',216,5,3.5,45,2],['Quinoa',222,8,5,39,4],['Whole grain wrap',180,6,5,30,5],['Whole wheat bread',160,8,4,28,2],['Sweet potato',180,4,6,41,0]];for(let a of bases)for(let b of sides){let v=a.slice(1).map((n,i)=>rnd(n*1.5+b[i+1],1));meal(a[0]+' with '+b[0], 'dinner','150 g protein food + 1 serving side',...v,a[0]+', '+b[0]);meal(a[0]+' and '+b[0]+' lunch','lunchChoice','100 g protein food + 1 serving side',...a.slice(1).map((n,i)=>rnd(n+b[i+1],1)),a[0]+', '+b[0])}
@@ -824,22 +877,54 @@ function required201(plans){
 function currentPlans201(){return (S.weekPlans201||{})[S.week]||[]}
 function setPlans201(rows){(S.weekPlans201??={})[S.week]=rows;save();render()}
 function stock201(part){return Number(S.pantry201?.[ingredientId201(part)]?.amount)||0}
+function measuredServing201(count,amount,unit){
+ const fractions={0.25:'¼',0.5:'½',0.75:'¾'};
+ const label=fractions[count]||String(count);
+ return label+(count<=1?' serving':' servings')+' · '+Number(amount.toFixed(2))+' '+unit;
+}
+function mealPortion201(meal,library){
+ const previous=/^(\d+(?:\.\d+)?)\s+servings?$/i.exec(meal.portion||'');
+ if(previous && meal.scannerSource){
+  const {grams,ml}=meal.scannerSource;
+  if(Number.isFinite(grams)||Number.isFinite(ml))return measuredServing201(+previous[1],grams??ml,grams!=null?'g':'mL');
+ }
+ const specific=s=>typeof s==='string' && s.trim() && !/^(?:label serving|(?:\d+(?:\.\d+)?\s*(?:×\s*)?)?servings?)$/i.test(s.trim());
+ if(specific(meal.portion))return meal.portion.trim();
+ const embedded=/\(([^)]*\d[^)]*(?:cups?|oz|grams?|g|ml|tbsp|tsp|pieces?|slices?)[^)]*)\)/i.exec(meal.name||'');
+ if(embedded)return embedded[1];
+ const recipe=library?.find(r=>r.name===meal.name && specific(r.portion));
+ if(recipe)return recipe.portion;
+ return (meal.parts||meal.parts201||[]).filter(p=>p.name && p.amount>0 && p.unit &&
+   !(p.name===meal.name && /serving/i.test(p.unit))).map(p=>[p.amount,p.unit,p.name].join(' ')).join(', ');
+}
+function servingText201(portion,count=1){
+ const amount=Number(count)||1,servings=amount+(amount===1?' serving':' servings');
+ return portion?(amount===1?portion:servings+' · '+portion+' per serving'):servings+' · portion size unrecorded';
+}
 function createPlan201(recipe,day,servings){
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,portion:mealPortion201(recipe),
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
-function logPlan201(plan, useDisplayedPortion=false){
-  const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
-  if(record['custom_'+id])return;
-  record.customFoods??=[];
-  const existing=record.customFoods.findIndex(x=>x.id===id);
-  if(existing<0 || useDisplayedPortion){
-    const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
-    nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
-    for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)x[key]=round201(plan.extraNutrition[key]*plan.servings);
-    if(existing<0)record.customFoods.push(x);else record.customFoods[existing]=x;
-  }
-  record['custom_'+id]=true;save();render();
+function plannedFood201(plan){
+ const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
+ const food={id:'plan_'+plan.id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
+ for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
+ return food;
+}
+function logPlan201(plan,useDisplayedPortion=false){
+ const dest=S.week+'-'+plan.day,prior=S.logs[dest],record={...prior},food=plannedFood201(plan),id=food.id;
+ if(record['custom_'+id])return;
+ const foods=record.customFoods||[],old=foods.find(x=>x.id===id);
+ record.customFoods=[...foods.filter(x=>x.id!==id),old && !useDisplayedPortion?old:food];
+ record['custom_'+id]=true;
+ if(+plan.day===S.day){
+  const slot=trackerSlots().find(s=>s[1]===plan.slot);
+  if(slot){record[slot[2]]=false;if(plan.id!=='slot_'+slot[1])record['custom_plan_slot_'+slot[1]]=false;}
+ }
+ S.logs[dest]=record;
+ if(!save()){if(prior)S.logs[dest]=prior;else delete S.logs[dest];alert('Unable to save this meal.');return}
+ render();
 }
 function groceries201(){
   const recipes=recipesFor201(),plans=currentPlans201(),needed=required201(plans);

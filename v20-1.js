@@ -167,22 +167,54 @@ function required201(plans){
 function currentPlans201(){return (S.weekPlans201||{})[S.week]||[]}
 function setPlans201(rows){(S.weekPlans201??={})[S.week]=rows;save();render()}
 function stock201(part){return Number(S.pantry201?.[ingredientId201(part)]?.amount)||0}
+function measuredServing201(count,amount,unit){
+ const fractions={0.25:'¼',0.5:'½',0.75:'¾'};
+ const label=fractions[count]||String(count);
+ return label+(count<=1?' serving':' servings')+' · '+Number(amount.toFixed(2))+' '+unit;
+}
+function mealPortion201(meal,library){
+ const previous=/^(\d+(?:\.\d+)?)\s+servings?$/i.exec(meal.portion||'');
+ if(previous && meal.scannerSource){
+  const {grams,ml}=meal.scannerSource;
+  if(Number.isFinite(grams)||Number.isFinite(ml))return measuredServing201(+previous[1],grams??ml,grams!=null?'g':'mL');
+ }
+ const specific=s=>typeof s==='string' && s.trim() && !/^(?:label serving|(?:\d+(?:\.\d+)?\s*(?:×\s*)?)?servings?)$/i.test(s.trim());
+ if(specific(meal.portion))return meal.portion.trim();
+ const embedded=/\(([^)]*\d[^)]*(?:cups?|oz|grams?|g|ml|tbsp|tsp|pieces?|slices?)[^)]*)\)/i.exec(meal.name||'');
+ if(embedded)return embedded[1];
+ const recipe=library?.find(r=>r.name===meal.name && specific(r.portion));
+ if(recipe)return recipe.portion;
+ return (meal.parts||meal.parts201||[]).filter(p=>p.name && p.amount>0 && p.unit &&
+   !(p.name===meal.name && /serving/i.test(p.unit))).map(p=>[p.amount,p.unit,p.name].join(' ')).join(', ');
+}
+function servingText201(portion,count=1){
+ const amount=Number(count)||1,servings=amount+(amount===1?' serving':' servings');
+ return portion?(amount===1?portion:servings+' · '+portion+' per serving'):servings+' · portion size unrecorded';
+}
 function createPlan201(recipe,day,servings){
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,portion:mealPortion201(recipe),
     parts:recipeParts201(recipe),extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
-function logPlan201(plan, useDisplayedPortion=false){
-  const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
-  if(record['custom_'+id])return;
-  record.customFoods??=[];
-  const existing=record.customFoods.findIndex(x=>x.id===id);
-  if(existing<0 || useDisplayedPortion){
-    const x={id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:plan.servings+' servings'};
-    nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
-    for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)x[key]=round201(plan.extraNutrition[key]*plan.servings);
-    if(existing<0)record.customFoods.push(x);else record.customFoods[existing]=x;
-  }
-  record['custom_'+id]=true;save();render();
+function plannedFood201(plan){
+ const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
+ const food={id:'plan_'+plan.id,name:plan.name,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
+ for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
+ return food;
+}
+function logPlan201(plan,useDisplayedPortion=false){
+ const dest=S.week+'-'+plan.day,prior=S.logs[dest],record={...prior},food=plannedFood201(plan),id=food.id;
+ if(record['custom_'+id])return;
+ const foods=record.customFoods||[],old=foods.find(x=>x.id===id);
+ record.customFoods=[...foods.filter(x=>x.id!==id),old && !useDisplayedPortion?old:food];
+ record['custom_'+id]=true;
+ if(+plan.day===S.day){
+  const slot=trackerSlots().find(s=>s[1]===plan.slot);
+  if(slot){record[slot[2]]=false;if(plan.id!=='slot_'+slot[1])record['custom_plan_slot_'+slot[1]]=false;}
+ }
+ S.logs[dest]=record;
+ if(!save()){if(prior)S.logs[dest]=prior;else delete S.logs[dest];alert('Unable to save this meal.');return}
+ render();
 }
 function groceries201(){
   const recipes=recipesFor201(),plans=currentPlans201(),needed=required201(plans);

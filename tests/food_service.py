@@ -152,6 +152,35 @@ class ScannerTests(TestCase):
         self.assertTrue(self.page.request.get(self.url+"api/foods?q=lays%20classic").json()["foods"])
         self.assertEqual(self.page.evaluate("retailCode14('04252614','upc_e')"),"042100005264")
 
+    def test_scanned_serving_portion_in_today(self):
+        d=self.dialog
+        d.get_by_role("button",name="Barcode",exact=True).click()
+        d.get_by_label("Packaged food barcode").fill("028400310413")
+        d.get_by_role("button",name="Look up barcode").click()
+        expect(d.locator("[data-selected-portion]")).to_contain_text("1 serving · 28 g")
+        d.get_by_role("button",name="Whole package").click()
+        expect(d.locator("[data-selected-portion]")).to_contain_text("1 package")
+        d.get_by_role("button",name="Custom amount").click()
+        d.get_by_label("Serving unit").select_option("servings")
+        d.get_by_label("Number of servings").fill("0.5")
+        expect(d.locator("[data-selected-portion]")).to_have_text("½ serving · 14 g")
+        expect(d.locator("[data-macro-strip] b").first).to_have_text("80")
+        self.capture("scanner-half-serving")
+        d.get_by_role("button",name="Log portion").click()
+        expect(d).to_have_count(0)
+        self.page.locator("#rb-dock").get_by_role("button",name="Nutrition",exact=True).click()
+        row=self.page.locator('[data-card="Meals today"] .rb-foodrow').filter(has_text="Classic Potato Chips")
+        expect(row).to_contain_text("½ serving · 14 g")
+        expect(row).to_contain_text("80 calories")
+        row.scroll_into_view_if_needed()
+        self.capture("meals-today-portions")
+        self.page.evaluate("log().customFoods.at(-1).portion='0.5 servings';save();render()")
+        expect(row).to_contain_text("½ serving · 14 g")
+        row.click()
+        self.page.get_by_role("button",name="Update food log",exact=True).click()
+        expect(row).to_contain_text("½ serving · 14 g")
+        self.assertEqual(self.page.evaluate("snapshot().total[0]"),80)
+
     def test_switch_tab_while_camera_permission_is_pending(self):
         d=self.dialog
         self.page.evaluate("""() => {

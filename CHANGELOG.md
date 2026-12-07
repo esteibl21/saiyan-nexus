@@ -2,7 +2,13 @@
 
 ## Android 1.4.23
 
+- Home quick trackers confirm saved entries. Water shows a pending amount and projected total before Save entry, then confirms the saved change and daily total.
+
 - Tap the next meal on Home to compare foods against your remaining calorie, protein and fiber goals. Recommendations follow the selected day’s meal times, planned portions and food log.
+- Meals – Today now shows planned foods. Tap a meal to log the planned portion, search for a replacement or compare color-rated recommendations. Save to plan updates the schedule without changing the food log.
+- Groceries → Meal Plan shows meals for the selected day. The day selector shows each day’s meal count and keeps your place after you add, change or remove a meal.
+- Suggested meals use your plan, saved favorites, foods you like and diet preferences alongside macro fit. Set these under Nutrition → Food preferences, or search the full library for other choices.
+- Meal rows, suggestions and planners show recipe portions alongside nutrition. Saved plans keep the portion description and serving count. Scanned servings show their weight or volume in the scanner and food log.
 - Find meals by typing part of their name in Nutrition, Home suggestions and the weekly meal planner. Tap a match to review or select it.
 - Nutrition opens the full Smart meal planner from a shortcut beneath its tabs. Meal choices show color and text for closer fit, possible fit and less aligned.
 

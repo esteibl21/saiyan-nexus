@@ -1,7 +1,60 @@
 (()=>{
-const factors={L:1,mL:1000,'fl oz':33.8140227,cups:4.22675284,gal:.264172052};const prefs=()=>S.units16??={water:'L',weight:'lb',length:'in'};const rnd=(n,d=2)=>Number(Number(n).toFixed(d));window.unitWater16=n=>rnd(n*factors[prefs().water],prefs().water==='mL'?0:2)+' '+prefs().water;
+const factors={L:1,mL:1000,'fl oz':33.8140227,cups:4.22675284,gal:.264172052};const prefs=()=>S.units16??={water:'L',weight:'lb',length:'in'};const rnd=(n,d=2)=>Number(Number(n).toFixed(d));const waterUnit=()=>Object.hasOwn(factors,prefs().water)?prefs().water:'L';window.unitWater16=n=>rnd(n*factors[waterUnit()],waterUnit()==='mL'?0:2)+' '+waterUnit();
 const settings=document.querySelector('.hud-settings');let panel=document.createElement('section');panel.innerHTML='<h2>Measurement preferences</h2>'+[['water','Hydration',Object.keys(factors)],['weight','Body weight',['lb','kg']],['length','Body measurements',['in','cm']],['height','Height',['cm','ft-in','in']]].map(([k,n,a])=>`<label>${n}<select data-unit16="${k}">${a.map(x=>`<option value="${x}">${x==='ft-in'?'Feet and inches':x}</option>`).join('')}</select></label>`).join('');settings.append(panel);panel.querySelectorAll('select').forEach(e=>{e.value=prefs()[e.dataset.unit16]||(e.dataset.unit16==='height'?'cm':'');e.onchange=()=>{prefs()[e.dataset.unit16]=e.value;save();render()}});
-window.asc11Water=()=>{document.querySelector('.asc11-dialog')?.remove();let el=document.createElement('div');el.className='asc11-dialog';let u=prefs().water,f=factors[u],steps=({L:[.25,.5,.75,1],mL:[250,500,750,1000],'fl oz':[8,12,16,24],cups:[1,2,3,4],gal:[.0625,.125,.25,.5]})[u];el.innerHTML=`<article><h2>Hydration</h2><p data-total></p><label>Units<select data-unit>${Object.keys(factors).map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select></label>${[-steps[1],-steps[0],...steps].map(n=>`<button data-n="${n}">${n>0?'+':''}${n} ${u}</button>`).join('')}<form><label>Amount to add (${u})<input type="number" min="0.0001" step="any" required></label><button>Add water</button></form><button data-undo>Undo last entry</button><button data-close>Close</button></article>`;document.body.append(el);let prev=window.waterUndo17?.key===key()?window.waterUndo17.value:null;el.querySelector('[data-unit]').onchange=e=>{prefs().water=e.target.value;panel.querySelector('[data-unit16=water]').value=e.target.value;save();render();asc11Water()};function update(){el.querySelector('[data-total]').textContent=unitWater16(+log().water||0)+' / '+unitWater16(waterGoal());el.querySelector('[data-undo]').disabled=prev===null}function add(n){if(!Number.isFinite(n))return;prev=+log().water||0;window.waterUndo17={key:key(),value:prev};set('water',Math.max(0,prev+n/f),true);update()}el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>add(+b.dataset.n));el.querySelector('form').onsubmit=e=>{e.preventDefault();let i=el.querySelector('input');add(+i.value);i.value=''};el.querySelector('[data-undo]').onclick=()=>{if(prev!==null){set('water',prev,true);prev=null;window.waterUndo17=null;update()}};el.querySelector('[data-close]').onclick=()=>el.remove();update()};
+window.asc11Water=()=>{
+ document.querySelector('.asc11-dialog')?.remove();
+ const el=document.createElement('div');el.className='asc11-dialog water-entry';
+ el.innerHTML='<article role="dialog" aria-label="Hydration"><h2>Hydration</h2><p data-total></p><label>Units<select data-unit></select></label><div class="water-presets"></div><form><label><span data-label></span><input type="number" step="any" inputmode="decimal" required id="water-adjustment"></label><p role="status"></p><button class="water-save" type="submit">Save entry</button></form><button data-undo>Undo last entry</button><button data-close>Close</button></article>';
+ document.body.append(el);
+ const target=key(),get=s=>el.querySelector(s),unit=get('[data-unit]'),amount=get('input'),status=get('[role=status]'),submit=get('[type=submit]'),undo=get('[data-undo]');
+ const presets={L:[.25,.5,.75,1],mL:[250,500,750,1000],'fl oz':[8,12,16,24],cups:[1,2,3,4],gal:[.0625,.125,.25,.5]};
+ for(const u of Object.keys(factors))unit.add(new Option(u,u));unit.value=waterUnit();
+ let draft=0,receipt='';
+ const current=()=>Number(S.logs[target]?.water)||0;
+ const signed=liters=>(liters>0?'+':'')+unitWater16(liters);
+ const adjusted=()=>Math.max(0,current()+draft);
+ function refresh(){
+  get('[data-total]').textContent=unitWater16(current())+' / '+unitWater16(waterGoal());
+  get('[data-label]').textContent='Amount to add or remove ('+unit.value+')';
+  const change=adjusted()-current();
+  submit.disabled=!amount.validity.valid || !Number.isFinite(draft) || Math.abs(change)<1e-12;
+  undo.disabled=window.waterUndo17?.key!==target;
+  status.textContent=receipt||(draft?'Pending '+signed(change)+' · total after saving '+unitWater16(adjusted()):'');
+ }
+ function showAmount(){amount.value=draft?rnd(draft*factors[unit.value],6):'';}
+ function showPresets(){
+  const steps=presets[unit.value];
+  get('.water-presets').replaceChildren(...[-steps[1],-steps[0],...steps].map(n=>{
+   const b=document.createElement('button');b.type='button';b.dataset.n=n;b.textContent=(n>0?'+':'')+n+' '+unit.value;
+   b.onclick=()=>{receipt='';draft=(Number.isFinite(draft)?draft:0)+n/factors[unit.value];showAmount();refresh();};return b;
+  }));
+ }
+ unit.onchange=()=>{
+  const previous=prefs().water;prefs().water=unit.value;
+  if(!save()){prefs().water=unit.value=previous;receipt='Could not save the unit.';}
+  else {panel.querySelector('[data-unit16=water]').value=unit.value;receipt='';render();}
+  showAmount();showPresets();refresh();
+ };
+ amount.oninput=()=>{receipt='';draft=amount.value===''?0:amount.valueAsNumber/factors[unit.value];refresh();};
+ function write(liters){
+  const prior=S.logs[target];S.logs[target]={...prior,water:liters};
+  if(save())return true;
+  if(prior)S.logs[target]=prior;else delete S.logs[target];
+  receipt='Could not save this entry. Try again.';refresh();return false;
+ }
+ get('form').onsubmit=e=>{
+  e.preventDefault();if(submit.disabled||!amount.reportValidity())return;
+  const before=current(),after=adjusted();if(!write(after))return;
+  window.waterUndo17={key:target,value:before};draft=0;showAmount();
+  receipt='Saved '+signed(after-before)+' · daily total '+unitWater16(after);
+  render();refresh();
+ };
+ undo.onclick=()=>{
+  if(window.waterUndo17?.key!==target || !write(window.waterUndo17.value))return;
+  window.waterUndo17=null;draft=0;showAmount();receipt='Entry undone · daily total '+unitWater16(current());render();refresh();
+ };
+ get('[data-close]').onclick=()=>el.remove();showPresets();refresh();
+};
 const oldField=field;field=function(k,label,type){let u=k==='water'?prefs().water:k==='weight'?prefs().weight:k==='waist'?prefs().length:null;if(!u)return oldField(k,label,type);let f=k==='water'?factors[u]:u==='kg'?.45359237:u==='cm'?2.54:1;return `<label>${k==='water'?'Fluids · goal '+unitWater16(waterGoal()):k==='weight'?'Morning weight ('+u+')':'Waist ('+u+')'}<input type="number" step="any" min="0" value="${log()[k]==null?'':rnd(+log()[k]*f,3)}" oninput="set('${k}',this.value===''?'':Number(this.value)/${f})"></label>`};
 const meals=[];function meal(name,slot,portion,c,p,f,carb,fat,ingredients){meals.push({id:'m16_'+meals.length,name,slot,portion,c,p,f,carb,fat,ingredients})}
 const bases=[['Chicken breast',165,31,0,0,3.6],['Lean beef',200,27,0,0,10],['Turkey breast',135,29,0,0,2],['Salmon',208,20,0,0,13],['Tofu',144,17,2,3,9],['Lentils',116,9,8,20,.4],['Chickpeas',164,9,8,27,3],['Black beans',132,9,9,24,.5],['Tuna',116,26,0,0,1],['Eggs',155,13,0,1,11]];const sides=[['Potatoes',150,4,3,34,0],['Brown rice',216,5,3.5,45,2],['Quinoa',222,8,5,39,4],['Whole grain wrap',180,6,5,30,5],['Whole wheat bread',160,8,4,28,2],['Sweet potato',180,4,6,41,0]];for(let a of bases)for(let b of sides){let v=a.slice(1).map((n,i)=>rnd(n*1.5+b[i+1],1));meal(a[0]+' with '+b[0], 'dinner','150 g protein food + 1 serving side',...v,a[0]+', '+b[0]);meal(a[0]+' and '+b[0]+' lunch','lunchChoice','100 g protein food + 1 serving side',...a.slice(1).map((n,i)=>rnd(n+b[i+1],1)),a[0]+', '+b[0])}

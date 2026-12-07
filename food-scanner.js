@@ -36,7 +36,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <button type="button" data-manual>Enter label manually</button>
     <form hidden>
       <div class="scan-match" hidden aria-live="polite">
-        <div class="scan-item-title"><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div>
+        <div class="scan-item-title"><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div><small data-selected-portion></small>
       </div>
       <div data-portion-picker hidden>
         <strong>How much did you have?</strong>
@@ -109,10 +109,18 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     code.value=value;
     readBarcode();
   });
+  function selectedPortion() {
+    if(!selected || !(servingAmount>0) || !grams.validity.valid)return '';
+    if(portionMode==='whole')return '1 package · '+find('[data-package-size]').textContent;
+    if(portionMode==='full')return '1 serving · '+find('[data-full-size]').textContent;
+    if(massUnit.value==='servings')return measuredServing201(grams.valueAsNumber,servingAmount,selected.basis==='ml'?'mL':'g');
+    return grams.value+' '+massUnit.value;
+  }
   function summary() {
     const box=find('.scan-match');box.hidden=!selected;dialog.dataset.matched=String(!!selected);
     if(!selected){find('.scan-edit').open=true;return;}
     find('[data-food-title]').textContent=fields.name.value;
+    find('[data-selected-portion]').textContent=selectedPortion();
     const strip=find('[data-macro-strip]');strip.replaceChildren();
     for(const [key,label] of [['c','Calories'],['p','Protein'],['carb','Carbs'],['fat','Fat'],['f','Fiber']]){
       const cell=document.createElement('span'),value=document.createElement('b'),unit=document.createElement('small');
@@ -224,7 +232,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   find('[data-full]').onclick=()=>preset('full');
   find('[data-whole]').onclick=()=>preset('whole');
   find('[data-custom-portion]').onclick=()=>{
-    portionControls('custom');displayPortion();grams.focus();grams.select();
+    portionControls('custom');displayPortion();portion();grams.focus();grams.select();
   };
   manual.onclick=()=>{
     camera.stop();cancel();clearMatch();results.replaceChildren();status.textContent='';
@@ -368,10 +376,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if (!Object.values(nutrientValues).some(v=>v!==null)) {saveStatus.textContent='Enter nutrition values first.';return;}
     if (selected && (!grams.value || !grams.validity.valid)) {grams.focus();return;}
     const id=uid(), destination=fields.week.value+'-'+fields.day.value, slot=fields.time.value;
-    const food={id,name:fields.name.value.trim(),slot17:slot,portion:massUnit.value==='servings'?grams.value+(grams.value==='1'?' serving':' servings'):grams.value+' '+massUnit.value,
+    const food={id,name:fields.name.value.trim(),slot17:slot,portion:selectedPortion(),
       time:slot==='custom'?mealClockLabel(customClock.read()):fields.time.selectedOptions[0].textContent,...nutrientValues};
-    if(portionMode==='full')food.portion='1 portion · '+find('[data-full-size]').textContent;
-    if(portionMode==='whole')food.portion='1 package · '+find('[data-package-size]').textContent;
     if(!food.name){fields.name.focus();return;}
     if(selected){
       const scaled=scannerValues14(selected,servingAmount);

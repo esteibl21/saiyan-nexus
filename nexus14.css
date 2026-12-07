@@ -993,7 +993,7 @@ dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-ro
 .creatine-tracker{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
 .creatine-tracker label{display:inline-flex;align-items:center;gap:.45rem}
 
-.nutrition-actions button:last-child { grid-column: 1 / -1; }
+.nutrition-actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .nutrient-toggle { display:flex; align-items:center; gap:.65rem; padding:.45rem .2rem; }
 .food-scanner .scan-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .drink-choices { display:flex; flex-wrap:wrap; gap:.35rem; margin:.6rem 0; }
@@ -1077,3 +1077,20 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .meal-search-results {display:grid;gap:.2rem;max-height:13rem;overflow-y:auto}
 .meal-search-results button {min-height:44px;text-align:left}
 .meal-search small:empty,.meal-search-results:empty {display:none}
+
+.console button.rb-foodrow {width:100%;text-align:left}
+.slot-recs {padding:.45rem 0;border-block:1px solid #41506a}
+.slot-recs summary {min-height:44px;align-content:center;cursor:pointer;font-weight:700}
+.slot-recs-list {display:grid;gap:.3rem}
+.slot-recs-list button {text-align:left;min-height:44px}
+.planned-meal-row {flex-wrap:wrap}
+
+.water-entry .water-presets {display:flex;gap:.35rem;flex-wrap:wrap;margin:.55rem 0}
+.water-entry .water-save {width:100%;min-height:44px;background:#ffcb68;color:#281b09;font-weight:700}
+.water-entry .water-save:disabled {opacity:.55}
+.water-entry [role=status] {min-height:1.4em;color:#ffe0a2}
+.tracker-receipt {position:fixed;z-index:120000;bottom:calc(var(--nx-dock,64px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:.65rem .9rem;border:1px solid #c89e4c;border-radius:6px;background:#102135;color:#fff;pointer-events:none}
+
+.week-day-meals {margin-top:1rem}
+.week-day-meals .rb-shoprow {display:flex;align-items:center;gap:.4rem}
+.week-day-meals .rb-shoprow>div {flex:1;min-width:0;overflow-wrap:anywhere}
