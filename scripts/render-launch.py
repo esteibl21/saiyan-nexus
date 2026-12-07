@@ -9,7 +9,7 @@ from pathlib import Path
 from functools import lru_cache
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 FPS = 24
 WIDTH, HEIGHT = 3840, 1600
@@ -52,36 +52,82 @@ EXPOSURES = {
     "trunks": [(0,0),(19,1),(38,2),(48,3),(62,4),(76,5),(85,4),(98,5),(111,6),(123,7),
                (128,8),(131,9),(137,10),(143,11),(151,10),(157,11),(164,12),(176,13),(188,14),(196,15)]}
 
-# Closed and speaking lip lines in the cel artwork. Shouted vowels already
-# have a painted mouth and teeth and are held through the vocal peak.
-# Positions are relative to the left face guide (x=120) and top of its ink.
-LIPS = {
-    "goku": [(78,86),(78,92),(78,97),(77,104),(77,99),None,None,None,
-             None,None,None,None,(75,102),(77,115),(75,102),(76,110)],
-    "vegeta": [(74,106),(74,107),(74,116),(72,127),(75,125),None,None,None,
-               None,None,None,None,None,None,(71,96),(73,100)],
-    "gohan": [(75,106),(73,106),(79,125),(68,124),(76,123),None,None,None,
-              None,None,None,None,None,None,(76,121),(76,123)],
-    "trunks": [(77,80),(77,80),(78,83),(75,86),None,None,None,None,
-               None,None,None,None,(74,111),(73,106),(75,109),(67,106)]}
+# Mouth registration in native cel pixels: left and right corners, upper
+# lip, lower lip. A single lip height denotes a closed ink line. Each pose
+# has its own landmarks regardless of the hair, aura or transparent margin.
+MOUTHS = {
+    "goku": [(193,201,149,149), (194,202,152,152), (191,199,176,176), (191,200,177,177),
+             (194,201,193,193), (187,203,167,175), (189,204,128,146), (188,204,122,139),
+             (185,203,85,106), (185,204,83,105), (183,201,86,106), (184,202,85,106),
+             (190,202,129,134), (191,204,129,129), (193,202,124,124), (193,203,122,122)],
+    "vegeta": [(189,198,136,136), (188,197,136,136), (189,199,158,158), (191,201,161,161),
+               (189,199,181,181), (187,202,165,171), (183,201,105,125), (186,202,107,123),
+               (183,202,65,88), (182,203,67,91), (183,202,71,94), (182,201,71,94),
+               (181,197,81,98), (183,199,81,100), (185,195,114,114), (187,198,118,118)],
+    "gohan": [(189,200,128,128), (189,200,127,127), (195,204,164,164), (183,194,159,159),
+              (191,201,166,166), (181,197,149,156), (186,203,94,116), (182,200,92,113),
+              (187,206,75,98), (186,207,74,98), (187,203,117,134), (183,199,115,133),
+              (189,203,134,140), (183,199,131,139), (191,200,136,136), (191,201,136,136)],
+    "trunks": [(193,200,106,112), (192,201,106,111), (194,202,129,133), (190,198,124,128),
+               (193,206,140,147), (187,199,122,126), (185,202,76,96), (184,201,69,89),
+               (185,202,67,89), (185,204,66,89), (185,201,86,106), (183,200,82,104),
+               (189,201,118,118), (187,199,114,114), (191,200,115,115), (182,192,113,113)]}
 
-def speaking_cel(tile, point, opening):
-    if point is None or opening==0:
+
+def speaking_cel(tile, mouth, opening):
+    """Articulate the existing lips in place, before positioning the body."""
+    left, right, upper, lower = mouth
+    closed = upper == lower
+    if (closed and opening == 0) or (not closed and opening == 3):
         return tile
-    # Swap a small mouth drawing on a held face. Skin beside the ink supplies
-    # the face shading under the open lip. The head outline never changes.
-    x=point[0]+120
-    y=tile.getchannel('A').getbbox()[1]+8+point[1]
-    box=(x-6,y-2,x+7,y+5)
-    patch=tile.crop(box)
-    left,right=np.array(patch)[:,:1],np.array(patch)[:,-1:]
-    u=np.linspace(0,1,13)[None,:,None]
-    patch=Image.fromarray(np.uint8(left*(1-u)+right*u)).resize((52,28))
-    draw=ImageDraw.Draw(patch)
-    height=(4,9,15,22)[opening]
-    draw.polygon([(6,8),(18,5),(34,5),(45,7),(39,height),(28,height+3),(15,height)],fill=(76,29,35,255))
-    if opening>=2:draw.line([(12,7),(27,6),(40,7)],fill=(252,224,203,255),width=2)
-    result=tile.copy();result.paste(patch.resize((13,7),Image.Resampling.LANCZOS),box[:2])
+    # Include the crease under the lip so that it can follow the lower lip.
+    margin = 2 if closed else 5
+    box = (left-margin, upper-3, right+margin+1, lower+6)
+    source = np.asarray(tile.crop(box)).astype(float)
+    h, w = source.shape[:2]
+    yy, xx = np.indices((h, w))
+    width = right - left
+    across = np.clip((xx-margin) / width, 0, 1)
+    weight = np.sin(np.pi * across)
+    lip_y = upper - box[1]
+    if closed:
+        # Follow the small bow of the ink stroke in each column. A guessed
+        # rectangular skin patch would erase the original expression.
+        ink = source[lip_y-1:lip_y+2, :, :3].mean(axis=2)
+        darkness = np.maximum(1.0, ink.max(axis=0) - ink)
+        lip_y = lip_y + (darkness[2] - darkness[0]) / darkness.sum(axis=0)
+        gap = min(2.5, width * .23) * (opening / 3) * weight
+        floor = lip_y + gap
+        source_y = np.where(yy <= lip_y, yy,
+                            np.where(yy < floor, lip_y,
+                                     lip_y + (yy-floor)*(h-1-lip_y)/(h-1-floor)))
+    else:
+        # Keep the upper lip in place and raise the
+        # painted lower lip on quieter sounds. The lower teeth and tongue travel
+        # with the original ink, including when the head tilts back.
+        base = lower - box[1]
+        # The full lower edge rises together. Taper the displacement out
+        # in the surrounding skin to preserve the painted shape of a yell.
+        edge = np.clip(np.minimum(xx, w-1-xx) / margin, 0, 1)
+        weight = edge*edge*(3-2*edge)
+        travel = min(3.5, (base-lip_y) * .25)
+        floor = base - travel * (1-opening/3) * weight
+        source_y = np.where(yy <= lip_y, yy,
+                            np.where(yy <= floor, lip_y+(yy-lip_y)*(base-lip_y)/(floor-lip_y),
+                                     base+(yy-floor)*(h-1-base)/(h-1-floor)))
+
+    source_y = np.clip(source_y, 0, h-1)
+    y0 = np.floor(source_y).astype(int)
+    fraction = (source_y-y0)[..., None]
+    pixels = source[y0, xx]*(1-fraction) + source[np.minimum(y0+1,h-1), xx]*fraction
+    if closed:
+        # Shade only the new space between the two ink edges. The feather
+        # tends to zero at the fixed corners and on the outside of each lip.
+        depth = np.clip(np.minimum(yy-lip_y, floor-yy), 0, 1)[..., None]
+        cavity = pixels[..., :3] * [.52, .28, .30]
+        pixels[..., :3] += depth*(cavity-pixels[..., :3])
+    result = tile.copy()
+    result.paste(Image.fromarray(np.uint8(np.rint(pixels))), box[:2])
     return result
 
 
@@ -89,7 +135,7 @@ def registered_cel(atlas, index, who, opening):
     col,row=index%8,index//8
     tile_height=atlas.height//2
     tile=atlas.crop((col*384,row*tile_height,(col+1)*384,(row+1)*tile_height))
-    tile=speaking_cel(tile,LIPS[who][index],opening)
+    tile=speaking_cel(tile,MOUTHS[who][index],opening)
     # One uniform scale for every cel of a fighter, including the transformed
     # form. All movement of knees, shoulders, hair and hands is in the drawing.
     scale=2.23 if who=="trunks" else 2.32
@@ -211,7 +257,7 @@ def render(who, audio, out):
             yy = h*HEIGHT
             draw.line((xx,yy,xx+2,yy-4-11*size),fill=tuple((color*(.24+.41*size)*math.sin(math.pi*h)).astype(int)),width=2)
         index=next(i for start,i in reversed(schedule) if n>=start)
-        opening=min(3,(int(openings[n])+1)//2) if LIPS[who][index] else 0
+        opening=min(3,(int(openings[n])+1)//2)
         body=cel(index,opening)
         frame.paste(body,((WIDTH-body.width)//2,1450-body.height),body.getchannel("A"))
         draw = ImageDraw.Draw(frame,"RGBA")

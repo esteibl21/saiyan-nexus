@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.18
+
+- The four loading screens now animate the painted lips in each pose. Speech, clenched teeth and open-mouth yells follow the face through each transformation.
+
 ## Android 1.4.17
 
 - The scanner opens on a full serving with its macros already filled in. Choose **Custom amount** for grams, ounces, a drink volume, or a fractional number of servings. **Whole package** uses the reported net quantity when available. Ambiguous photos show a choice of matches before portion entry.
