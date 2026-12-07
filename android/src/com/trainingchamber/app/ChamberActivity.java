@@ -470,6 +470,28 @@ public final class ChamberActivity extends Activity {
                 }
             });
         }
+        @JavascriptInterface public boolean scheduleRestAlert(long remaining, String sound, float volume) {
+            return WorkoutRest.schedule(ChamberActivity.this, remaining, sound, volume);
+        }
+        @JavascriptInterface public void cancelRestAlert() {
+            stopService(new Intent(ChamberActivity.this, WorkoutRest.class));
+        }
+        // Only replace the playable file after the entire selected clip has arrived.
+        @JavascriptInterface public boolean restClipChunk(String key, String encoded, boolean first, boolean last) {
+            if (encoded.length() > 65536) return false;
+            File stage = new File(getCacheDir(), "workout-rest-part");
+            try {
+                try (FileOutputStream stream = new FileOutputStream(stage, !first)) {
+                    stream.write(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT));
+                }
+                if (!last) return true;
+                synchronized (WorkoutRest.class) {
+                    if (!stage.renameTo(new File(getCacheDir(), "workout-rest-clip"))) return false;
+                    WorkoutRest.clipKey = key;
+                    return true;
+                }
+            } catch (IOException | IllegalArgumentException e) { return false; }
+        }
         @JavascriptInterface public String launchFighter(){return LaunchScene.preferences(ChamberActivity.this).getString("fighter","rotate");}
         @JavascriptInterface public boolean launchSound(){return LaunchScene.preferences(ChamberActivity.this).getBoolean("sound",true);}
         @JavascriptInterface public void setLaunchOptions(String fighter,boolean sound){

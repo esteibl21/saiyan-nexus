@@ -1,0 +1,10 @@
+# Restaurant menu sources
+
+The Android and web scanners bundle U.S. menu records for offline use. Menu choices identify their reference year. A current guide can coexist with older items from the same chain. Locations, portions and limited-time menus vary.
+
+- The 2018 NYC Department of Health and Mental Hygiene MenuStat survey supplies the broad historical menu catalog. It includes individual sizes and ingredients. [NYC Open Data](https://data.cityofnewyork.us/d/qgc5-ecnb)
+- National restaurant guides checked in December 2026 supply additional items and revised portions. [McDonald’s](https://www.mcdonalds.com/us/en-us/full-menu.html) · [Chick-fil-A](https://www.chick-fil-a.com/nutrition-allergens) · [Papa Johns](https://www.papajohns.com/company/nutritional-details/index.html) · [Dairy Queen](https://www.dairyqueen.com/en-us/nutrition/food-treats/) · [Arby’s](https://www.arbys.com/nutrition/) · [CAVA](https://cava.com/nutrition)
+- The dated national nutrition guides also cover U.S. dine-in and sandwich menus. [Denny’s](https://www.dennys.com/nutrition) · [Subway](https://www.subway.com/en-us/menunutrition/nutrition) · [Olive Garden](https://www.olivegarden.com/nutrition) · [TGI Fridays](https://tgifridays.com/nutrition/)
+- The additional measured items and meal combinations in restaurant-menu.mjs use USDA SR Legacy (April 2018). A combination sums the specified portions, including only the listed components. [FoodData Central](https://fdc.nal.usda.gov/download-datasets/)
+
+Rows in restaurant-listings.mjs are grouped by brand. The fields in order are source item ID, item name, category index, source index, measurement unit, measured serving size, portion description, calories, protein, fiber, carbohydrate, fat, sodium, sugar and saturated fat. Sodium uses milligrams. Other nutrients use grams. Each row reports the nutrients for its listed serving. Missing values and nonnumeric ranges remain unknown. Entries without a known weight or volume scale by number of servings.

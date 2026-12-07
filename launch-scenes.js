@@ -58,12 +58,14 @@ window.ChamberLaunch = (() => {
     if (workoutPlayer) { workoutPlayer.pause(); workoutPlayer = null; }
     if (workoutURL) { URL.revokeObjectURL(workoutURL); workoutURL = null; }
   }
-  async function playWorkoutSound(target) {
+  const cueFiles = {voice:'workout-start-voice.wav', chime:'rest-chime.wav', beep:'rest-double-beep.wav'};
+  const startSound = () => chamberStorage.getItem(soundSetting) || 'fighter';
+  async function playWorkoutSound(target, selected = startSound()) {
     stopWorkoutSound();
-    const id = playbackId, selected = chamberStorage.getItem(soundSetting) || 'fighter';
+    const id = playbackId;
     if (selected === 'silent' || volume() === 0) return;
     if (selected === 'fighter') { await window.ascAchievement?.('start',target); return; }
-    let src = 'workout-start-voice.wav';
+    let src = cueFiles[selected];
     if (selected.startsWith('file:')) {
       const item = await soundStore('readonly', store => store.get(Number(selected.slice(5))));
       if (id !== playbackId) return;
@@ -76,19 +78,95 @@ window.ChamberLaunch = (() => {
     try { await player.play(); }
     catch (error) { if (id === playbackId) { stopWorkoutSound(); throw error; } }
   }
+  const restEnabled = () => chamberStorage.getItem('rest-alert-enabled') !== 'off';
+  const restChoice = () => chamberStorage.getItem('rest-alert-sound') || 'resume';
+  const restSound = () => restChoice() === 'resume' ? startSound() : restChoice();
+  let restDeadline = 0, restTimeout, clipKey, copyQueue = Promise.resolve();
+  function nativeSound(selected) {
+    if (selected === 'fighter' && document.getElementById('power-work')?.value === 'off') return 'silent';
+    if (selected !== 'fighter' && !selected.startsWith('file:')) return selected;
+    return 'clip:' + (selected === 'fighter' ? window.ascRestFighterKey() : selected);
+  }
+  function prepareRestSound() {
+    if (!native?.restClipChunk || !restEnabled()) return;
+    const selected = restSound(), key = nativeSound(selected);
+    if (!key.startsWith('clip:') || key === clipKey) return;
+    clipKey = key;
+    copyQueue = copyQueue.then(async () => {
+      if (clipKey !== key) return;
+      const file = selected === 'fighter' ? await window.ascRestFighterAudio()
+        : (await soundStore('readonly', store => store.get(Number(selected.slice(5)))))?.file;
+      if (!file?.size) throw Error('Missing audio');
+      const chunkSize = 32768;
+      for (let pos = 0; pos < file.size; pos += chunkSize) {
+        const bytes = new Uint8Array(await file.slice(pos, pos + chunkSize).arrayBuffer());
+        if (clipKey !== key) return;
+        if (!native.restClipChunk(key, btoa(String.fromCharCode(...bytes)), pos === 0, pos + bytes.length === file.size))
+          throw Error('Unable to cache workout cue');
+      }
+    }).catch(() => { if (clipKey === key) clipKey = null; });
+  }
+  function setRestDeadline(deadline) {
+    clearTimeout(restTimeout);
+    restDeadline = deadline;
+    const remaining = deadline - Date.now(), selected = restSound();
+    if (remaining <= 0 || !restEnabled() || selected === 'silent' || volume() === 0) {
+      native?.cancelRestAlert?.();
+      return;
+    }
+    if (native?.scheduleRestAlert) {
+      const sound = nativeSound(selected);
+      if (sound === 'silent') { native.cancelRestAlert(); return; }
+      prepareRestSound();
+      if (native.scheduleRestAlert(remaining, sound, volume())) return;
+    }
+    restTimeout = setTimeout(() => {
+      if (restDeadline === deadline && restEnabled()) playWorkoutSound(null, restSound()).catch(() => {});
+    }, remaining);
+  }
+  function restToggle() {
+    const label = document.createElement('label'), toggle = document.createElement('input');
+    toggle.type = 'checkbox'; toggle.checked = restEnabled(); label.className = 'rest-alert-toggle';
+    label.append(toggle, 'Sound when rest ends');
+    toggle.onchange = () => {
+      chamberStorage.setItem('rest-alert-enabled', toggle.checked ? 'on' : 'off');
+      setRestDeadline(restDeadline);
+    };
+    return label;
+  }
   function workoutSoundSettings(parent) {
     const label = document.createElement('label'), select = document.createElement('select');
     label.append('Workout start sound',select);
-    for (const [id,name] of [['fighter','Saved fighter effect'],['voice','Voice clip'],['silent','Silent']])
+    for (const [id,name] of [['fighter','Saved fighter effect'],['voice','Voice clip'],['chime','Chime'],['beep','Double beep'],['silent','Silent']])
       select.add(new Option(name,id));
     const upload = document.createElement('label'), input = document.createElement('input');
     input.type = 'file'; input.accept = 'audio/*'; upload.append('Upload a sound',input);
     const preview = document.createElement('button'), status = document.createElement('small');
     preview.type = 'button'; preview.textContent = 'Preview start sound'; status.setAttribute('role','status');
-    parent.append(label,upload,preview,status);
+    const restLabel = document.createElement('label'), restSelect = document.createElement('select');
+    restLabel.append('Rest timer sound', restSelect);
+    for (const [id,name] of [['resume','Same as start / resume'],['chime','Chime'],['beep','Double beep']])
+      restSelect.add(new Option(name,id));
+    restSelect.value = restChoice();
+    const restPreview = document.createElement('button');
+    restPreview.type = 'button'; restPreview.textContent = 'Preview rest sound';
+    const toggle = restToggle();
+    function updateRestControls() {
+      restSelect.disabled = !restEnabled();
+      restPreview.disabled = !restEnabled() || restSound() === 'silent';
+    }
+    toggle.addEventListener('change', updateRestControls);
+    restSelect.onchange = () => {
+      chamberStorage.setItem('rest-alert-sound', restSelect.value);
+      setRestDeadline(restDeadline); updateRestControls();
+    };
+    restPreview.onclick = () => playWorkoutSound(parent, restSound()).catch(() => { status.textContent = 'Could not play this sound.'; });
+    updateRestControls();
+    parent.append(label,upload,preview,toggle,restLabel,restPreview,status);
     function choose() {
       stopWorkoutSound();
       chamberStorage.setItem(soundSetting,select.value);
+      setRestDeadline(restDeadline); updateRestControls();
       preview.disabled = select.value === 'silent';
     }
     select.onchange = () => { choose(); status.textContent = ''; };
@@ -280,5 +358,5 @@ window.ChamberLaunch = (() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) enter(false);
     else play(id,sound,enter);
   }
-  return {settings, startInstalled, enter, navigation, workoutSoundSettings, playWorkoutSound, stopWorkoutSound};
+  return {settings, startInstalled, enter, navigation, workoutSoundSettings, playWorkoutSound, stopWorkoutSound, prepareRestSound, setRestDeadline, restToggle};
 })();

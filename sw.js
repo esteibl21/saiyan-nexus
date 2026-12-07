@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-f58ab8493652';
+const release = prefix + '1.4-ce93ab8c1660';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -18,6 +18,8 @@ const FILES = [
   "movement14.js",
   "food-scanner.js",
   "scanner-product.mjs",
+  "restaurant-menu.mjs",
+  "restaurant-listings.mjs",
   "anatomy-0.webp",
   "anatomy-1.webp",
   "anatomy-2.webp",
@@ -101,6 +103,8 @@ const FILES = [
   "rb-frame-blue.svg",
   "rb-frame-gold.png",
   "rb-frame.svg",
+  "rest-chime.wav",
+  "rest-double-beep.wav",
   "saiyan-highlands.webp",
   "tacos.webp",
   "theme-blue.jpg",

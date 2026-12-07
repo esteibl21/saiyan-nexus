@@ -1209,3 +1209,5 @@ body.rb-mode :is(.chamber-close,.close-dialog,button[data-close],button[data-clo
   position:sticky; top:0; z-index:3; background-color:#0c1829;
 }
 :is(.rb-dialogbox,.asc11-dialog>article,.cardio-dialog,.hud-settings) {scroll-padding-top:62px}
+
+label.rest-alert-toggle{display:flex;align-items:center;gap:.6rem;min-height:44px}label.rest-alert-toggle input{width:auto;margin:0}

@@ -7,6 +7,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <button type="button" data-mode="photo">Food photo</button>
       <button type="button" data-mode="barcode">Barcode</button>
       <button type="button" data-mode="search">Food search</button>
+      <button type="button" data-mode="restaurants">Restaurants</button>
       <button type="button" data-mode="drinks">Drinks &amp; alcohol</button>
     </div>
     <div data-pane="photo">
@@ -27,6 +28,13 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <label>Food name<input data-query type="search" maxlength="100" placeholder="e.g. chicken breast"></label>
       <button type="button" data-search>Search foods</button>
     </div>
+    <div data-pane="restaurants" hidden>
+      <label>Restaurant<select data-restaurant><option value="">All restaurants</option></select></label>
+      <label>Search menu<input data-menu-search type="search" placeholder="Restaurant or menu item"></label>
+      <label>Menu category<select data-menu-category><option value="">All categories</option></select></label>
+      <label>Menu choices<select data-menu-kind><option value="">Items and meals</option><option value="item">Individual items</option><option value="meal">Meals</option></select></label>
+      <small>U.S. menus. Check the source and serving for your item. Menus and recipes vary by location and year.</small>
+    </div>
     <div data-pane="drinks" hidden>
       <label>Drink name<input data-drink-query type="search" maxlength="100" placeholder="e.g. iced coffee or vodka soda"></label>
       <button type="button" data-drink-search>Find drink</button>
@@ -36,7 +44,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <button type="button" data-manual>Enter label manually</button>
     <form hidden>
       <div class="scan-match" hidden aria-live="polite">
-        <div class="scan-item-title"><span data-scan-picture></span><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div><small data-selected-portion></small>
+        <div class="scan-item-title"><span data-scan-picture></span><strong data-food-title></strong><button type="button" data-change hidden>Change match</button></div><div data-macro-strip></div><small data-selected-portion></small><small data-menu-components hidden></small>
       </div>
       <div data-portion-picker hidden>
         <strong>How much did you have?</strong>
@@ -111,8 +119,12 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   });
   function selectedPortion() {
     if(!selected || !(servingAmount>0) || !grams.validity.valid)return '';
+    if(selected.basis==='serving'){
+      const count=Number(servingAmount.toFixed(3));
+      return count+' '+(count===1?'serving':'servings')+(selected.portionLabel?' · '+selected.portionLabel:'');
+    }
     if(portionMode==='whole')return '1 package · '+find('[data-package-size]').textContent;
-    if(portionMode==='full')return '1 serving · '+find('[data-full-size]').textContent;
+    if(portionMode==='full')return '1 serving · '+find('[data-full-size]').textContent+(selected.portionLabel?' · '+selected.portionLabel:'');
     if(massUnit.value==='servings')return measuredServing201(grams.valueAsNumber,servingAmount,selected.basis==='ml'?'mL':'g');
     return grams.value+' '+massUnit.value;
   }
@@ -120,6 +132,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const box=find('.scan-match');box.hidden=!selected;dialog.dataset.matched=String(!!selected);
     if(!selected){find('.scan-edit').open=true;return;}
     find('[data-food-title]').textContent=fields.name.value;
+    const components=find('[data-menu-components]');
+    components.hidden=!selected.brand;
+    components.textContent=[selected.components,selected.brand && selected.source].filter(Boolean).join(' · ');
     const picture=find('[data-scan-picture]');if(picture.dataset.food!==selected.name){const image=window.nexusMealPicture?.(selected);picture.replaceChildren(...(image?[image]:[]));picture.dataset.food=selected.name}
     find('[data-selected-portion]').textContent=selectedPortion();
     const strip=find('[data-macro-strip]');strip.replaceChildren();
@@ -151,6 +166,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     for (const pane of dialog.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== mode;
     for (const tab of dialog.querySelectorAll('[data-mode]')) tab.setAttribute('aria-pressed', tab.dataset.mode === mode);
     if(mode==='barcode')camera.start();
+    if(mode==='restaurants')browseMenu();
   }
   for (const tab of dialog.querySelectorAll('[data-mode]')) tab.onclick = () => method(tab.dataset.mode);
 
@@ -207,23 +223,25 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     summary();
   }
   function choose(food) {
-    selected={...food,per100g:{...food.per100g}};abv.value=food.abv??'';fields.name.value=food.name;
+    selected={...food,per100g:{...food.per100g},perServing:{...food.perServing}};abv.value=food.abv??'';fields.name.value=food.name;
     const liquid=food.basis==='ml', drink=liquid||food.group==='drink'||food.group==='alcohol';
-    for(const option of massUnit.options)option.disabled=(liquid&&['g','oz'].includes(option.value))||(!drink&&volumeUnit(option.value));
-    preferredUnit=drink?(S.units16?.drinkPortion||'fl oz'):(S.units16?.portion==='oz'?'oz':'g');
+    for(const option of massUnit.options)option.disabled=food.basis==='serving'?option.value!=='servings':(liquid&&['g','oz'].includes(option.value))||(!drink&&volumeUnit(option.value));
+    preferredUnit=food.basis==='serving'?'servings':drink?(S.units16?.drinkPortion||'fl oz'):(S.units16?.portion==='oz'?'oz':'g');
     massUnit.value=preferredUnit;
     const known=liquid?food.servingMl:food.servingGrams||food.portionGrams;
-    fullAmount=known||100;servingAmount=fullAmount;
+    fullAmount=food.basis==='serving'?1:known||100;servingAmount=fullAmount;
     const unitText=preferredUnit==='fl oz'?'US fl oz':preferredUnit;
     const portionText=value=>Number((value/multiplier()).toFixed(1))+' '+unitText;
     const fullIsPackage=food.packageAmount>0 && Math.abs(food.packageAmount-fullAmount)<=.01;
-    find('[data-full-size]').textContent=portionText(fullAmount)+(fullIsPackage?' · whole package':known?'':' reference portion');
+    find('[data-full-size]').textContent=food.basis==='serving'?(food.portionLabel||'1 menu serving'):portionText(fullAmount)+(fullIsPackage?' · whole package':known?'':' reference portion');
     const whole=find('[data-whole]');whole.hidden=!(food.packageAmount>0 && Math.abs(food.packageAmount-fullAmount)>.01);
     if(!whole.hidden)find('[data-package-size]').textContent=portionText(food.packageAmount);
     find('[data-attach-label]').hidden=true;form.hidden=false;manual.hidden=true;changeFood.hidden=false;picker.hidden=false;useLabel.hidden=true;submit.hidden=false;
     find('[data-destination]').hidden=false;find('[data-save-status]').textContent='';
     portionControls('full');displayPortion();portion();results.replaceChildren();
-    status.textContent='';find('.scan-edit').open=false;
+    const needsLabel=food.brand && Object.values(food.basis==='serving'?food.perServing:food.per100g).every(value=>value==null);
+    status.textContent=needsLabel?'Nutrition values are unavailable for this item. Enter the values from the restaurant to log it.':'';
+    find('.scan-edit').open=!!needsLabel;
     find('[data-source]').textContent=food.source;
   }
   function preset(next){
@@ -261,15 +279,59 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   fields.name.oninput=()=>{if(selected)summary();};
   for(const key of Object.keys(nutrients))fields[key].oninput=()=>{
     if(selected&&servingAmount>0){
-      selected.per100g[key]=fields[key].value===''?null:fields[key].valueAsNumber*100/servingAmount;
+      if(selected.basis==='serving')selected.perServing[key]=fields[key].value===''?null:fields[key].valueAsNumber/servingAmount;
+      else selected.per100g[key]=fields[key].value===''?null:fields[key].valueAsNumber*100/servingAmount;
       summary();
     }
   };
+  const restaurant = find('[data-restaurant]'), menuQuery = find('[data-menu-search]'), kind = find('[data-menu-kind]');
+  const category=find('[data-menu-category]');
+  let lastRestaurant;
+  function browseMenu() {
+    clearMatch();
+    run('Loading restaurant menu…', async () => {
+      const catalog = await import('./restaurant-menu.mjs');
+      if (lastRestaurant !== restaurant.value) {
+        lastRestaurant = restaurant.value;
+        category.replaceChildren(new Option('All categories',''));
+        for(const name of catalog.categories(restaurant.value))category.add(new Option(name,name));
+      }
+      const matches = catalog.searchMenu(menuQuery.value, restaurant.value, kind.value, category.value);
+      return () => {
+        if (restaurant.options.length === 1)
+          for (const name of catalog.restaurants) restaurant.add(new Option(name,name));
+        status.textContent = matches.length ? matches.length+' menu choices' : 'No matching menu choices.';
+        let shown = 0;
+        function more() {
+          for (const food of matches.slice(shown,shown+12)) {
+            const cal=food.basis==='serving'?food.perServing.c:food.per100g.c==null?null:food.per100g.c*(food.servingGrams||food.servingMl)/100;
+            button(food.name+(food.portionLabel && !food.name.toLowerCase().includes(food.portionLabel.toLowerCase())?' · '+food.portionLabel:'')+(cal==null?'':' · '+Math.round(cal)+' cal')+' · '+food.edition, () => choose(food));
+          }
+          shown += 12;
+          if (shown < matches.length) {
+            const next = document.createElement('button');
+            next.type='button'; next.textContent='Show more menu choices';
+            next.onclick=()=>{next.remove();more();};results.append(next);
+          }
+        }
+        more();
+      };
+    });
+  }
+  restaurant.onchange = category.onchange = kind.onchange = menuQuery.oninput = browseMenu;
   function searchFood(query,drinks=false) {
     query = query.trim();
     if (query.length<2) {cancel(); status.textContent = 'Enter at least two letters.'; return;}
     clearMatch();run('Searching the food catalog…', async signal => {
-      const data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':''), signal);
+      const local = drinks ? [] : (await import('./restaurant-menu.mjs')).searchMenu(query,'','','',12);
+      let data;
+      try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':''), signal); }
+      catch (error) { if (!local.length || signal.aborted) throw error; data={foods:[]}; }
+      if (local.length) {
+        const q=query.toLowerCase();
+        const named=local.some(food=>food.title.toLowerCase()===q || q.includes(food.brand.toLowerCase()));
+        data={foods:named?[...local,...data.foods]:[...data.foods,...local]};
+      }
       return () => {
         if(data.foods.length===1){choose(data.foods[0]);return;}
         status.textContent = data.foods.length ? 'Choose a match to fill in your portion.' : 'No matching food. Try another name or enter the label values.';
@@ -384,7 +446,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if(selected){
       const scaled=scannerValues14(selected,servingAmount);
       for(const key of Object.keys(extraNutrients))if(!(key in nutrientValues)&&scaled[key]!=null)food[key]=scaled[key];
-      food.scannerSource={name:selected.source,id:selected.id,[selected.basis==='ml'?'ml':'grams']:servingAmount};
+      food.scannerSource={name:selected.source,id:selected.id,[selected.basis==='serving'?'servings':selected.basis==='ml'?'ml':'grams']:servingAmount};
     }
     const replace=fields.replace.checked, library=fields.library.checked;
     form.dataset.busy='1'; form.querySelector('[type=submit]').disabled=true;
@@ -413,9 +475,10 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
 
 function scannerValues14(food, grams) {
   const values={};
-  for(const [key,value] of Object.entries(food.per100g)){
-    const precision=key==='c'&&food.servingGrams?1:10;
-    values[key]=value==null||!(grams>0)?null:Math.round(value*grams/100*precision)/precision;
+  const servings=food.basis==='serving';
+  for(const [key,value] of Object.entries(servings?food.perServing:food.per100g)){
+    const precision=key==='c'&&(food.servingGrams||servings)?1:10;
+    values[key]=value==null||!(grams>0)?null:Math.round(value*grams/(servings?1:100)*precision)/precision;
   }
   return values;
 }

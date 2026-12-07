@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.31
+
+- Rest timers can play the workout start/resume sound, a chime, or a double beep. Toggle the alert during a workout or in Settings. Android keeps time while another app is open. Stopping, finishing, or skipping rest cancels the pending alert.
+- Scan Food → Restaurants adds over 32,000 searchable items and portions across 98 U.S. chains. Browse by chain, category, or meals. Results show the guide year and support fractional servings. The catalog includes restaurant nutrition guides checked in 2026, historical NYC MenuStat menus, and USDA reference portions.
+
 ## Android 1.4.30
 
 - Planned meals show the time, name, and portion beside the photo, with actions on their own row. The layout is shared by Nutrition and the weekly meal plan.

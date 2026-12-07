@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14030" android:versionName="1.4.30">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14031" android:versionName="1.4.31">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.health.READ_STEPS"/>
@@ -36,6 +37,9 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <service android:name="com.trainingchamber.app.WorkoutRest" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-started workout rest countdown and audible next-set cue while another app is open"/>
+        </service>
         <service android:name="com.trainingchamber.app.HeartMonitor" android:exported="false" android:foregroundServiceType="connectedDevice"/>
         <service android:name="com.trainingchamber.app.PhoneSteps" android:exported="false" android:foregroundServiceType="health" android:stopWithTask="false"/>
         <receiver android:name="com.trainingchamber.app.StepControl" android:exported="false">
