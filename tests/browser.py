@@ -438,6 +438,29 @@ class MobileTests(unittest.TestCase):
         p.go_back()
         expect(p.locator(".rb-tabs .rb-selected")).to_have_text("Today")
 
+    def test_exercise_tracker_quick_log_undo_and_library(self):
+        p=self.page
+        p.add_init_script("""window.ChamberNative={friendsProof:()=>'',phoneSteps:()=>JSON.stringify({supported:true,enabled:true,today:2304,total:3100})};""")
+        self.open("training/exercises")
+        tracker=p.locator(".exercise-cardio-tracker")
+        expect(tracker).to_contain_text("2,304")
+        tracker.get_by_role("button",name="10 min walk").click()
+        expect(tracker.locator(".linked-cardio")).to_contain_text("Walking")
+        self.assertEqual(p.evaluate("S.cardioSessions[0].link.day"),p.evaluate("S.day"))
+        tracker.get_by_role("button",name="Undo",exact=True).click()
+        expect(tracker.locator(".linked-cardio")).to_be_hidden()
+        tracker.get_by_role("button",name="15 min bike").click()
+        self.assertEqual(p.evaluate("S.cardioSessions[0].minutes"),15)
+        p.get_by_role("button",name="Exercise library",exact=True).click()
+        p.get_by_role("button",name="Track cardio & steps").click()
+        expect(tracker).to_be_visible()
+        expect(p).to_have_url(re.compile("#training/exercises$"))
+        p.locator(".rb-tabs").get_by_role("button",name="Today",exact=True).click()
+        expect(tracker.locator(".linked-cardio")).to_contain_text("Cycling")
+        self.assertTrue(p.evaluate("""!!(document.querySelector('.exercise-cardio-tracker').compareDocumentPosition(document.querySelector('[data-card="Exercise list"]')) & Node.DOCUMENT_POSITION_FOLLOWING)"""))
+        tracker.get_by_role("button",name="Cardio history").click()
+        expect(p.locator(".cardio-history")).to_have_count(1)
+
     def test_cardio_quick_log_and_active_lifting(self):
         p=self.page
         self.open("training")

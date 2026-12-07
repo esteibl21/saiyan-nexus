@@ -801,6 +801,8 @@ function customWorkoutPlan() {
 
 const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw()});
 function workoutCardioLink(){return {week:S.week,day:S.day,dayName:days[S.day]+' · '+dayName(S.day)};}
+function exerciseTracker(){return cardioUI.exerciseTracker(workoutCardioLink(),()=>openSection('Cardio'));}
+window.openExerciseCardio=()=>{sub.training='Exercises';go('training');shell.querySelector('.exercise-cardio-tracker')?.scrollIntoView({block:'start'});};
 function workoutCardioBlock(){
  const section=el('div','workout-cardio'), entries=el('div','linked-cardio'), link=workoutCardioLink();
  const update=()=>{
@@ -813,7 +815,7 @@ function training(){
  const sections=['Today','Week','Cardio','Exercises'];if(sub.training!=='Today')tabs(sections);
  if(sub.training==='Cardio'){cardioUI.page(shell);return}
  if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
- if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')));return}
+ if(sub.training==='Exercises'){shell.append(exerciseTracker(),btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')));return}
  const routine=dayRoutine(S.day),mission=card('Today’s training',true),week=days.map((_,d)=>dayRoutine(d)),target=week.reduce((n,r)=>n+r.length,0),done=week.reduce((n,r,d)=>n+r.filter((_,i)=>S.logs[S.week+'-'+d]?.['done'+i]).length,0);
  mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
  const day=el('select','day-select');day.setAttribute('aria-label','Training day');days.forEach((name,i)=>day.add(new Option(name+' · '+dayName(i),i)));day.value=S.day;day.onchange=()=>{S.day=+day.value;save();render()};
@@ -823,13 +825,14 @@ function training(){
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily());shell.append(consolePanel);
  if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
  else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
+ shell.append(exerciseTracker());
  const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
  const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
  if(!routine.length)c.append(el('p','','Recovery day'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
- c.append(workoutCardioBlock());shell.append(c);tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+ shell.append(c);tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
 }
 function showMovement(r){
  const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');

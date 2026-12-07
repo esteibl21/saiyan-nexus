@@ -314,6 +314,59 @@ window.ChamberCardio = (() => {
       }
       load(nativeStatus()==='connected'?'list':'connect');
     }
+    function exerciseTracker(link,openHistory) {
+      const panel=card('Cardio and steps',true);
+      panel.classList.add('exercise-cardio-tracker');
+      panel.setAttribute('aria-label','Cardio and steps');
+      const title=el('h2','plate-title','Cardio & steps');
+      const stats=el('div','exercise-cardio-stats');
+      const minutes=el('strong'),steps=el('strong');
+      function stat(value,label){const block=el('div');block.append(value,el('small','',label));return block;}
+      stats.append(stat(minutes,'Cardio minutes this workout'));
+      if(window.ChamberNative?.phoneSteps)stats.append(stat(steps,'Steps today'));
+      const quick=el('div','cardio-presets exercise-cardio-quick');
+      const feedback=statusNode(),undo=btn('Undo',()=>undoLast());
+      undo.hidden=true;
+      let undoState=null,lastPreset=null,lastTap=0;
+      const actions=el('div','exercise-cardio-actions'),entries=el('div','linked-cardio');
+      function update(){
+        const rows=linkedRows(link);
+        minutes.textContent=number(uniqueMinutes(rows,0,Infinity),1);
+        updateRows(link,entries);
+        actions.replaceChildren(logButton(link,update),recordingPanel(link,update));
+        if(nativeStatus()!=='unavailable')actions.append(btn('Watch workout',()=>chooseWatch(link,update)));
+      }
+      function undoLast(){
+        if(!undoState)return;
+        const {before,after}=undoState;
+        // Leave changes made after this quick log alone.
+        if(after.some(r=>all().find(x=>x.id===r.id)!==r)){feedback.textContent='This activity has since changed. Open history to edit it.';undo.hidden=true;return;}
+        try{
+          persist([...before,...all().filter(r=>!after.includes(r))]);
+          undoState=null;lastPreset=null;undo.hidden=true;feedback.textContent='Quick log undone.';update();
+        }catch(error){feedback.textContent=error.message;}
+      }
+      for(const [name,mins,label] of [['Walking',10,'10 min walk'],['Cycling',15,'15 min bike']]){
+        quick.append(btn(label,()=>{
+          const now=Date.now();
+          if(lastPreset===name && now-lastTap<900)return;
+          lastPreset=name;lastTap=now;
+          const before=all().slice(),calories=estimatedCalories(name,'Moderate',mins);
+          try{
+            if(!saveRow({id:crypto.randomUUID(),source:'manual',name,start:now-mins*60000,minutes:mins,effort:'Moderate',calories,estimated:calories!=null,link})){
+              feedback.textContent='Existing workout kept.';return;
+            }
+            const after=all();
+            undoState={before:before.filter(r=>!after.includes(r)),after:after.filter(r=>!before.includes(r))};
+            undo.hidden=false;feedback.textContent=label+' logged.';update();
+          }catch(error){feedback.textContent=error.message;}
+        }));
+      }
+      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo,btn('Cardio history',openHistory));
+      panel.append(title,stats,quick,actions,entries,footer);
+      watchVisible(panel,()=>{const device=readings('phoneSteps');steps.textContent=device.today==null?'—':number(device.today);});
+      update();return panel;
+    }
     function page(shell){
       const c=card('Cardio & sports',true);
       c.append(el('h2','plate-title','Cardio & sports'));
@@ -339,7 +392,7 @@ window.ChamberCardio = (() => {
       }
       shell.append(history);
     }
-    return {page,logButton,updateRows,recordingPanel};
+    return {page,logButton,updateRows,recordingPanel,exerciseTracker};
   }
   return {ui,receive};
 })();

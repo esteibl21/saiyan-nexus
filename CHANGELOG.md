@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.21
+
+- Training → Exercises and Today show cardio minutes for the selected workout and today’s phone steps above the exercise list. One tap logs a 10-minute walk or 15-minute bike ride, with Undo. Log a different activity, start or finish a timer, or import a watch workout from the same panel. The exercise library also opens this tracker.
+- If Health Connect supplies individual records without an activity total, the app reads calories, distance and steps from the selected session’s source. Duplicate or overlapping measurements never get added twice.
+
 ## Android 1.4.20
 
 - Training → Cardio adds quick cardio, sports and lifting logs, three effort levels, preset durations and a workout timer. Today and active lifting sessions can log warm-ups and finishers on the same training day.

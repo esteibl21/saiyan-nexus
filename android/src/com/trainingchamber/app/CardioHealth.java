@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
+import java.util.function.ToDoubleFunction;
 import java.util.function.Consumer;
 
 import static android.health.connect.HealthPermissions.*;
@@ -68,6 +70,13 @@ final class CardioHealth {
             public void onError(HealthConnectException e) { fail(id, "Health Connect could not read the workout. Check permissions and try again."); }
         };
     }
+    private <T> OutcomeReceiver<T,HealthConnectException> optional(int id, Runnable skip, Result<T> next) {
+        OutcomeReceiver<T,HealthConnectException> success=receive(id,next);
+        return new OutcomeReceiver<T,HealthConnectException>(){
+            public void onResult(T value){success.onResult(value);}
+            public void onError(HealthConnectException error){skip.run();}
+        };
+    }
     private void reply(int id, String key, Object value) {
         try { send.accept(new JSONObject().put("id",id).put(key,value)); }
         catch (JSONException ignored) { }
@@ -120,6 +129,36 @@ final class CardioHealth {
             metrics(id,entry,data,0);
         }));
     }
+    // Health Connect can omit an aggregate for a source outside its daily priority list.
+    // A selected exercise can still have its own raw samples. Only use records wholly
+    // inside this session, and never add overlapping records together.
+    private <T extends IntervalRecord> void sourceTotal(int id, ExerciseSessionRecord session, Class<T> type,
+            ToDoubleFunction<T> amount, String key, JSONObject data, Runnable next, long token, List<T> records) {
+        ReadRecordsRequestUsingFilters.Builder<T> request=new ReadRecordsRequestUsingFilters.Builder<>(type)
+            .setTimeRangeFilter(range(session.getStartTime(),session.getEndTime()))
+            .addDataOrigins(session.getMetadata().getDataOrigin());
+        if(token!=-1)request.setPageToken(token);
+        manager.readRecords(request.build(),activity.getMainExecutor(),optional(id,next,page->{
+            for(T r:page.getRecords())if(!r.getStartTime().isBefore(session.getStartTime())
+                    && !r.getEndTime().isAfter(session.getEndTime()))records.add(r);
+            if(page.getNextPageToken()!=-1){
+                sourceTotal(id,session,type,amount,key,data,next,page.getNextPageToken(),records);return;
+            }
+            records.sort(Comparator.comparing((T r)->r.getMetadata().getLastModifiedTime()).reversed());
+            for(T r:records)if(r.getStartTime().equals(session.getStartTime()) && r.getEndTime().equals(session.getEndTime())){
+                data.put(key,Math.round(amount.applyAsDouble(r)));next.run();return;
+            }
+            records.sort(Comparator.comparing((T r)->r.getStartTime()).thenComparing(r->r.getEndTime()));
+            Instant lastStart=null,lastEnd=null;double total=0;
+            for(T r:records){
+                if(r.getStartTime().equals(lastStart) && r.getEndTime().equals(lastEnd))continue;
+                if(lastEnd!=null && r.getStartTime().isBefore(lastEnd)){next.run();return;}
+                total+=amount.applyAsDouble(r);lastStart=r.getStartTime();lastEnd=r.getEndTime();
+            }
+            if(!records.isEmpty())data.put(key,Math.round(total));
+            next.run();
+        }));
+    }
     // Match the session's source and time interval so another app's calories or distance
     // cannot be added on top of the watch workout.
     private void metrics(int id, ExerciseSessionRecord session, JSONObject data, int step) {
@@ -128,31 +167,35 @@ final class CardioHealth {
         if (step == 0 && granted(READ_HEART_RATE)) {
             manager.aggregate(new AggregateRecordsRequest.Builder<Long>(period).addDataOriginsFilter(source)
                 .addAggregationType(HeartRateRecord.BPM_AVG).addAggregationType(HeartRateRecord.BPM_MAX).build(),
-                activity.getMainExecutor(),receive(id, result -> {
+                activity.getMainExecutor(),optional(id,()->metrics(id,session,data,1), result -> {
                     data.put("avgHr",result.get(HeartRateRecord.BPM_AVG)); data.put("maxHr",result.get(HeartRateRecord.BPM_MAX));
                     metrics(id,session,data,1);
                 }));
         } else if (step == 1 && granted(READ_ACTIVE_CALORIES_BURNED)) {
             manager.aggregate(new AggregateRecordsRequest.Builder<android.health.connect.datatypes.units.Energy>(period)
                 .addDataOriginsFilter(source).addAggregationType(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL).build(),
-                activity.getMainExecutor(),receive(id, result -> {
+                activity.getMainExecutor(),optional(id,()->metrics(id,session,data,2), result -> {
                     android.health.connect.datatypes.units.Energy value = result.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL);
-                    if (value != null) data.put("calories",Math.round(value.getInCalories()/1000.0));
+                    if(value==null){sourceTotal(id,session,ActiveCaloriesBurnedRecord.class,r->r.getEnergy().getInCalories()/1000.0,"calories",data,()->metrics(id,session,data,2),-1,new ArrayList<>());return;}
+                    data.put("calories",Math.round(value.getInCalories()/1000.0));
                     metrics(id,session,data,2);
                 }));
         } else if (step == 2 && granted(READ_DISTANCE)) {
             manager.aggregate(new AggregateRecordsRequest.Builder<android.health.connect.datatypes.units.Length>(period)
                 .addDataOriginsFilter(source).addAggregationType(DistanceRecord.DISTANCE_TOTAL).build(),
-                activity.getMainExecutor(),receive(id, result -> {
+                activity.getMainExecutor(),optional(id,()->metrics(id,session,data,3), result -> {
                     android.health.connect.datatypes.units.Length value = result.get(DistanceRecord.DISTANCE_TOTAL);
-                    if (value != null) data.put("meters",value.getInMeters());
+                    if(value==null){sourceTotal(id,session,DistanceRecord.class,r->r.getDistance().getInMeters(),"meters",data,()->metrics(id,session,data,3),-1,new ArrayList<>());return;}
+                    data.put("meters",value.getInMeters());
                     metrics(id,session,data,3);
                 }));
         } else if (step == 3 && granted(READ_STEPS)) {
             manager.aggregate(new AggregateRecordsRequest.Builder<Long>(period)
                 .addDataOriginsFilter(source).addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build(),
-                activity.getMainExecutor(),receive(id, result -> {
-                    data.put("steps",result.get(StepsRecord.STEPS_COUNT_TOTAL));
+                activity.getMainExecutor(),optional(id,()->reply(id,"workout",data), result -> {
+                    Long steps=result.get(StepsRecord.STEPS_COUNT_TOTAL);
+                    if(steps==null){sourceTotal(id,session,StepsRecord.class,r->r.getCount(),"steps",data,()->reply(id,"workout",data),-1,new ArrayList<>());return;}
+                    data.put("steps",steps);
                     reply(id,"workout",data);
                 }));
         } else if (step < 3) metrics(id,session,data,step+1);

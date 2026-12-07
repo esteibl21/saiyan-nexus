@@ -1048,3 +1048,16 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .cardio-recorder>span:empty {display:none}
 .cardio-recorder>strong,.step-total {font-variant-numeric:tabular-nums;color:#ffd16d}
 .step-total {display:block;font-size:2rem}
+.exercise-cardio-tracker {scroll-margin-top:8px}
+.exercise-cardio-stats,.exercise-cardio-actions,.exercise-cardio-footer {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.exercise-cardio-stats {padding:.4rem 0 .6rem;gap:1.15rem}
+.exercise-cardio-stats>div {display:flex;align-items:baseline;gap:.4rem}
+.exercise-cardio-stats strong {color:#ffd16d;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.exercise-cardio-quick,.exercise-cardio-actions {margin-bottom:.35rem}
+.exercise-cardio-quick>button,.exercise-cardio-actions>button,.exercise-cardio-actions>.cardio-recorder:only-child {flex:1}
+.exercise-cardio-tracker button {min-height:44px}
+.exercise-cardio-actions>.cardio-recorder:has(>button:only-child) {display:contents}
+.exercise-cardio-actions>.cardio-recorder>button:only-child {flex:1}
+.exercise-cardio-footer button:last-child {margin-left:auto}
+.exercise-cardio-footer .cardio-status {margin:0}
+.exercise-cardio-tracker [hidden] {display:none!important}
