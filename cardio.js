@@ -147,15 +147,18 @@ window.ChamberCardio = (() => {
       fn();
       const interval=setInterval(()=>{if(!node.isConnected){clearInterval(interval);return;}if(!document.hidden)fn();},1500);
     }
-    function dailyActivity(){
-      const now=Date.now(),midnight=new Date(now);midnight.setHours(0,0,0,0);
-      const since=midnight.getTime(),rows=all().filter(r=>endOf(r)>since && r.start<now && r.minutes>0);
+    function activityRows(now){
+      const rows=all().slice();
       const rec=S.cardioRecording;
       if(rec && !rows.some(r=>sameId(r,rec.id)) && rec.start<now){
         const minutes=(now-rec.start)/60000;
         rows.push({...rec,source:'recording',minutes,calories:estimatedCalories(rec.name,rec.effort,minutes),
           estimated:true,avgHr:readings('recordedHeart',rec.id).avgHr});
       }
+      return rows;
+    }
+    function activityInRange(source,since,now,phoneSteps){
+      const rows=source.filter(r=>endOf(r)>since&&r.start<now&&r.minutes>0);
       // Partition overlapping intervals so a watch import and a live recording
       // contribute at most one value per metric at any instant.
       const rank={health:0,recording:1,manual:2};
@@ -172,10 +175,27 @@ window.ChamberCardio = (() => {
         const step=active.find(r=>Number.isFinite(r.steps));
         if(step){steps+=step.steps*minutes/step.minutes;hasSteps=true;}
       }
+      return {steps:phoneSteps??(hasSteps?steps:null),workoutSteps:phoneSteps==null&&hasSteps,
+        calories:hasCalories?calories:rows.length?null:0,estimated,hr:heartTime?heartSum/heartTime:null,
+        minutes:uniqueMinutes(rows,since,now),heartSum,heartTime};
+    }
+    function currentPhoneSteps(){
       const phone=readings('phoneSteps');
-      const phoneCount=Number.isFinite(phone.today) && (phone.today>0 || (phone.supported!==false && phone.enabled!==false));
-      return {steps:phoneCount?phone.today:hasSteps?steps:null,workoutSteps:!phoneCount&&hasSteps,
-        calories:hasCalories?calories:rows.length?null:0,estimated,hr:heartTime?heartSum/heartTime:null};
+      return Number.isFinite(phone.today)&&(phone.today>0||(phone.supported!==false&&phone.enabled!==false))?phone.today:null;
+    }
+    function dailyActivity(){
+      const now=Date.now(),midnight=new Date(now);midnight.setHours(0,0,0,0);
+      return activityInRange(activityRows(now),midnight.getTime(),now,currentPhoneSteps());
+    }
+    function dailySeries(count){
+      const now=Date.now(),today=new Date(now),rows=activityRows(now),history=readings('phoneStepHistory',count),phone=currentPhoneSteps();
+      return Array.from({length:count},(_,i)=>{
+        const date=new Date(today.getFullYear(),today.getMonth(),today.getDate()+1-count+i);
+        const end=new Date(date);end.setDate(end.getDate()+1);
+        const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+        const steps=i===count-1?phone:history[key];
+        return {date,...activityInRange(rows,date.getTime(),Math.min(now,end.getTime()),Number.isFinite(steps)?steps:null)};
+      });
     }
     function activityStrip(host,heading,subheading){
       host.classList.add('cardio-glance');
@@ -505,7 +525,7 @@ window.ChamberCardio = (() => {
       }
       shell.append(history);
     }
-    return {page,exerciseTracker,homeGlance};
+    return {page,exerciseTracker,homeGlance,dailySeries};
   }
   return {ui,receive};
 })();

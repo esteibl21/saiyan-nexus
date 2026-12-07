@@ -510,6 +510,35 @@ class MobileTests(unittest.TestCase):
         tracker.get_by_role("button",name="Cardio history").click()
         expect(p.locator(".cardio-history")).to_have_count(1)
 
+    def test_progress_activity_trends_and_overlap(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        p.add_init_script("""window.ChamberNative={phoneSteps:()=>JSON.stringify({today:800,enabled:true}),
+          phoneStepHistory:()=>JSON.stringify({'2026-12-06':1200})}""")
+        self.open("progress")
+        p.evaluate("""S.startDate='2026-12-07';S.week=1;S.day=0;
+          const start=new Date(2026,11,7,8).getTime();
+          S.cardioSessions=[{id:'watch',name:'Walking',source:'health',start,minutes:30,avgHr:120,calories:100,steps:700},
+            {id:'phone',name:'Walking',source:'manual',start,minutes:30,avgHr:100,calories:80,estimated:true,steps:600},
+            {id:'ride',name:'Cycling',source:'manual',start:start-86400000,minutes:60,avgHr:150,calories:250}];
+          dayRoutine(0).forEach((r,i)=>log()['done'+i]=true);log().sets19_0=[{w:50,r:8},{w:50,r:7}];save();render()""")
+        expect(p.locator(".activity-week-summary")).to_contain_text("90 min")
+        p.get_by_role("button",name="View activity trends").click()
+        panel=p.locator('[data-card="Training trends"]')
+        value=panel.locator(".activity-trend-summary")
+        expect(value).to_contain_text("90 min this period")
+        if dest:=os.getenv("NEXUS_SCREENSHOTS"):
+            panel.screenshot(path=Path(dest)/"activity-trends.png")
+        for key,label in [('calories','350 kcal'),('hr','140 bpm'),('steps','2,000 steps'),('workouts','1 workout'),('sets','2 sets')]:
+            panel.get_by_role("combobox",name="Metric",exact=True).select_option(key)
+            expect(value).to_contain_text(label+" this period")
+        panel.get_by_role("combobox",name="Period",exact=True).select_option("28")
+        expect(panel.locator(".activity-trend-chart i")).to_have_count(28)
+        panel.get_by_text("Daily values",exact=True).click()
+        expect(panel.locator(".activity-trend-values > div")).to_have_count(28)
+        panel.get_by_role("combobox",name="Metric",exact=True).select_option("hr")
+        self.assertIn("—",panel.locator(".activity-trend-values strong").all_text_contents())
+
     def test_daily_cardio_glance_on_home_and_training(self):
         p=self.page
         p.clock.install(time="2026-12-07T12:00:00")
@@ -689,6 +718,9 @@ class MobileTests(unittest.TestCase):
         self.capture("08-movement")
         p.get_by_label("Close", exact=True).click()
         p.locator(".exercise-name").first.click()
+        expect(frame).to_be_visible()
+        p.get_by_label("Close",exact=True).click()
+        p.locator(".set-count").first.click()
         p.get_by_text("+5", exact=True).click()
         p.get_by_label("Close", exact=True).click()
         self.assertIsNone(p.evaluate("log().lift0 ?? null"))
@@ -1054,6 +1086,7 @@ class MobileTests(unittest.TestCase):
         panel=p.locator('#rb-screen [data-card="Today’s workout"]')
         panel.locator("button").first.press("Shift+F10")
         picker=p.locator("dialog.quick-panel-picker")
+        picker.get_by_role("button",name="Clips",exact=True).click()
         picker.get_by_role("button",name="Destructo Disc",exact=True).click()
         picker.get_by_role("button",name="Position",exact=True).click()
         picker.get_by_label("Panel artwork fit").select_option("contain")
@@ -1138,6 +1171,64 @@ class MobileTests(unittest.TestCase):
         expect(panel.locator("video")).to_be_visible()
         p.wait_for_function("document.querySelector('#rb-screen .panel-picture').shadowRoot.querySelector('video').currentTime>0")
 
+    def test_panel_background_colors_and_cardio_contrast(self):
+        self.open()
+        p=self.page
+        p.evaluate("""S.rbThemes.home={all:{fill:'art',picture:'motion-art/goku.webm',rim:'charged',alpha:100}};save();render()""")
+        panel=p.locator(".cardio-home-panel")
+        picker=p.locator("dialog.quick-panel-picker")
+        def open_colors():
+            panel.locator("button").press("Shift+F10")
+            expect(picker.get_by_role("button",name="Colors",exact=True)).to_have_attribute("aria-pressed","true")
+        def choose(label):
+            picker.get_by_role("button",name=label,exact=True).click()
+        expect(panel.locator(".panel-picture")).to_have_count(1)
+        self.assertEqual(panel.locator(".surface-art").evaluate("e=>getComputedStyle(e,'::after').backgroundColor"),"rgba(4, 12, 23, 0.76)")
+        open_colors();choose("Navy")
+        expect(panel.locator(".surface-art")).to_have_count(0)
+        self.capture("panel-colors")
+        choose("Cancel");expect(panel.locator(".panel-picture")).to_have_count(1)
+        open_colors();choose("Default");choose("Apply");p.reload()
+        expect(panel.locator(".surface-art")).to_have_count(0)
+        expect(panel).to_have_attribute("data-rim","charged")
+        expect(p.locator(".mission .surface-art")).to_have_count(1)
+        open_colors()
+        picker.get_by_label("Custom color").fill("#eeeeee");choose("Apply");p.reload()
+        self.assertEqual(panel.evaluate("e=>getComputedStyle(e.querySelector('.cardio-glance-metric b')).color"),"rgb(5, 7, 11)")
+        open_colors();choose("Teal");choose("Apply");p.reload()
+        self.assertEqual(p.evaluate("S.rbThemes.home.cards['Activity today'].background"),"#114349")
+        self.capture("cardio-panel")
+        open_colors();choose("Page style");choose("Apply");p.reload()
+        expect(panel.locator(".panel-picture")).to_have_count(1)
+        self.assertNotIn("fill",p.evaluate("S.rbThemes.home.cards['Activity today']"))
+
+    def test_exercise_shortcut_and_reference_groups(self):
+        self.open("training")
+        p=self.page
+        shortcut=p.locator("#rb-screen").get_by_role("button",name="Exercise library",exact=True)
+        self.assertLess(shortcut.bounding_box()["y"],p.locator(".training-console").bounding_box()["y"])
+        self.capture("exercise-library-shortcut")
+        shortcut.click()
+        library=p.locator(".asc11-dialog").filter(has=p.get_by_role("heading",name=re.compile("Exercise library")))
+        library.get_by_placeholder("Search").fill("leg press")
+        expect(library.locator(".lib16row").first).to_contain_text(re.compile("leg press",re.I))
+        library.get_by_role("button",name="Close",exact=True).click()
+        p.get_by_role("button",name="Workout details & recommendations").click()
+        expect(p.locator("#main > :first-child")).to_have_attribute("data-exercise-library","")
+        ref=p.locator("#main details").filter(has=p.get_by_text("Visual reference",exact=True)).first
+        ref.locator("summary").first.click()
+        groups=ref.locator("[data-workout-reference]")
+        expect(groups).to_have_count(3)
+        for label,name in [('Lower body','Leg press'),('Core','Side plank'),('Upper body','Barbell bench press')]:
+            group=groups.filter(has=p.locator("summary").filter(has_text=label))
+            group.locator("summary").click()
+            example=group.locator('exercise-demo[name="'+name+'"]')
+            frame=example.locator('.demo-frame')
+            expect(frame).to_be_visible()
+            self.assertTrue(frame.evaluate("""async el=>{const src=getComputedStyle(el).backgroundImage.slice(5,-2);const im=new Image();im.src=src;await im.decode();return im.naturalWidth>0}"""))
+            example.get_by_role("button",name="Next position").click()
+            group.locator("summary").click()
+
     def test_hold_panel_inline_picker(self):
         self.open()
         p=self.page
@@ -1152,6 +1243,7 @@ class MobileTests(unittest.TestCase):
         expect(picker.get_by_role("heading")).to_have_text("Today’s workout")
         expect(p.locator(".studio")).to_have_count(0)
         self.assertTrue(p.url.endswith("#home"))
+        picker.get_by_role("button",name="Clips",exact=True).click()
         picker.get_by_role("button",name="Buu",exact=True).click()
         expect(panel.locator(".panel-picture")).to_have_attribute("data-source","motion-art/buu.webm")
         self.assertFalse(p.evaluate("Boolean(S.rbThemes.home?.cards?.['Today’s workout']?.picture)"))
@@ -1169,6 +1261,7 @@ class MobileTests(unittest.TestCase):
         expect(picker).to_be_visible(timeout=4500)
         touch("touchEnd",[])
         expect(picker).to_be_visible()
+        picker.get_by_role("button",name="Clips",exact=True).click()
         picker.get_by_role("button",name="Goku",exact=True).click()
         if os.getenv("NEXUS_SCREENSHOTS"):
             self.capture("54-panel-hold-clips")
@@ -1491,6 +1584,36 @@ class MobileTests(unittest.TestCase):
         self.assertNotEqual(art.evaluate("n=>n.style.translate"),"0% 0%")
         self.assertEqual(p.evaluate("S.rbThemes.home.background.art"),"lookout-terrace.webp")
 
+    def test_quick_add_uses_day_and_full_catalog(self):
+        self.open("training")
+        p=self.page
+        p.get_by_label("Training day").select_option("1")
+        p.get_by_role("button",name=re.compile("Add exercise$")).click()
+        dialog=p.get_by_role("dialog",name="Add exercise")
+        category=dialog.get_by_label("Exercise category")
+        results=dialog.locator(".today-choices button")
+        expect(category.locator("option:checked")).to_have_text("Suggested for Lower A")
+        self.assertGreater(results.count(),5)
+        self.assertEqual(set(results.locator("small").all_text_contents()),{"Legs","Glutes"})
+        self.capture("quick-add-exercise")
+        category.select_option("all")
+        self.assertGreater(results.count(),150)
+        names=results.locator("span").all_text_contents()
+        self.assertEqual(len(names),len(set(n.casefold() for n in names)))
+        category.select_option("Mobility")
+        self.assertEqual(set(results.locator("small").all_text_contents()),{"Mobility"})
+        category.select_option("suggested")
+        search=dialog.get_by_label("Exercise name")
+        search.fill("db bench press")
+        expect(results.locator("span").first).to_have_text(re.compile("Dumbbell Bench press",re.I))
+        results.first.click()
+        dialog.get_by_role("button",name="Add to this workout").click()
+        self.assertIn("dumbbell bench press",p.evaluate("dayRoutine(1).at(-1)[0].toLowerCase()"))
+        p.get_by_label("Training day").select_option("6")
+        p.get_by_role("button",name=re.compile("Add exercise$")).click()
+        expect(category.locator("option:checked")).to_have_text("Suggested for Rest")
+        self.assertEqual(set(results.locator("small").all_text_contents()),{"Cardio","Mobility"})
+
     def test_add_remove_restore_today(self):
         self.open("training")
         p=self.page
@@ -1514,12 +1637,14 @@ class MobileTests(unittest.TestCase):
         form.get_by_role("button",name="Add to this workout").click()
         p.reload()
         self.assertEqual(p.evaluate("dayRoutine(6).at(-1).slice(0,2)"),["Supported cable curl","4 × 8–12"])
+        p.get_by_label("Training day").select_option("6")
         self.capture("27-edit-today")
         p.evaluate("S.nxSessions[key()]={status:'paused',index:0,elapsed:115,drafts:{0:[{w:22,r:6}]}};save()")
         p.get_by_role("button",name="Remove Supported cable curl").click()
         p.get_by_role("button",name="Remove from this workout").click()
         self.assertEqual(p.evaluate("dayRoutine(6).length"),before)
         p.reload()
+        p.get_by_label("Training day").select_option("6")
         p.get_by_role("button",name="Restore Supported cable curl").click()
         self.assertEqual(p.evaluate("[S.nxSessions[key()].elapsed,S.nxSessions[key()].drafts[0][0].w]"),[115,22])
 
@@ -1686,6 +1811,31 @@ class MobileTests(unittest.TestCase):
         days.select_option("0")
         expect(group).to_contain_text("Monday soup")
         self.assertEqual(p.evaluate("currentPlans201().length"),2)
+
+    def test_dinner_suggestions_prioritize_personal_foods(self):
+        self.open("nutrition")
+        p=self.page
+        p.evaluate("""S.likedFoods='tacos, pizza';S.profile14={...S.profile14,exclude:'lentils'};
+            const pizza=recipesFor201().find(r=>r.slot==='dinner'&&r.name==='Pizza night');
+            S.weekPlans201={[S.week]:[createPlan201(pizza,S.day,1)]};save();render()""")
+        choice=p.get_by_label("Meal choice",exact=True)
+        p.locator('[data-card="Meals today"] .rb-foodrow').filter(has_text="Pizza night").first.click()
+        suggested=choice.locator('optgroup[label="Recommended for you"]')
+        expect(suggested).to_contain_text(re.compile('taco',re.I))
+        expect(suggested).not_to_contain_text(re.compile('chickpeas|quinoa|lentils',re.I))
+        expanded=p.locator(".slot-recs")
+        expanded.locator("summary").click()
+        expect(expanded).to_contain_text(re.compile("taco",re.I))
+        expect(expanded).not_to_contain_text(re.compile("chickpeas|quinoa|lentils",re.I))
+        dialog=p.get_by_role("dialog")
+        dialog.get_by_role("searchbox",name="Search meals").fill("Chickpeas")
+        expect(dialog.locator(".meal-search-results button").first).to_be_visible()
+        dialog.get_by_role("button",name="Close",exact=True).click()
+        p.evaluate("""S.likedFoods='';S.weekPlans201={};
+            S.logs['12-6']={customFoods:[{id:'fixture',name:'Hard-shell beef tacos'}],custom_fixture:true};save();render()""")
+        p.locator('[data-card="Meals today"] .rb-foodrow').filter(has_text="Dinner").first.click()
+        expect(suggested.locator("option").first).to_contain_text("Hard-shell beef tacos")
+        expect(suggested.locator("option").first).to_contain_text("Previously logged")
 
     def test_meal_preferences_outside_options_and_portions(self):
         p=self.page;p.clock.install(time="2026-12-07T06:45:00")
@@ -1923,17 +2073,25 @@ class MobileTests(unittest.TestCase):
             dialog=p.locator("#setup13")
             expect(dialog).to_contain_text("Your profile")
             for name,value in [("age","30"),("height","170"),("weight","150")]:dialog.locator(f"[name={name}]").fill(value)
+            dialog.get_by_label("Strength",exact=True).check()
             if not preview:self.capture("28-setup-profile")
             dialog.get_by_role("button",name="Continue").click()
             expect(dialog).to_contain_text("Your training")
-            dialog.locator("[name=equipment]").select_option("Dumbbells")
+            dialog.get_by_label("Bodyweight",exact=True).uncheck()
+            dialog.get_by_label("Dumbbells",exact=True).check()
+            dialog.get_by_label("Resistance bands",exact=True).check()
             if not preview:self.capture("29-setup-training")
             dialog.get_by_role("button",name="Continue").click()
             expect(dialog).to_contain_text("Your meals")
             dialog.locator("[name=diet]").select_option("Vegetarian")
+            dialog.get_by_label("Foods you like (comma separated)").fill("tacos, banana")
+            dialog.get_by_label("Foods to avoid (comma separated)").fill("beans, pastas")
             if not preview:self.capture("30-setup-meals")
             dialog.get_by_role("button",name="Generate my plan").click()
             expect(dialog.get_by_role("heading",name="Review your plan")).to_be_visible()
+            expect(dialog).to_contain_text("Muscle gain, Strength")
+            self.assertGreater(dialog.locator('label').filter(has_text="Foods you like").count(),0)
+            self.assertFalse(any("bean" in label.lower() for label in dialog.locator('label:has([name=food])').all_text_contents()))
             if not preview:self.capture("31-setup-review")
             dialog.get_by_role("button",name="Finish preview" if preview else "Save personalized plan").click()
             expect(dialog).to_have_count(0)
@@ -1944,6 +2102,12 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("[S.setup13,S.profile14.diet,dayRoutine(0)[0][0]]"),[True,"Vegetarian","Goblet squat"])
         p.reload()
         self.assertTrue(p.evaluate("S.setup13"))
+        self.assertEqual(p.evaluate("S.profile14.goals"),["Muscle gain","Strength"])
+        self.assertEqual(p.evaluate("S.profile14.equipmentChoices"),["Dumbbells","Resistance bands"])
+        self.assertIn("Resistance band",p.evaluate("dayRoutine(0).map(r=>r[0]).join(' ')"))
+        self.assertEqual(p.evaluate("S.likedFoods"),"tacos, banana")
+        self.assertTrue(p.evaluate("Object.values(S.weekPlans201).flat().some(p=>/banana/i.test(p.name))"))
+        self.assertEqual(p.evaluate("total201().totals[0]"),0)
 
     def test_mobile_screens(self):
         self.page.add_init_script("window.ChamberNative={friendsProof:()=>''}")

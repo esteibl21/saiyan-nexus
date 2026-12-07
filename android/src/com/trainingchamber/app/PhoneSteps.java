@@ -41,6 +41,19 @@ public final class PhoneSteps extends Service implements SensorEventListener {
         prefs(c).edit().putBoolean("enabled",false).putBoolean("wanted",false).remove("raw").apply();
         c.stopService(new Intent(c,PhoneSteps.class));
     }
+    static String history(Context context, int count) {
+        SharedPreferences saved = prefs(context);
+        LocalDate today = LocalDate.now();
+        JSONObject result = new JSONObject();
+        try {
+            for (int i = 0; i < Math.min(count, 56); i++) {
+                String date = today.minusDays(i).toString();
+                String key = "day/" + date;
+                if (saved.contains(key)) result.put(date, saved.getLong(key, 0));
+            }
+        } catch (org.json.JSONException ignored) {}
+        return result.toString();
+    }
     static String snapshot(Context c) {
         SharedPreferences p=prefs(c);
         try {

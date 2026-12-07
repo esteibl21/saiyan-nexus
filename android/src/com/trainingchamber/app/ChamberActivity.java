@@ -442,6 +442,7 @@ public final class ChamberActivity extends Activity {
         @JavascriptInterface public void autoHeart(String session){runOnUiThread(()->{if(heart==null)heart=new HeartPicker(ChamberActivity.this);heart.autoConnect(session);});}
         @JavascriptInterface public String recordedHeart(String session){return HeartMonitor.snapshot(ChamberActivity.this,session);}
         @JavascriptInterface public void finishHeart(){runOnUiThread(()->{if(heart!=null)heart.close();stopService(new Intent(ChamberActivity.this,HeartMonitor.class));});}
+        @JavascriptInterface public String phoneStepHistory(int days){return PhoneSteps.history(ChamberActivity.this,days);}
         @JavascriptInterface public String phoneSteps(){return PhoneSteps.snapshot(ChamberActivity.this);}
         @JavascriptInterface public void setPhoneSteps(boolean on){
             runOnUiThread(()->{

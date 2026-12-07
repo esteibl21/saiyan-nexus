@@ -117,6 +117,100 @@ function planMeasurements(form) {
  });
 }
 
+const setupEquipment = {
+ 'Bodyweight':['Bodyweight squat','Push-up','Glute bridge','Reverse lunge','Bird dog','Plank','Calf raise','Side plank','Wall push-up'],
+ 'Dumbbells':['Goblet squat','Dumbbell floor press','Dumbbell row','Dumbbell Romanian deadlift','Dumbbell split squat','Dumbbell curl','Dumbbell lateral raise','Dumbbell calf raise'],
+ 'Barbell and rack':['Barbell squat','Barbell overhead press','Barbell row','Romanian deadlift','Barbell floor press','Barbell curl','Barbell calf raise'],
+ 'Resistance bands':['Resistance band Squat','Resistance band Shoulder press','Resistance band Row','Resistance band Romanian deadlift','Resistance band Curl','Resistance band Glute bridge'],
+ 'Kettlebells':['Kettlebell goblet squat','Kettlebell overhead press','Kettlebell row','Kettlebell deadlift','Kettlebell reverse lunge','Kettlebell suitcase carry'],
+ 'Cable station':['Cable squat','Cable chest fly','Seated cable row','Cable pull-through','Cable Pallof press','Cable curl'],
+ 'Weight machines':['Leg press','Machine Chest press','Machine Lat pulldown','Machine Seated leg curl','Machine Shoulder press','Machine Leg extension'],
+ 'Pull-up bar':['Pull-up','Chin-up','Hanging knee raise','Scapular pull-up'],
+ 'Full gym':['Leg press','Chest press','Lat pulldown','Romanian deadlift','Seated cable row','Leg curl','Cable chest fly','Leg extension','Cable curl','Machine shoulder press']
+};
+const setupGoals=['Muscle gain','Fat loss','Body recomposition','Strength','Maintenance'];
+function setupChecklist(label,name,options,saved){
+ const selected=new Set(Array.isArray(saved)&&saved.length?saved:[saved||options[0]]);
+ return '<fieldset class="setup-options"><legend>'+label+'</legend>'+options.map(option=>
+   '<label><input type="checkbox" name="'+name+'" value="'+option+'" '+(selected.has(option)?'checked':'')+'> '+option+'</label>').join('')+'</fieldset>';
+}
+function setupExercisePool(equipment,avoid){
+ const pools=equipment.map(name=>setupEquipment[name]).filter(Boolean),rows=new Set();
+ for(let i=0;i<Math.max(0,...pools.map(pool=>pool.length));i++){
+   for(const pool of pools)if(pool[i]&&!avoid.some(term=>pool[i].toLowerCase().includes(term)))rows.add(pool[i]);
+ }
+ return [...rows];
+}
+function setupNutritionGoal(goals){
+ if(goals.includes('Body recomposition')||(goals.includes('Fat loss')&&goals.includes('Muscle gain')))return 'Body recomposition';
+ return ['Maintenance','Fat loss','Muscle gain','Strength'].find(goal=>goals.includes(goal))||'Maintenance';
+}
+function foodWords(text){
+ return String(text||'').toLowerCase().replace(/berries\b/g,'berry').replace(/(potato|tomato)es\b/g,'$1').replace(/([a-z]{3,}?)s\b/g,'$1').match(/[\p{L}\p{N}]+/gu)||[];
+}
+function foodPreferenceMatch(likes,avoid,diet){
+ const terms=s=>String(s||'').split(/[,\n]/).map(foodWords).filter(words=>words.length).map(words=>' '+words.join(' ')+' ');
+ const liked=terms(likes),excluded=terms(avoid);
+ const families={pasta:/\b(spaghetti|linguine|macaroni|fettuccine|penne|ravioli|lasagna|tortellini|rigatoni)\b/,
+  vegetable:/\b(broccoli|carrot|spinach|lettuce|kale|zucchini|cabbage|cauliflower|asparagus|vegetable|veggie|salad|bell pepper|green bean)\b/,
+  bean:/\b(chickpea|garbanzo|edamame|soybean|black bean|kidney bean|pinto bean|white bean)\b/};
+ return text=>{
+   const words=foodWords(text).join(' '),familiesFound=Object.keys(families).filter(f=>families[f].test(words));
+   const description=' '+[words,...familiesFound].join(' ')+' ';
+   const meat=/\b(chicken|turkey|pork|beef|steak|bacon|ham|sausage|fish|tuna|salmon|shrimp|pepperoni|prosciutto|brisket|lamb|sardine|anchovy|anchovie)\b/.test(words);
+   const animal=/\b(milk|cheese|egg|honey|whey|yogurt|butter|cream|cheddar|mozzarella|parmesan|fairlife)\b/.test(words.replace(/(?:peanut|nut|almond|sunflower) butter|(?:soy|oat|almond|coconut) milk/g,''));
+   return {liked:liked.some(t=>description.includes(t)),allowed:!excluded.some(t=>description.includes(t))&&!(diet!=='Omnivore'&&diet&&meat)&&!(diet==='Vegan'&&animal)};
+ };
+}
+function setupMealChoices(staples,profile){
+ const match=foodPreferenceMatch(profile.likes,profile.exclude,profile.diet);
+ const basic=staples.map(([name,portion,c,p,f,carb,fat,slot,ingredients])=>({name,portion,c,p,f,carb,fat,slot,ingredients}));
+ const options=[...basic,...classicRecipes201(true),...(S.library11||[]),...(S.meals11||[]),...window.recipes201];
+ const seen=new Set(),sections=new Map();
+ for(const recipe of options){
+   const words=[recipe.name,recipe.portion,recipe.ingredients,...(recipe.parts201||[]).map(p=>p.name)].join(' ');
+   const fit=match(words),name=recipe.name.toLowerCase();
+   if(!fit.allowed||seen.has(name))continue;
+   seen.add(name);
+   const slot=recipe.slot||'any';
+   if(!sections.has(slot))sections.set(slot,[]);
+   sections.get(slot).push({recipe,liked:fit.liked});
+ }
+ return [...sections.values()].flatMap(rows=>{
+   rows.sort((a,b)=>Number(b.liked)-Number(a.liked));
+   const personal=rows.filter(x=>x.liked);
+   return (personal.length?personal:rows).slice(0,4);
+ }).sort((a,b)=>Number(b.liked)-Number(a.liked));
+}
+function saveSetupMeals(choices,week,schedule){
+ const slots=trackerSlots();
+ const logged=Object.values(S.logs||{}).some(l=>slots.some(slot=>l[slot[2]]));
+ if(!logged)S.blankFood13=true;
+ const destination=logged?'meals11':'library11';
+ const known=new Set([...(S.library11||[]),...(S.meals11||[])].map(r=>r.name.toLowerCase()));
+ S[destination]=[...(S[destination]||[])];
+ for(const r of choices){
+   if(known.has(r.name.toLowerCase()))continue;
+   S[destination].push({...r,id:'setup_'+r.name.toLowerCase(),parts201:recipeParts201(r),generated14:true});known.add(r.name.toLowerCase());
+ }
+ if(!schedule)return;
+ const plans=[...(S.weekPlans201?.[week]||[])],any=choices.filter(r=>r.slot==='any');
+ const taste=foodPreferenceMatch(S.likedFoods,S.profile14?.exclude,S.profile14?.diet);
+ for(const [index,slot] of ['breakfastChoice','lunchChoice','dinner'].entries()){
+   const sameSlot=choices.filter(r=>r.slot===slot);
+   const pool=index?[...sameSlot,...any]:sameSlot;
+   const favorites=pool.filter(r=>taste([r.name,r.ingredients,r.portion,...(r.parts201||[]).map(p=>p.name)].join(' ')).liked);
+   const source=favorites.length?favorites:sameSlot.length?sameSlot:pool;
+   if(!source.length)continue;
+   for(let day=0;day<7;day++){
+     if(plans.some(p=>+p.day===day&&p.slot===slot))continue;
+     const r=source[(day+index)%source.length];
+     plans.push(createPlan201({...r,slot},day,1));
+   }
+ }
+ S.weekPlans201={...S.weekPlans201,[week]:plans};
+}
+
 window.chamberSetupSteps = (article,preview) => {
   const form=article.querySelector('form');
   const indicator=document.createElement('p');indicator.className='setup-step-indicator';indicator.setAttribute('aria-live','polite');
@@ -127,7 +221,7 @@ window.chamberSetupSteps = (article,preview) => {
   for(const child of [...form.children]){
     if(child.querySelector('[name=experience]'))group=1;
     if(child.querySelector('[name=diet]'))group=2;
-    if(child.matches('label,p:not([role])'))fields[group].append(child);
+    if(child.matches('label,fieldset.setup-options,p:not([role])'))fields[group].append(child);
   }
   form.prepend(...fields);planMeasurements(form);
   const submit=form.querySelector('button:not([type=button])');
@@ -143,6 +237,8 @@ window.chamberSetupSteps = (article,preview) => {
   function advance(){
     for(const control of fields[step].querySelectorAll('input,select'))if(!control.reportValidity())return;
     const status=form.querySelector('[role=status]');
+    const checkName=step===0?'goal':'equipment';
+    if(!form.querySelector('[name='+checkName+']:checked')){status.textContent=step===0?'Choose at least one goal.':'Choose at least one type of equipment.';return;}
     if(step===1){
       const days=form.querySelectorAll('[name=day]:checked').length;
       if(days<2||days>5){status.textContent='Choose 2–5 days.';return;}

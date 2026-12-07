@@ -1,5 +1,19 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.25
+
+- Progress shows cardio alongside lifting. Compare 7 or 28 days of cardio time, burned calories, average heart rate, steps, completed workouts, and logged sets.
+
+- Setup accepts multiple goals and equipment types. Combine strength and body-composition goals, enter liked and avoided foods, and fill empty meal slots for the week from your reviewed choices.
+
+- Suggested meals prioritize favorites, foods you like, and meals you plan or log. Color ratings still show macro fit, and search includes the full library.
+
+- Hold a panel for two seconds and open Colors to use its default background, a solid swatch, or a custom color. Apply saves the choice for that panel. Page style brings back the page’s background.
+- Cardio on Home and Training has larger labels, slimmer decorative borders and a dark layer behind stats on photos and clips.
+- Open the searchable Exercise library directly below the Training header or at the top of workout details. Tap an exercise name or thumbnail for its example, and sets × reps to log.
+- Quick Add Exercise opens with suggestions for the selected workout day. Search the full library, browse muscle groups, cardio or mobility, or enter your own movement. Duplicate names are combined.
+- Visual reference now groups the bundled demonstrations into Lower body, Core and Upper body.
+
 ## Android 1.4.24
 
 - Today follows your phone’s local calendar on launch, at midnight and when you return to the app. Open entries keep their original day while you finish editing.

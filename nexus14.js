@@ -191,7 +191,13 @@ function applyStyle(c,st){
    c.style.setProperty('--frame-width',st.thickness*4+'px');
  }
  if(st.glow!=null)c.style.boxShadow='inset 0 0 '+st.glow+'px var(--edge)';
- if(st.fill==='solid'||(!st.fill&&st.background))c.style.background=tint(st.background||'#101a2d');
+ const solid=st.fill==='solid'||(!st.fill&&st.background);
+ if(solid)c.style.background=tint(st.background||'#101a2d');
+ if(['Activity today','Cardio and steps'].includes(c.dataset.card)){
+   const rgb=solid && /^#[0-9a-f]{6}$/i.test(st.background) && st.background.slice(1).match(/../g);
+   const linear=rgb && rgb.map(channel=>{const v=parseInt(channel,16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+   c.classList.toggle('light-cardio-fill',!!linear && (st.alpha??90)>=90 && .2126*linear[0]+.7152*linear[1]+.0722*linear[2]>.179);
+ }
  if(st.fill==='gradient')c.style.background='linear-gradient(125deg,'+tint(st.background||'#101a2d')+','+tint(st.end||'#394a68')+')';
  if(st.fill==='art'&&st.picture){
    const art=el('span','surface-art');art.setAttribute('aria-hidden','true');
@@ -552,20 +558,29 @@ function mealMacrosText(row){
  return [' calories',' g protein',' g fiber'].flatMap((unit,i)=>row[i+2]==null || row[i+2]===''?[]:[fmt(row[i+2])+unit]).join(' · ') || 'Nutrition unavailable';
 }
 function foodTaste(library){
- const key=s=>String(s||'').trim().toLowerCase(),terms=s=>String(s||'').toLowerCase().split(/[,\n]/).map(t=>t.trim()).filter(Boolean);
- const liked=terms(S.likedFoods),excluded=terms(S.profile14?.exclude),diet=S.profile14?.diet;
- const favorites=new Set(S.fav16||[]),saved=new Set([...(S.library11||[]),...(S.meals11||[])].map(r=>key(r.name)));
+ const key=s=>String(s||'').trim().toLowerCase(),tokens=foodWords;
+ const match=foodPreferenceMatch(S.likedFoods,S.profile14?.exclude,S.profile14?.diet);
+ const favorites=new Set(S.fav16||[]),saved=new Set([...(S.library11||[]),...(S.meals11||[])].filter(r=>!r.generated14).map(r=>key(r.name)));
  const favoriteNames=new Set(library.filter(r=>favorites.has(r.id)).map(r=>key(r.name)));
  const plannedNames=new Set(currentPlans201().map(p=>key(p.name)));
+ const pastPlans=new Set(Object.values(S.weekPlans201||{}).flat().map(r=>key(r.name)));
+ const eaten=new Set(),slots=trackerSlots();
+ for(const l of Object.values(S.logs||{})){
+  for(const food of l.customFoods||[])if(l['custom_'+food.id])eaten.add(key(food.name));
+  for(const slot of slots){const row=slot[3][smartIndex(slot,l)];if(row)eaten.add(key(row[0]));}
+ }
+ const familiar=new Set(),common=new Set('with and the for night meal serving snack breakfast lunch dinner side small large cup slice easy quick classic plain fresh raw cooked whole medium'.split(' '));
+ for(const name of [...favoriteNames,...eaten,...pastPlans,...saved])for(const word of tokens(name))if(word.length>2&&!common.has(word))familiar.add(word);
  const index=new Map(library.map(r=>[key(r.name),r]));
  return (recipe,row)=>{
   const name=key(recipe?.name||row?.[0]),r=recipe||index.get(name)||{};
   const words=[name,r.portion||row?.[1],r.ingredients,...(r.parts201||[]).map(p=>p.name)].join(' ').toLowerCase();
-  const meat=/\b(chicken|turkey|pork|beef|steak|bacon|ham|sausage|fish|tuna|salmon|shrimp|pepperoni|prosciutto|brisket|lamb|sardines?|anchovies)\b/.test(words);
-  const animal=/\b(milk|cheese|eggs?|honey|whey|yogurt|butter|cream|cheddar|mozzarella|parmesan|fairlife)\b/.test(words.replace(/(?:peanut|nut|almond|sunflower) butter|(?:soy|oat|almond|coconut) milk/g,''));
-  const allowed=!excluded.some(t=>words.includes(t)) && !((diet==='Vegetarian'||diet==='Vegan')&&meat) && !(diet==='Vegan'&&animal);
-  const reason=favoriteNames.has(name)||favorites.has(r.id)?'Favorite':liked.some(t=>words.includes(t))?'Foods you like':plannedNames.has(name)?'In your meal plan':saved.has(name)?'In your library':'';
-  return {allowed,reason,priority:{Favorite:4,'Foods you like':3,'In your meal plan':2,'In your library':1}[reason]||0};
+  const {allowed,liked}=match(words);
+  const reason=favoriteNames.has(name)||favorites.has(r.id)?'Favorite':liked?'Foods you like':
+   plannedNames.has(name)?'In your meal plan':eaten.has(name)?'Previously logged':saved.has(name)?'In your library':pastPlans.has(name)?'Previously planned':
+   tokens(name).some(w=>familiar.has(w))?'Similar to your meals':'';
+  const priority={Favorite:6,'Foods you like':5,'In your meal plan':4,'Previously logged':3,'In your library':3,'Previously planned':2,'Similar to your meals':1}[reason]||0;
+  return {allowed,reason,priority,menu:r.id?.startsWith?.('classic_')||r.generated14||false};
  };
 }
 function foodPreferences(){
@@ -587,6 +602,7 @@ const mealTypes={breakfastChoice:'Breakfast',lunchChoice:'Lunch',dinner:'Dinner'
 const sameMealType=(a,b)=>!!a && !!b && mealTypes[a]===mealTypes[b];
 const dishKey=name=>name.toLowerCase().replace(/\s+·.*$/,'').replace(/\s+(breakfast|lunch|snack|dinner)$/,'').replace(/\s*(?:&|\+|\bwith\b|\band\b)\s*/g,' ').replace(/\s+/g,' ').trim();
 function mealShortlist(rows,limit=8){
+ if(rows.some(r=>r.personal))rows=rows.filter(r=>r.personal||r.planned);
  const used=new Set(),families=new Map(),top=[];
  for(const r of rows){
   const key=dishKey(r.name),family=r.family||key;
@@ -634,7 +650,7 @@ function mealPicker(select,label){
  return {box,search,update,choose};
 }
 function pickerRows(entry,options){
- return options.map((o,i)=>({value:i,name:o.row[0],planned:o.planned,relevant:o.recommended,slot:o.planned?entry.plan.slot:o.recipe?.slot||entry.slot?.[1],
+ return options.map((o,i)=>({value:i,name:o.row[0],planned:o.planned,personal:o.taste.priority>0,relevant:o.recommended,slot:o.planned?entry.plan.slot:o.recipe?.slot||entry.slot?.[1],
   family:o.recipe?.ingredients?.split(', ')[0],label:[o.recommended?(mealFitLabels[o.fit]||'Limited data'):'',o.row[0]+(o.planned?' (planned)':''),o.taste.reason].filter(Boolean).join(' · ')}));
 }
 function suggestionPlan(entry,choice){
@@ -679,7 +695,7 @@ function mealSuggestions(entry,projected){
  const recommended=options.filter(o=>o.recommended),levels=mealFitLevels(recommended.map(o=>o.row),projected);
  recommended.forEach((o,i)=>o.fit=levels[i]);
  return options.sort((a,b)=>Number(!!b.planned)-Number(!!a.planned) || Number(b.recommended)-Number(a.recommended) ||
-  (a.fit>=0?a.fit:3)-(b.fit>=0?b.fit:3) || b.taste.priority-a.taste.priority);
+  b.taste.priority-a.taste.priority || Number(b.taste.menu)-Number(a.taste.menu) || (a.fit>=0?a.fit:3)-(b.fit>=0?b.fit:3));
 }
 window.nexusRecommendRemaining=function(){
  const out=document.getElementById('recommendResult'),snap=snapshot(),schedule=mealScheduleForDay(snap);
@@ -955,22 +971,71 @@ function editToday(action,index,row) {
  S.logs[id]=previous;if(oldSession)S.nxSessions[id]=oldSession;
  return false;
 }
+function exerciseDayGroups(title, routineGroups){
+ const upper=['Chest','Back','Shoulders','Biceps','Triceps'],lower=['Legs','Glutes'];
+ const focus=new Set();
+ const add=(pattern,groups)=>{if(pattern.test(title))groups.forEach(group=>focus.add(group));};
+ add(/full[ -]?body|total[ -]?body/i,[...upper,...lower,'Core']);
+ add(/upper/i,upper);
+ add(/lower|legs?|quads?|hamstrings?|calves/i,lower);
+ add(/push/i,['Chest','Shoulders','Triceps']);
+ add(/pull/i,['Back','Biceps']);
+ add(/\barms?\b/i,['Biceps','Triceps']);
+ add(/abs|abdominals?/i,['Core']);
+ add(/rest|recovery/i,['Mobility','Cardio']);
+ add(/conditioning|endurance/i,['Cardio']);
+ for(const group of [...upper,...lower,'Core','Cardio','Mobility']){
+   if(title.toLowerCase().includes(group.toLowerCase().replace(/s$/,'')))focus.add(group);
+ }
+ return focus.size?focus:new Set(routineGroups.filter(group=>group&&group!=='Custom'));
+}
 function addToday(){
- const {d,a}=dialog('Add exercise'),form=el('form','today-editor'),catalog=window.nexusExerciseChoices();
- const field=(label,control)=>{const item=el('label','',label);item.append(control);form.append(item);};
- const name=el('input');name.type='text';name.placeholder='Search or enter an exercise';name.required=true;name.maxLength=100;field('Exercise name',name);
- const choices=el('div','today-choices');choices.setAttribute('aria-label','Exercise suggestions');form.append(choices);
- const suggest=()=>{
-   choices.replaceChildren();
-   const text=name.value.trim().toLowerCase();
-   const matches=catalog.filter(n=>n.toLowerCase().includes(text)).slice(0,5);
-   for(const n of matches)choices.append(btn(n,()=>{name.value=n;choices.replaceChildren();sets.focus()}));
+ const {d,a}=dialog('Add exercise'),form=el('form','today-editor');
+ const normalize=value=>value.toLowerCase().replace(/\bdb\b/g,'dumbbell').replace(/\bbb\b/g,'barbell').replace(/[-–]/g,' ').trim().replace(/\s+/g,' ');
+ const library=window.nexusExerciseCatalog(),catalog=new Map(library.map(x=>[normalize(x.name),x]));
+ const routine=dayRoutine(S.day),scheduled=new Set(routine.map(r=>normalize(r[0])));
+ const groupFor=name=>{
+   const primary=muscleGroups(name)[0];
+   if(['Quads','Hamstrings','Calves','Adductors','Abductors'].includes(primary))return 'Legs';
+   return primary==='Rear delts'?'Shoulders':primary||'Custom';
  };
+ for(const name of [...window.nexusExerciseChoices(),...routine.map(r=>r[0])]){
+   if(!catalog.has(normalize(name)))catalog.set(normalize(name),{name,group:groupFor(name)});
+ }
+ const title=dayName(S.day),focus=exerciseDayGroups(title,routine.map(r=>catalog.get(normalize(r[0]))?.group));
+ const field=(label,control)=>{const item=el('label','',label);item.append(control);form.append(item);};
+ const category=el('select');category.add(new Option('Suggested for '+title,'suggested'));category.add(new Option('All exercises','all'));
+ const groupNames=[...new Set([...catalog.values()].map(x=>x.group))].sort();
+ for(const group of ['Upper body','Lower body',...groupNames])category.add(new Option(group,group));
+ field('Exercise category',category);
+ const name=el('input');name.type='text';name.placeholder='Search or enter an exercise';name.required=true;name.maxLength=100;field('Exercise name',name);
+ const count=el('small','exercise-result-count'),choices=el('div','today-choices');
+ count.setAttribute('role','status');choices.setAttribute('role','group');choices.setAttribute('aria-label','Exercise suggestions');form.append(count,choices);
+ let chosenName='';
+ const suggest=()=>{
+   const terms=normalize(name.value).split(' ').filter(Boolean),categoryName=category.value;
+   const relevant=x=>focus.has(x.group);
+   const matches=[...catalog.values()].filter(x=>{
+     const searchText=normalize([x.name,x.group,x.eq].filter(Boolean).join(' '));
+     if(!terms.every(term=>searchText.includes(term)))return false;
+     if(categoryName==='suggested')return terms.length||!focus.size||relevant(x);
+     return categoryName==='all'||window.matchExercise17(x,categoryName);
+   });
+   const score=x=>(relevant(x)?4:0)+(scheduled.has(normalize(x.name))?0:2)+(window.matchExercise17(x,'Compound lifts')?1:0);
+   matches.sort((a,b)=>(categoryName==='suggested'?score(b)-score(a):0)||a.name.localeCompare(b.name));
+   count.textContent=matches.length?matches.length+(matches.length===1?' exercise':' exercises'):'No matches. You can add this name as a custom exercise.';
+   choices.replaceChildren();choices.scrollTop=0;
+   for(const x of matches){
+     const pick=btn('',()=>{chosenName=x.name;name.value=x.name;choices.replaceChildren();count.textContent='Selected · '+x.name;sets.focus();});
+     pick.append(el('span','',x.name),el('small','',x.group));choices.append(pick);
+   }
+ };
+ category.onchange=()=>{if(name.value===chosenName)name.value='';chosenName='';suggest()};
  const sets=el('input');Object.assign(sets,{type:'number',min:'1',max:'20',value:'3',required:true});field('Sets',sets);
  const reps=el('input');Object.assign(reps,{value:'10',maxLength:40,required:true});field('Reps or duration',reps);
  const status=el('p');status.setAttribute('role','status');
  const submit=el('button','nx-gold','Add to this workout');submit.type='submit';
- form.append(submit,status);a.append(el('p','','Week '+S.week+' · '+days[S.day]),form);name.oninput=suggest;suggest();
+ form.append(submit,status);a.append(el('p','','Week '+S.week+' · '+days[S.day]+' · '+title),form);name.oninput=suggest;suggest();
  form.onsubmit=e=>{
    e.preventDefault();if(!form.reportValidity())return;
    if(!name.value.trim()||!reps.value.trim()){status.textContent='Enter an exercise and a rep target.';return;}
@@ -1074,7 +1139,7 @@ function customWorkoutPlan() {
  drawDay();a.append(form);
 }
 
-const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw(),watchUpdated:()=>{if(page==='training'&&sub.training==='Cardio'&&!tools&&!q('dialog[open],#rb-dialog'))draw();},
+const cardioUI=ChamberCardio.ui({el,btn,card,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw(),watchUpdated:()=>{if((page==='training'&&sub.training==='Cardio'||page==='progress'&&['Overview','Trends'].includes(sub.progress))&&!tools&&!q('dialog[open],#rb-dialog'))draw();},
  watchLink:start=>{const {week,day}=chamberProgramDate(start);return week>0?{week,day,dayName:days[day]+' · '+dayName(day,week)}:null}});
 function workoutCardioLink(){return {week:S.week,day:S.day,dayName:days[S.day]+' · '+dayName(S.day)};}
 function exerciseTracker(){return cardioUI.exerciseTracker(workoutCardioLink(),()=>openSection('Cardio'));}
@@ -1088,6 +1153,8 @@ function training(){
  if(sub.training==='Cardio'){cardioUI.page(shell);return}
  if(sub.training==='Week'){weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{S.day=i;save();sub.training='Today';go('training')},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
  if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')),exerciseTracker());return}
+ const libraryButton=btn('Exercise library',()=>showLibrary17('exercise'),'exercise-library-shortcut');
+ libraryButton.setAttribute('aria-label','Exercise library');shell.append(libraryButton);
  const routine=dayRoutine(S.day),mission=card('Today’s training',true),week=days.map((_,d)=>dayRoutine(d)),target=week.reduce((n,r)=>n+r.length,0),done=week.reduce((n,r,d)=>n+r.filter((_,i)=>S.logs[S.week+'-'+d]?.['done'+i]).length,0);
  mission.classList.add('training-mission');const row=el('div','rb-row rb-between');row.append(el('small','week-tag','Week '+S.week),el('small','kicker','Today’s training'));
  const day=el('select','day-select');day.setAttribute('aria-label','Training day');days.forEach((name,i)=>day.add(new Option(name+' · '+dayName(i),i)));day.value=S.day;day.onchange=()=>{S.day=+day.value;save();render()};
@@ -1098,8 +1165,9 @@ function training(){
  if(routine.length)shell.append(actionPlate(S.nxSessions?.[key()]&&S.nxSessions[key()].status!=='finished'?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
  else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
  const c=card('Exercise list',true);const heading=el('div','exercise-heading');heading.append(el('h2','plate-title','Today’s exercises'),btn('＋ Add exercise',addToday,'add-today'));c.append(heading);
- routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>setsDialog(i,r),'exercise-name');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
- const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
+ if(routine.length)c.append(el('p','exercise-demo-hint','Tap an exercise for an example. Tap sets × reps to log.'));
+ routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>showMovement(r),'exercise-name');name.setAttribute('aria-label',r[0]+' example');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
+ const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');sets.setAttribute('aria-label','Log '+r[1]+' for '+r[0]);cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
  if(!routine.length)c.append(el('p','','Recovery day'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
@@ -1180,21 +1248,19 @@ function pickMeal(slot,suggested,planned,scannedFood){
   const relevant=choices.map((o,i)=>i).filter(i=>choices[i].planned || (choices[i].taste.allowed && (choices[i].i!=null||!defaults.length||sameMealType(choices[i].recipe.slot,slotKey)||choices[i].recipe.slot==='any')));
   const levels=mealFitLevels(relevant.map(i=>rows[i]),projected),byChoice=new Map(relevant.map((i,k)=>[i,levels[k]]));
   const selected=select.value;
-  list.replaceChildren();
-  for(let level=0;level<3;level++){
-   const matches=relevant.filter(i=>byChoice.get(i)===level).sort((a,b)=>Number(!!choices[b].planned)-Number(!!choices[a].planned)||choices[b].taste.priority-choices[a].taste.priority||projectedTotals[a]-projectedTotals[b]);
-   for(const i of matches.slice(0,2)){
-    const b=btn([mealFitLabels[level],choices[i].recipe.name,choices[i].taste.reason].filter(Boolean).join(' · '),()=>picker.choose(i));
-    b.append(el('small','',servingText201(mealPortion201(choices[i].recipe),count)));list.append(b);
-   }
-  }
-  if(!list.childElementCount)list.append(el('small','','Add nutrition values to compare meals with your goals.'));
   const preferred=suggested!=null?choices.findIndex(o=>o.i===suggested):-1;
   const logged=consumed?choices.findIndex(o=>o.recipe.name===consumed.name):choices.findIndex(o=>legacyIndex>=0 && o.i===legacyIndex);
-  const ranked=choices.map((o,i)=>({value:i,name:o.recipe.name,planned:o.planned,relevant:byChoice.has(i),slot:o.recipe.slot||(o.i!=null?slotKey:'any'),family:o.recipe.ingredients?.split(', ')[0],
-   label:(byChoice.has(i)?(mealFitLabels[byChoice.get(i)]||'Limited data')+' · ':'')+o.recipe.name+(o.planned?' (planned)':'')}))
+  const ranked=choices.map((o,i)=>({value:i,name:o.recipe.name,planned:o.planned,personal:o.taste.priority>0,relevant:byChoice.has(i),slot:o.recipe.slot||(o.i!=null?slotKey:'any'),family:o.recipe.ingredients?.split(', ')[0],
+   label:(byChoice.has(i)?(mealFitLabels[byChoice.get(i)]||'Limited data')+' · ':'')+o.recipe.name+(o.planned?' (planned)':'')+(o.taste.reason&&!o.planned?' · '+o.taste.reason:'')}))
    .sort((a,b)=>Number(!!b.planned)-Number(!!a.planned)||Number(b.relevant)-Number(a.relevant)||
-     (byChoice.get(a.value)??4)-(byChoice.get(b.value)??4)||choices[b.value].taste.priority-choices[a.value].taste.priority||projectedTotals[a.value]-projectedTotals[b.value]);
+     choices[b.value].taste.priority-choices[a.value].taste.priority||Number(choices[b.value].taste.menu)-Number(choices[a.value].taste.menu)||
+     (byChoice.get(a.value)??4)-(byChoice.get(b.value)??4)||projectedTotals[a.value]-projectedTotals[b.value]);
+  list.replaceChildren();
+  for(const pick of mealShortlist(ranked.filter(r=>r.relevant),6)){
+   const b=btn(pick.label,()=>picker.choose(pick.value));
+   b.append(el('small','',servingText201(mealPortion201(choices[pick.value].recipe),count)));list.append(b);
+  }
+  if(!list.childElementCount)list.append(el('small','','Search all meals for another choice.'));
   picker.update(ranked,selected!==''?selected:preferred>=0?preferred:plan?0:logged>=0?logged:ranked[0]?.value);
   showChoice();
  }
@@ -1529,8 +1595,8 @@ function weeklyMealPlan(plans){
   const alreadyPlanned=items.reduce((total,p)=>plus(total,vec([p.name,'',...planNutrition(p)])),[0,0,0]);
   const picks=recipes.map((r,i)=>({i,r,taste:taste(r)})).filter(o=>o.taste.allowed);
   const fits=mealFitLevels(picks.map(o=>[o.r.name,'',...nutrientKeys201.map(k=>o.r[k]==null?null:o.r[k]*serv.valueAsNumber)]),alreadyPlanned);
-  picks.forEach((o,i)=>o.fit=fits[i]);picks.sort((a,b)=>(a.fit<0?3:a.fit)-(b.fit<0?3:b.fit)||b.taste.priority-a.taste.priority);
-  const ranked=picks.map(o=>({name:o.r.name,value:o.i,slot:o.r.slot,family:o.r.ingredients?.split(', ')[0]}));
+  picks.forEach((o,i)=>o.fit=fits[i]);picks.sort((a,b)=>b.taste.priority-a.taste.priority||Number(b.taste.menu)-Number(a.taste.menu)||(a.fit<0?3:a.fit)-(b.fit<0?3:b.fit));
+  const ranked=picks.map(o=>({name:o.r.name,value:o.i,personal:o.taste.priority>0,slot:o.r.slot,family:o.r.ingredients?.split(', ')[0]}));
   const allowed=new Set(ranked.map(r=>r.value));
   picker.update([...ranked,...recipes.flatMap((r,i)=>allowed.has(i)?[]:[{name:r.name,value:i,slot:r.slot,relevant:false}])],meal.value||ranked[0]?.value||'0');
   showPortion();
@@ -1568,7 +1634,56 @@ function friends(){
  panel.append(content);shell.append(panel);
  ChamberFriends.mount(content,{preview:!!draft});
 }
-function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats);shell.append(trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+function activityTrends(overview=false){
+ const c=card(overview?'Weekly activity':'Training trends',true);
+ c.append(el('h2','',overview?'Activity · last 7 days':'Training trends'));
+ const metrics={minutes:['Cardio time','min'],calories:['Burned calories','kcal'],hr:['Average workout heart rate','bpm'],steps:['Steps','steps'],workouts:['Completed workouts','workouts'],sets:['Logged lifting sets','sets']};
+ const data=cardioUI.dailySeries(overview?7:56);
+ for(const r of data){
+   const {week,day}=chamberProgramDate(r.date),log=S.logs?.[week+'-'+day],routine=log?dayRoutine(day,week):[];
+   r.workouts=Number(routine.length>0&&routine.every((_,i)=>log['done'+i]));
+   r.sets=Object.entries(log||{}).filter(([key,sets])=>/^sets19_\d+$/.test(key)&&Array.isArray(sets)).reduce((n,[,sets])=>n+sets.filter(s=>s&&Number(s.r)>0).length,0);
+ }
+ function value(rows,key){
+   if(key==='hr'){
+     const minutes=rows.reduce((s,r)=>s+r.heartTime,0);
+     return minutes?rows.reduce((s,r)=>s+r.heartSum,0)/minutes:null;
+   }
+   const values=rows.filter(r=>r[key]!=null&&(key!=='calories'||r.minutes>0));
+   return values.length?values.reduce((s,r)=>s+r[key],0):null;
+ }
+ function unitValue(rows,key){
+   const n=value(rows,key);if(n==null)return '—';
+   const prefix=key==='calories'&&rows.some(r=>r.estimated)?'~':'';
+   const units=metrics[key][1];
+   return prefix+Math.round(n).toLocaleString()+' '+(n===1?units.replace(/s$/,''):units);
+ }
+ if(overview){
+   c.append(el('p','activity-week-summary',unitValue(data,'minutes')+' of cardio · '+unitValue(data,'workouts')),
+     btn('View activity trends',()=>openSection('Trends'),'rb-link'));return c;
+ }
+ const range=el('select'),metric=el('select'),readout=el('p','activity-trend-summary'),plot=el('div','activity-trend-chart'),dates=el('small','activity-trend-dates');
+ for(const n of [7,28])range.add(new Option(n+' days',n));
+ for(const [key,[name]] of Object.entries(metrics))metric.add(new Option(name,key));
+ const controls=el('div','activity-trend-controls'),details=el('details'),rows=el('div','activity-trend-values');
+ for(const [label,control] of [['Period',range],['Metric',metric]]){const wrap=el('label','',label);wrap.append(control);controls.append(wrap);}
+ readout.setAttribute('aria-live','polite');details.append(el('summary','','Daily values'),rows);plot.setAttribute('aria-hidden','true');
+ function draw(){
+   const n=+range.value,key=metric.value,current=data.slice(-n),prior=data.slice(-2*n,-n);
+   readout.textContent=unitValue(current,key)+' this period · '+unitValue(prior,key)+' previous '+n+' days';
+   const peak=Math.max(1,...current.map(r=>r[key]||0));
+   plot.replaceChildren();rows.replaceChildren();
+   for(const r of current){
+     const date=r.date.toLocaleDateString(undefined,{month:'short',day:'numeric'}),v=r[key],bar=el('i');
+     bar.style.height=v==null||v===0?'0':Math.max(2,100*v/peak)+'%';plot.append(bar);
+     const row=el('div','rb-row rb-between');row.append(el('span','',date),el('strong','',unitValue([r],key)));rows.append(row);
+   }
+   dates.textContent=current[0].date.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' – '+current.at(-1).date.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   if(value(current,key)==null)dates.textContent+=' · No recorded '+metrics[key][0].toLowerCase()+' in this period.';
+ }
+ range.onchange=metric.onchange=draw;draw();c.append(controls,readout,plot,dates,details);return c;
+}
+function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(activityTrends(),trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats,activityTrends(true),trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){
@@ -1735,6 +1850,8 @@ function draw(){
    // The engine adds shared reference panels before its destination-specific guide.
    const guide=main.querySelector(':scope > section.guide');
    if(guide)main.prepend(guide);
+   const browse=view==='daily' && main.querySelector('[data-exercise-library]');
+   if(browse)main.prepend(browse);
    back.replaceChildren(btn('‹ '+page[0].toUpperCase()+page.slice(1),()=>go(page)),el('h2','plate-title',entry?.[0]||'Exercise library'));
    shell.append(back,main);
  }else if(sub[page]==='Tools')featurePage();
@@ -1802,6 +1919,10 @@ const quickBorders=[
  ...borderFinishes.map(([value,label])=>[label,value,'none']),
  ['SSJ2 lightning','','lightning'],['Golden aura','','aura'],['Aura + lightning','','charged']
 ];
+const panelColors=[
+ ['Default',null],['Charcoal','#20252d'],['Navy','#142b46'],['Forest','#183c32'],
+ ['Burgundy','#4a2332'],['Plum','#392c4d'],['Teal','#114349'],['Bronze','#493820']
+];
 const quickPhotos=[
  ['Highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],['Korin’s tower','korin-sanctuary.webp'],
  ['Capsule Corp','capsule-lab.webp'],['The Lookout','lookout-terrace.webp'],['Z Fighters',reunionArt]
@@ -1817,7 +1938,7 @@ function quickPanel(panel) {
  const originalLayers=[...panel.children].filter(n=>n.matches('.surface-art,.ki-rim'));
  const input=el('input');input.type='file';input.accept='image/*,video/*';input.hidden=true;
  const uploads=new Set();
- let section='Clips',seq=0,saved=false,busy=false;
+ let section='Colors',seq=0,saved=false,busy=false;
  const close=btn('Cancel',()=>dialog.close()),apply=btn('Apply',commit,'quick-apply');
  const upload=btn('Upload artwork',()=>input.click(),'quick-upload');
  function restore() {
@@ -1830,7 +1951,8 @@ function quickPanel(panel) {
    restore();
    for(const layer of originalLayers)layer.remove();
    panel.classList.remove('with-art');delete panel.dataset.rim;delete panel.dataset.rimMotion;delete panel.dataset.border;
-   if(original.fill||inherited?.fill)panel.style.removeProperty('background');
+   if(original.fill||inherited?.fill||original.background||inherited?.background)panel.style.removeProperty('background');
+   if(original.alpha!=null||inherited?.alpha!=null)panel.style.removeProperty('--alpha');
    if(panel.dataset.element)panel.classList.add('styled-element');
    applyStyle(panel,{...inherited,...settings});
  }
@@ -1839,11 +1961,30 @@ function quickPanel(panel) {
    Object.assign(settings,{pictureZoom:1,pictureX:50,pictureY:50,picturePanX:0,picturePanY:0,pictureFit:'cover'});
    status.textContent='';preview();drawOptions();
  }
+ function chooseColor(color){
+   for(const key of ['picture','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit','end'])delete settings[key];
+   settings.fill=color?'solid':'default';
+   settings.background=color;settings.alpha=color?100:null;
+   status.textContent='';preview();
+ }
  function drawOptions(){
    choices.replaceChildren();
    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===section));
    const effective={...inherited,...settings};
-   if(section==='Position'){
+   if(section==='Colors'){
+     const isSolid=effective.fill==='solid'||(!effective.fill&&effective.background);
+     for(const [label,color] of panelColors){
+       const b=btn('',()=>{chooseColor(color);drawOptions()});
+       const sample=el('span','quick-color-sample');if(color)sample.style.background=color;
+       b.setAttribute('aria-pressed',String(color?isSolid&&effective.background?.toLowerCase()===color:!isSolid&&(!effective.fill||effective.fill==='default')));
+       b.append(sample,el('span','',label));choices.append(b);
+     }
+     const custom=el('label','quick-custom-color'),input=el('input');input.type='color';
+     input.value=/^#[0-9a-f]{6}$/i.test(effective.background)?effective.background:'#142b46';
+     input.oninput=()=>{chooseColor(input.value);for(const b of choices.querySelectorAll('button'))b.setAttribute('aria-pressed','false');};
+     input.onchange=()=>{chooseColor(input.value);drawOptions();};
+     custom.append(input,el('span','','Custom color'));choices.append(custom);
+   }else if(section==='Position'){
      if(effective.fill==='art'&&effective.picture){
        const rect=panel.getBoundingClientRect();
        choices.append(framePanelArtwork(settings,inherited,rect.width/rect.height,()=>{
@@ -1876,9 +2017,9 @@ function quickPanel(panel) {
        b.append(img,el('span','',label));choices.append(b);
      }
    }
-   upload.hidden=section==='Borders';
+   upload.hidden=section==='Colors'||section==='Borders';
  }
- for(const name of ['Clips','Photos','Position','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
+ for(const name of ['Colors','Clips','Photos','Position','Borders'])tabs.append(btn(name,()=>{section=name;drawOptions()}));
  function setBusy(value){busy=value;apply.disabled=value;upload.disabled=value;choices.inert=value;tabs.inert=value}
  input.onchange=async()=>{
    const file=input.files[0];if(!file)return;
@@ -1913,7 +2054,7 @@ function quickPanel(panel) {
  }
  const reset=btn('Page style',()=>{
    if(section==='Borders'){delete settings.rim;delete settings.rimColor;delete settings.rimAnimated;delete settings.border}
-   else for(const key of ['picture','fill','background','end','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit'])delete settings[key];
+   else for(const key of ['picture','fill','background','end','alpha','pictureZoom','pictureX','pictureY','picturePanX','picturePanY','pictureFit'])delete settings[key];
    preview();drawOptions();
  },'quick-reset');
  const leave=()=>dialog.close();

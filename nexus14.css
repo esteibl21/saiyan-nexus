@@ -673,7 +673,11 @@ movement-thumbnail .position-1{opacity:0}
 .console .rb-exrow:has(.remove-today){grid-template-columns:clamp(32px,10vw,46px) minmax(0,1fr) auto 18px 30px;column-gap:4px}
 .console .rb-exrow .remove-today{font:22px system-ui;color:#e1a994;background:transparent;border:0;padding:3px;min-width:30px;min-height:38px}
 .today-editor label{display:grid;gap:4px;margin:.7em 0}.today-editor input{width:100%;box-sizing:border-box}
-.today-choices{display:grid;gap:3px}.today-choices button{text-align:left}
+.today-editor select{width:100%}
+.today-choices{display:grid;gap:3px;max-height:min(32dvh,17rem);overflow-y:auto;overscroll-behavior:contain}
+.today-choices button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;text-align:left}
+.today-choices button small{color:#b9cce0}
+.exercise-result-count{display:block;margin:4px 0;color:#d2deeb}
 .setup-step-indicator{color:#f4c366;font-weight:700}.setup-stage[hidden]{display:none!important}
 #setup13 fieldset.setup-stage{border:0;padding:0;margin:0}
 .console[data-page=home] .scene .scene-shortcut{width:auto;min-width:74px;max-width:110px;padding:0 10px;font:700 14px system-ui;letter-spacing:.01em;color:#ffe3a4;white-space:nowrap}
@@ -1122,3 +1126,33 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .cardio-glance-title{text-align:left}.cardio-glance-title small{color:#ffd375}
 .rb-panel.cardio-home-panel{padding:0 .65rem}.console button.cardio-home-button{width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .cardio-home-button::after{content:'';width:.42rem;height:.42rem;border:solid #ffda83;border-width:2px 2px 0 0;transform:rotate(45deg)}
+
+.quick-panel-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.quick-panel-tabs button{min-width:0;padding-inline:2px}
+.quick-color-sample,.quick-custom-color input{display:block;width:100%;height:clamp(36px,6.1dvh,56px)}
+.quick-color-sample{background:linear-gradient(125deg,#162438,#0b1627)}
+.quick-custom-color{display:grid;align-items:center;min-width:0;overflow:hidden;border:1px solid #53677f;border-radius:5px;background:#142437;text-align:center;cursor:pointer}
+.quick-custom-color input{box-sizing:border-box;background:none;border:0;padding:3px;cursor:pointer}
+.quick-custom-color span{padding:2px;font:600 13px/1.15 system-ui}
+.quick-custom-color:focus-within{outline:2px solid #ffcf65}
+:is(.cardio-home-panel,.exercise-cardio-tracker){--rim-size:6px}
+:is(.cardio-home-panel,.exercise-cardio-tracker).with-art>.surface-art::after{content:"";position:absolute;inset:0;background:rgb(4 12 23 / 76%)}
+.cardio-glance small{font-size:.74rem}
+.light-cardio-fill .cardio-glance :is(b,small){color:#05070b}
+.light-cardio-fill .cardio-glance::after{border-color:#05070b}
+.console button.exercise-library-shortcut{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin:4px 0;padding:8px 14px;background:#101e30;color:#f7f1e4;border:1px solid #8b785d;border-radius:6px;font-weight:700}
+.exercise-library-shortcut + .training-console{margin-top:22px}
+.exercise-library-shortcut::after{content:"›";color:#ffd172;font-size:1.25em}
+
+.console .exercise-demo-hint{width:fit-content;margin:4px 0 7px;padding:4px 7px;border-radius:4px;background:#0d192b;color:#e3ebf5;font:500 .8rem/1.35 system-ui}
+
+#setup13 .setup-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border:0;padding:0;margin:12px 0}
+#setup13 .setup-options legend{margin-bottom:5px}
+#setup13 .setup-options label{display:flex;align-items:center;gap:7px;min-height:44px;margin:0;padding:4px 8px;background:#14253a;border:1px solid #42556d;border-radius:6px}
+#setup13 .setup-options input{width:auto;margin:0;accent-color:#ffc247}
+
+.activity-trend-controls{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.activity-trend-controls select{width:100%;min-width:0}
+.activity-trend-chart{display:flex;align-items:flex-end;gap:3px;height:84px;border-bottom:1px solid #597891}
+.activity-trend-chart i{flex:1;background:#6ac8ed;border-radius:3px 3px 0 0}
+.activity-trend-dates{display:block;margin:4px 0 12px}.activity-trend-values{max-height:240px;overflow:auto}
