@@ -77,18 +77,19 @@ class ScannerTests(TestCase):
     def test_meal_photo_to_logged_portion(self):
         d=self.dialog
         d.locator("[data-upload]").set_input_files(ROOT/"tacos.webp")
-        expect(d.get_by_label("Food / portion")).to_have_value("Taco, NFS",timeout=30000)
+        expect(d.get_by_label("Food name on label")).to_have_value("Taco, NFS",timeout=30000)
         self.assertGreater(float(d.get_by_label("Calories",exact=True).input_value()),0)
         self.capture("20-food-photo-suggestions")
         d.get_by_text("Other matches",exact=True).click()
         d.get_by_role("button",name="Taco, fish",exact=True).click()
+        d.get_by_role("button",name="Custom amount",exact=True).click()
         grams=d.get_by_label("Serving grams");grams.fill("150")
         values=self.page.request.get(self.url+"api/foods?q=tacos").json()["foods"]
         food=next(x for x in values if x["name"]=="Taco, fish")
         calories=d.get_by_label("Calories",exact=True).input_value()
         self.assertAlmostEqual(float(calories),food["per100g"]["c"]*1.5,places=1)
         self.capture("21-scanner-serving")
-        d.get_by_role("button",name="Confirm and log meal").click()
+        d.get_by_role("button",name="Log portion").click()
         expect(d).to_have_count(0)
         self.page.reload()
         entry=self.page.evaluate("log().customFoods.at(-1)")
@@ -101,13 +102,14 @@ class ScannerTests(TestCase):
         d=self.dialog
         source=Path(__file__).parent/"fixtures/doritos-flamin-hot-limon.jpg"
         d.locator("[data-camera]").set_input_files(source)
-        expect(d.get_by_label("Food / portion")).to_have_value(re.compile("Doritos.*Flamin.*Hot.*Limon",re.I),timeout=30000)
+        expect(d.get_by_label("Food name on label")).to_have_value(re.compile("Doritos.*Flamin.*Hot.*Limon",re.I),timeout=30000)
         self.assertEqual([d.get_by_label(label,exact=True).input_value() for label in
             ["Serving grams","Calories","Protein g","Fiber g","Carbs g","Fat g"]],["28","150","2","1","18","8"])
         self.capture("23-package-photo")
         self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
+        d.get_by_role("button",name="Custom amount",exact=True).click()
         d.get_by_label("Serving grams").fill("56")
-        d.get_by_role("button",name="Confirm and log meal").click();expect(d).to_have_count(0)
+        d.get_by_role("button",name="Log portion").click();expect(d).to_have_count(0)
         self.page.reload()
         self.assertEqual(self.page.evaluate("log().customFoods.at(-1).scannerSource.grams"),56)
         self.assertIsNone(products().match_text(["Doritos"])[0])
@@ -122,7 +124,7 @@ class ScannerTests(TestCase):
         expect(d.locator("video")).to_be_visible()
         self.page.wait_for_function("document.querySelector('.food-scanner video').readyState>=2")
         self.capture("26-barcode-camera")
-        expect(d.get_by_label("Food / portion")).to_have_value(re.compile("Doritos.*Limon",re.I),timeout=18000)
+        expect(d.get_by_label("Food name on label")).to_have_value(re.compile("Doritos.*Limon",re.I),timeout=18000)
         expect(d.locator("[data-code19]")).to_have_value("0028400516662")
         self.assertEqual(d.locator("[data-pane=barcode] input[type=file]").count(),0)
         self.assertEqual(self.page.evaluate("testStream.getTracks()[0].readyState"),"ended")
@@ -164,7 +166,7 @@ class ScannerTests(TestCase):
         d.get_by_role("button",name="Food photo",exact=True).click()
         self.page.evaluate("finishPermission()")
         self.page.wait_for_function("pendingCamera.getTracks().every(t=>t.readyState==='ended')")
-        expect(d.get_by_label("Food / portion")).to_have_value("")
+        expect(d.get_by_label("Food name on label")).to_have_value("")
 
     def test_camera_denied_and_upstream_failure(self):
         d=self.dialog
@@ -184,7 +186,8 @@ class ScannerTests(TestCase):
         d.get_by_role("button",name="Beer",exact=True).click()
         d.locator("[data-results]").get_by_role("button",name="Beer",exact=True).click()
         expect(d.get_by_label("Serving US fluid ounces")).to_have_value("12")
-        d.get_by_role("button",name="Confirm and log meal").click()
+        self.capture("17-full-portion")
+        d.get_by_role("button",name="Log portion").click()
         self.assertEqual(self.page.evaluate("log().customFoods.at(-1).alcohol"),14)
         self.assertAlmostEqual(self.page.evaluate("log().customFoods.at(-1).c"),155,delta=1)
         self.page.locator("#rb-dock").get_by_role("button",name="Nutrition",exact=True).click()
@@ -214,13 +217,42 @@ class ScannerTests(TestCase):
         d.get_by_label("Packaged food barcode").fill("635985100331")
         d.get_by_role("button",name="Look up barcode").click()
         expect(d.locator("[data-food-title]")).to_contain_text("White Claw")
+        d.get_by_role("button",name="Custom amount",exact=True).click()
         d.get_by_label("Serving unit").select_option("ml")
         d.get_by_label("Serving milliliters").fill("250")
+        d.get_by_text("Label details",exact=True).click()
         d.get_by_text("Use alcohol by volume from the label").click()
         d.get_by_label("Alcohol by volume (%)",exact=True).fill("5")
-        d.get_by_role("button",name="Confirm and log meal").click()
+        d.get_by_role("button",name="Log portion").click()
         entry=self.page.evaluate("log().customFoods.at(-1)")
         self.assertEqual((entry['c'],entry['sugar'],entry['alcohol'],entry['scannerSource']['ml']),(70,1.4,9.9,250))
+
+    def test_select_match_then_full_package_and_custom_amount(self):
+        d=self.dialog
+        product={"id":987,"name":"Unsweetened iced tea","basis":"ml","servingMl":250,"packageAmount":500,
+                 "source":"Test label","per100g":{"c":20,"p":0,"f":0,"carb":5,"fat":0,"caffeine":16,"sugar":None}}
+        self.page.route("**/api/foods?*",lambda route:route.fulfill(json={"foods":[product,{**product,"id":986,"name":"Sweet iced tea"}]}))
+        d.get_by_role("button",name="Drinks & alcohol").click()
+        d.get_by_label("Drink name").fill("iced tea")
+        d.get_by_role("button",name="Find drink",exact=True).click()
+        expect(d.get_by_role("button",name="Log portion")).to_be_hidden()
+        d.get_by_role("button",name="Unsweetened iced tea",exact=True).click()
+        calories=d.locator("[data-macro-strip] b").first
+        expect(calories).to_have_text("50")
+        d.get_by_role("button",name="Whole package").click()
+        expect(calories).to_have_text("100")
+        d.get_by_role("button",name="Custom amount",exact=True).click()
+        d.get_by_label("Serving unit").select_option("servings")
+        d.get_by_label("Number of servings").fill("0.5")
+        expect(calories).to_have_text("25")
+        d.get_by_label("Number of servings").fill("")
+        expect(d.get_by_role("button",name="Log portion")).to_be_disabled()
+        d.get_by_role("button",name="Full serving").click()
+        expect(calories).to_have_text("50")
+        d.get_by_role("button",name="Log portion").click()
+        saved=self.page.evaluate("log().customFoods.at(-1)")
+        self.assertEqual((saved['c'],saved['caffeine'],saved['scannerSource']['ml']),(50,40,250))
+        self.assertIsNone(saved.get('sugar'))
 
     def test_expanded_meal_library(self):
         self.dialog.locator("[data-close17]").click()
@@ -248,10 +280,10 @@ class ScannerTests(TestCase):
         self.assertEqual(api.post(self.url+"api/recognize",headers={"Content-Type":"image/jpeg"},data=b"not a photo").status,422)
         self.assertEqual(api.post(self.url+"api/recognize",headers={"Content-Type":"text/plain"},data="bad").status,415)
         d=self.dialog;d.get_by_role("button",name="Food search").click()
-        d.get_by_label("Food name").fill("zzzzzz");d.get_by_role("button",name="Search foods").click()
+        d.get_by_label("Food name",exact=True).fill("zzzzzz");d.get_by_role("button",name="Search foods").click()
         expect(d.locator("[data-status]")).to_contain_text("No matching food")
-        d.get_by_label("Food name").fill("apple")
-        d.get_by_label("Food name").press("Enter")
+        d.get_by_label("Food name",exact=True).fill("apple")
+        d.get_by_label("Food name",exact=True).press("Enter")
         expect(d.locator("[data-results] button").first).to_be_visible()
 
 

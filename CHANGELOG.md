@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.17
+
+- The scanner opens on a full serving with its macros already filled in. Choose **Custom amount** for grams, ounces, a drink volume, or a fractional number of servings. **Whole package** uses the reported net quantity when available. Ambiguous photos show a choice of matches before portion entry.
+- All four transformations now use 16 drawn full-body poses per fighter. The boots stay grounded as the knees bend, fists clench, chin lifts, and shoulders release. Each scene retains the original soundtrack and flash cue.
+
 ## Android 1.4.16
 
 - Scan drink barcodes and labeled cans or bottles, or open **Drinks & alcohol** to find a beverage by name. Set the pour in milliliters or US fluid ounces. USDA portions include beer, wine, spirits and cocktails. The scanner can calculate alcohol grams from the ABV on a label.

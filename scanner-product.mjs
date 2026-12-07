@@ -13,8 +13,10 @@ export function openFactsProduct(product, code) {
   const size = match => match ? Number(match[1].replace(',', '.')) : null;
   const ml = size(volume) || (size(oz) ? size(oz)*29.5735295625 : null);
   const liquid = product.nutrition_data_per === '100ml' || Boolean(ml && !weight);
+  const factors=liquid?{ml:1,cl:10,l:1000}:{g:1,kg:1000};
+  const quantity=Number(product.product_quantity)*factors[String(product.product_quantity_unit).toLowerCase()];
   const abv = amount('alcohol');
-  return {id:code, name:product.product_name || code, source:'Open Food Facts',
+  return {packageAmount:Number.isFinite(quantity)&&quantity>0?quantity:null,id:code, name:product.product_name || code, source:'Open Food Facts',
     servingGrams:size(weight), servingMl:ml, basis:liquid?'ml':'g',
     abv:abv!=null && abv<=100 ? abv : null,
     per100g:{c:amount('energy-kcal') ?? (amount('energy-kj')==null?null:amount('energy-kj')/4.184),

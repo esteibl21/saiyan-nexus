@@ -39,5 +39,7 @@ for row in rows:
         m = measures[fid]
         grams_per_oz = m.get("1 fl oz") or m.get("1 cup", 0) / 8 or None
         row.extend(["alcohol" if 7502 <= category <= 7506 else "drink", grams_per_oz, m.get("quantity not specified")])
+    elif measures[fid].get("quantity not specified"):
+        row.extend([None,None,measures[fid]["quantity not specified"]])
 
 catalog.write_text("[\n" + ",\n".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows) + "\n]\n")

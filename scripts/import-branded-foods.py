@@ -31,6 +31,20 @@ def drink_group(category):
     return None
 
 
+def package_amount(text, liquid):
+    # A net weight may contain both customary and metric measures. Use the
+    # explicit total; ambiguous multipacks and ranges stay unspecified.
+    if not text or re.search(r"(?:[0-9]\s*[x×-]\s*[0-9]|per (?:can|bottle|pack|bar))", text, re.I):
+        return None
+    for pattern, factor in ([(r"ml",1),(r"l",1000),(r"fl\.?\s*oz",29.5735295625)] if liquid else
+                            [(r"g",1),(r"kg",1000),(r"oz",28.349523125),(r"lb",453.59237)]):
+        matches=re.findall(r"(?<![\d.])(\d+(?:\.\d+)?)\s*"+pattern+r"\b",text,re.I)
+        if len(set(matches))==1:
+            value=float(matches[0])*factor
+            return round(value,3) if value>0 else None
+    return None
+
+
 def display(text):
     return text.title() if text.isupper() else text
 
@@ -51,9 +65,9 @@ with ZipFile(args.usda_zip) as archive:
         fdc = int(row[0])
         if code not in latest or latest[code][0] < fdc:
             grams = float(row[7]) if row[8].lower() in ("g","grm","ml","mlt") and row[7] else None
-            latest[code] = (fdc, display(brand), row[4], grams, bool(row[16]), row[8].lower(), drink_group(row[10]))
-    foods = {fdc: [fdc, brand, "", code, grams, *([None] * 10), "ml" if unit in ("ml","mlt") else "g", group]
-             for fdc,brand,code,grams,discontinued,unit,group in latest.values()
+            latest[code] = (fdc, display(brand), row[4], grams, bool(row[16]), row[8].lower(), drink_group(row[10]), package_amount(row[12],unit in ("ml","mlt")))
+    foods = {fdc: [fdc, brand, "", code, grams, *([None] * 10), "ml" if unit in ("ml","mlt") else "g", group, package]
+             for fdc,brand,code,grams,discontinued,unit,group,package in latest.values()
              if not discontinued and unit in ("g", "grm", "ml", "mlt") and grams and grams > 0}
     del latest
     names = rows(archive, "food"); next(names)

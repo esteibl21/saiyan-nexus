@@ -32,7 +32,7 @@ def dishes(query, group=None):
         return []
     matches = []
     for row, words in catalog():
-        if group == "drinks" and len(row) <= 12:
+        if group == "drinks" and (len(row) <= 12 or not row[12]):
             continue
         if terms.issubset(words):
             # Prefer the dish itself over a sauce, filling or side mentioning it.
@@ -40,7 +40,7 @@ def dishes(query, group=None):
             matches.append(((base != terms, words[0] not in terms, not ({"nfs","ns"} & set(words)), len(words), row[1]), row))
     return [{"id": row[0], "name": row[1], "source": "USDA FoodData Central",
              "per100g": dict(zip(KEYS, row[2:12])),
-             **({"group":row[12], "gramsPerFlOz":row[13], "servingGrams":row[14]} if len(row)>12 else {})} for _, row in sorted(matches)[:12]]
+             **({"group":row[12], "gramsPerFlOz":row[13], "portionGrams":row[14], "servingGrams":row[14] if row[12] else None} if len(row)>12 else {})} for _, row in sorted(matches)[:12]]
 
 
 def search(query, group=None):
@@ -71,7 +71,7 @@ def barcode(code):
 
 @lru_cache(maxsize=512)
 def lookup_product(code):
-    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per"
+    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per,product_quantity,product_quantity_unit"
     try:
         req = Request(url, headers={"User-Agent": "SaiyanNexus/1.4 (https://github.com/esteibl21/saiyan-nexus)"})
         with urlopen(req, timeout=9) as response:
@@ -108,7 +108,16 @@ def lookup_product(code):
     if abv is not None and abv > 100:
         abv = None
     nutrients["alcohol"] = abv * .789 if liquid and abv is not None else None
-    return {"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
+    package = None
+    unit = str(product.get("product_quantity_unit") or "").lower()
+    factors = {"ml":1,"cl":10,"l":1000} if liquid else {"g":1,"kg":1000}
+    try:
+        package = float(product["product_quantity"]) * factors[unit]
+        if not math.isfinite(package) or package <= 0:
+            package = None
+    except (KeyError, ValueError, TypeError):
+        pass
+    return {"packageAmount":package,"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
             "source": "Open Food Facts", "per100g": nutrients}
 
 

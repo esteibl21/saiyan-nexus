@@ -1,4 +1,4 @@
-"""Render offline loading movies from the original pose masks and the bundled soundtrack.
+"""Render offline loading movies from the registered animation cels and bundled soundtrack.
 Run: python scripts/render-launch.py AUDIO_DIRECTORY OUTPUT_DIRECTORY [goku|vegeta|gohan|trunks]
 AUDIO_DIRECTORY contains the launch-*.mp4 files. Use a separate output directory.
 """
@@ -6,14 +6,15 @@ import argparse
 import math
 import subprocess
 from pathlib import Path
+from functools import lru_cache
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 FPS = 24
 WIDTH, HEIGHT = 3840, 1600
-# Each cue is a frame on the recording's own timeline. Pre-form, final-form, cue, frame count.
-SCENES = {"goku": (0, 1, 146, 219), "vegeta": (2, 3, 155, 209), "gohan": (4, 5, 169, 274), "trunks": (6, 7, 128, 201)}
+# Transformation cue and total frame count on each recording's timeline.
+SCENES = {"goku": (146, 219), "vegeta": (155, 209), "gohan": (169, 274), "trunks": (128, 201)}
 GOLD = np.array([255, 224, 27])
 RED = np.array([248, 48, 51])
 
@@ -34,107 +35,66 @@ def energy_track(movie, count):
     vowel = spectrum[:,10:105].sum(axis=1)
     voice = normalize(np.log1p(vowel)) * np.clip(vowel/(spectrum[:,2:220].sum(axis=1)+1e-8)*2.1,0,1)
     voice = np.convolve(np.pad(voice,(1,1),mode='edge'),[.18,.66,.16],mode='valid')
-    rounded = spectrum[:,12:39].sum(axis=1) > 2.4*spectrum[:,40:105].sum(axis=1)
-    return power, np.rint(np.clip((voice-.10)/.83,0,1)*6).astype(int), rounded
+    return power, np.rint(np.clip((voice-.10)/.83,0,1)*6).astype(int)
 
 
-# Lip centers in the untrimmed 768 x 1024 pose tiles, indexed like SCENES.
-LIPS = [(395,248,7), (390,225,8), (385,426,11), (384,228,10),
-        (412,365,9), (395,265,8), (399,213,8), (406,233,8)]
+# The sixteen cels per fighter share a boot-registered grid. Both boots
+# are registered to the baseline in the source artwork. These are exposure
+# sheets in frames relative to the sound cue, with longer anticipation holds
+# and closely spaced drawings through the release.
+EXPOSURES = {
+    "goku": [(0,0),(24,1),(48,2),(69,3),(86,4),(105,5),(116,4),(126,5),(135,6),(142,7),
+             (146,8),(149,9),(155,10),(161,11),(169,10),(176,11),(188,12),(197,13),(204,14),(212,15)],
+    "vegeta": [(0,0),(16,1),(31,2),(42,3),(57,4),(73,5),(84,4),(102,5),(117,4),(130,5),(141,6),(151,7),
+               (155,8),(157,9),(162,10),(168,11),(173,10),(179,11),(185,12),(194,13),(201,14),(206,15)],
+    "gohan": [(0,0),(18,1),(33,2),(47,3),(65,4),(81,5),(97,4),(111,5),(131,6),(146,5),(156,6),(165,7),
+              (169,8),(172,9),(179,10),(187,11),(196,10),(203,11),(213,12),(227,13),(242,14),(259,15)],
+    "trunks": [(0,0),(19,1),(38,2),(48,3),(62,4),(76,5),(85,4),(98,5),(111,6),(123,7),
+               (128,8),(131,9),(137,10),(143,11),(151,10),(157,11),(164,12),(176,13),(188,14),(196,15)]}
 
+# Closed and speaking lip lines in the cel artwork. Shouted vowels already
+# have a painted mouth and teeth and are held through the vocal peak.
+# Positions are relative to the left face guide (x=120) and top of its ink.
+LIPS = {
+    "goku": [(78,86),(78,92),(78,97),(77,104),(77,99),None,None,None,
+             None,None,None,None,(75,102),(77,115),(75,102),(76,110)],
+    "vegeta": [(74,106),(74,107),(74,116),(72,127),(75,125),None,None,None,
+               None,None,None,None,None,None,(71,96),(73,100)],
+    "gohan": [(75,106),(73,106),(79,125),(68,124),(76,123),None,None,None,
+              None,None,None,None,None,None,(76,121),(76,123)],
+    "trunks": [(77,80),(77,80),(78,83),(75,86),None,None,None,None,
+               None,None,None,None,(74,111),(73,106),(75,109),(67,106)]}
 
-def voiced_pose(pose, index, opening, rounded):
-    if not opening:
-        return pose
-    x,y,span = LIPS[index]
-    # Redraw only the lips. Fill their former ink from adjacent cheek skin,
-    # interpolating across the face to preserve the drawing's original shading.
-    patch = pose.crop((x-span-3,y-1,x+span+4,y+10))
-    raw = np.array(patch)
-    ramp = np.linspace(0,1,patch.width)[None,:,None]
-    clean = (raw[:,:1]*(1-ramp)+raw[:,-1:]*ramp).astype('uint8')
-    patch = Image.fromarray(clean).resize((patch.width*4,patch.height*4))
-    draw = ImageDraw.Draw(patch)
-    extent = opening/6
-    half = span*(.66+.40*extent)*(.82 if rounded else 1)
-    height = 1+extent*(8.1 if rounded else 7.2)
-    path = []
-    for angle in np.linspace(0,2*math.pi,49):
-        a,b = math.cos(angle),math.sin(angle)
-        top = (1.2+.9*a*a)
-        offset = top+(height if b>0 else 1)*b
-        path.append(((span+3+half*a)*4,offset*4))
-    draw.polygon(path,fill=(70,26,35,255),outline=(42,26,30,255),width=3)
-    if opening>=3:
-        points=[((span+3+k*half)*4,v*4) for k,v in
-                [(-.78,1.6),(-.35,.9),(.3,.8),(.79,1.6),(.55,2.6),(-.44,2.8)]]
-        draw.polygon(points,fill=(246,222,195,255))
-    if opening>=5:
-        points=[((span+3+k*half)*4,v*4) for k,v in
-                [(-.53,height-.4),(-.16,height-1.5),(.28,height-1.2),(.58,height-.4),(.14,height+.5),(-.25,height+.4)]]
-        draw.polygon(points,fill=(179,86,90,255))
-    result=pose.copy()
-    result.paste(patch.resize((raw.shape[1],raw.shape[0]),Image.Resampling.LANCZOS),(x-span-3,y-1))
+def speaking_cel(tile, point, opening):
+    if point is None or opening==0:
+        return tile
+    # Swap a small mouth drawing on a held face. Skin beside the ink supplies
+    # the face shading under the open lip. The head outline never changes.
+    x=point[0]+120
+    y=tile.getchannel('A').getbbox()[1]+8+point[1]
+    box=(x-6,y-2,x+7,y+5)
+    patch=tile.crop(box)
+    left,right=np.array(patch)[:,:1],np.array(patch)[:,-1:]
+    u=np.linspace(0,1,13)[None,:,None]
+    patch=Image.fromarray(np.uint8(left*(1-u)+right*u)).resize((52,28))
+    draw=ImageDraw.Draw(patch)
+    height=(4,9,15,22)[opening]
+    draw.polygon([(6,8),(18,5),(34,5),(45,7),(39,height),(28,height+3),(15,height)],fill=(76,29,35,255))
+    if opening>=2:draw.line([(12,7),(27,6),(40,7)],fill=(252,224,203,255),width=2)
+    result=tile.copy();result.paste(patch.resize((13,7),Image.Resampling.LANCZOS),box[:2])
     return result
 
 
-# Braced, contracted, peak, and release poses. The recorded Vegeta line builds
-# into a head-back yell. Gohan holds his fists in before the SSJ2 burst.
-BEATS = {
-    'goku': [(0,.05),(.25,.16),(.54,.40),(.74,.74),(.9,.97),(1,-.88),(1.10,-.44),(1.22,.12),(1.55,-.04)],
-    'vegeta': [(0,.16),(.22,.36),(.41,.52),(.62,.42),(.80,.82),(.94,1),(1,-1),(1.14,-.78),(1.34,-.35)],
-    'gohan': [(0,.21),(.15,.72),(.29,.94),(.43,-.18),(.62,-.32),(.85,.28),(.96,.74),(1,-1),(1.15,-.55),(1.4,-.18)],
-    'trunks': [(0,.02),(.24,.14),(.48,.29),(.72,.65),(.94,.91),(1,-.91),(1.12,-.39),(1.39,-.08)]}
-
-
-def charge_pose(image, bounds, beat, impulse):
-    # Inverse mesh in figure coordinates. The jaw, shoulders and hands travel
-    # different distances; both legs stay planted throughout the wind-up.
-    x0,y0,x1,y1=bounds
-    cx=(x0+x1)/2
-    w,h=x1-x0,y1-y0
-    nx,ny=12,22
-    xs=np.linspace(0,image.width,nx+1).round().astype(int)
-    ys=np.linspace(0,image.height,ny+1).round().astype(int)
-    vertices={}
-    for j,y in enumerate(ys):
-        z=(y-y0)/h
-        head=math.exp(-((z-.16)/.15)**2)
-        shoulder=math.exp(-((z-.34)/.14)**2)
-        hand=math.exp(-((z-.51)/.16)**2)
-        for i,x in enumerate(xs):
-            side=(x-cx)/(w/2)
-            limb=min(1,abs(side))**1.5
-            dx=side*w*(.095*hand+.045*shoulder)*beat*limb
-            dy=h*(-.046*head*beat-.022*shoulder*beat+.054*hand*beat*limb)
-            dy+=h*impulse*.009*(shoulder+head)
-            vertices[i,j]=(x+dx,y+dy)
-    mesh=[]
-    for j in range(ny):
-        for i in range(nx):
-            corners=[vertices[k] for k in ((i,j),(i,j+1),(i+1,j+1),(i+1,j))]
-            mesh.append(((xs[i],ys[j],xs[i+1],ys[j+1]),sum(corners,())))
-    return image.transform(image.size,Image.Transform.MESH,mesh,Image.Resampling.BILINEAR)
-
-
-def sprite(atlas, index, transformed, color, max_width, opening=0, rounded=False):
-    pose = atlas.crop((index*768, 0, (index+1)*768, 1024))
-    pose = voiced_pose(pose,index,opening,rounded)
-    pose = pose.crop(pose.getchannel("A").getbbox())
-    fit = min(HEIGHT*(.80 if transformed else .72)/pose.height, HEIGHT*max_width/pose.width)
-    pose = pose.resize((round(pose.width*fit),round(pose.height*fit)),Image.Resampling.LANCZOS)
-    mask = Image.new("L",(880,1440))
-    offset = ((880-pose.width)//2,1370-pose.height)
-    mask.paste(pose.getchannel("A"),offset)
-    rim = mask.filter(ImageFilter.MaxFilter(9))
-    glow = rim.filter(ImageFilter.GaussianBlur(18))
-    alpha = ImageChops.lighter(rim, glow.point(lambda a:min(255,a*2)))
-    art = Image.new("RGB",mask.size,tuple(color))
-    art.paste((255,232,166),mask=rim)
-    # Preserve the original ink lines, including Vegeta's forehead seal, at both decode sizes.
-    art.paste(pose.convert('RGB'),offset,pose.getchannel('A'))
-    art.putalpha(alpha)
-    return art
+def registered_cel(atlas, index, who, opening):
+    col,row=index%8,index//8
+    tile_height=atlas.height//2
+    tile=atlas.crop((col*384,row*tile_height,(col+1)*384,(row+1)*tile_height))
+    tile=speaking_cel(tile,LIPS[who][index],opening)
+    # One uniform scale for every cel of a fighter, including the transformed
+    # form. All movement of knees, shoulders, hair and hands is in the drawing.
+    scale=2.23 if who=="trunks" else 2.32
+    tile=tile.resize((round(384*scale),round(tile_height*scale)),Image.Resampling.LANCZOS)
+    return tile
 
 
 # Each blade is a rising, tapered sheet of light. Coordinates are in units of frame height.
@@ -204,19 +164,20 @@ class Aura:
 
 
 def render(who, audio, out):
-    first, last, cue, count = SCENES[who]
+    cue, count = SCENES[who]
     source = audio/f"launch-{who}.mp4"
     output = out/source.name
     if source.resolve() == output.resolve():
         raise ValueError("Use a separate output directory")
-    atlas = Image.open(Path(__file__).with_name("launch-poses.webp"))
+    atlas=Image.open(Path(__file__).with_name("launch-cels")/(who+".webp")).convert("RGBA")
     base_color = {"goku": RED, "trunks": np.array([167, 115, 242])}.get(who, GOLD)
-    max_width = .365 if who == "trunks" else .42
-    poses = [sprite(atlas, first, False, base_color, max_width), sprite(atlas, last, True, GOLD, max_width)]
-    power, openings, rounded = energy_track(source, count)
-    speaking = {(form,0,False):pose for form,pose in enumerate(poses)}
-    bounds = [p.getchannel('A').point(lambda x:255 if x>215 else 0).getbbox() for p in poses]
-    timing, movement = zip(*BEATS[who])
+    power, openings = energy_track(source, count)
+    schedule=EXPOSURES[who]
+    assert schedule[0]==(0,0) and (cue,8) in schedule and schedule[-1][0]<count
+
+    @lru_cache(maxsize=12)
+    def cel(index,opening):
+        return registered_cel(atlas,index,who,opening)
     encoder = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "pipe:0", "-i", str(source), "-map", "0:v:0",
         "-map", "1:a:0", "-c:a", "copy", "-c:v", "libx264", "-threads", "3", "-preset", "veryfast",
@@ -224,7 +185,7 @@ def render(who, audio, out):
         str(output)], stdin=subprocess.PIPE)
     # Soft atmospheric gradients are sampled separately from the high-resolution character, arcs and embers.
     aura = Aura()
-    pose_tops = [(1510 - p.height + p.getchannel("A").getbbox()[1])/HEIGHT for p in poses]
+    pose_tops = [(1450 - p.height + p.getchannel("A").getbbox()[1])/HEIGHT for p in [cel(0,0),cel(8,0)]]
     rng = np.random.default_rng(47)
     motes = rng.uniform(size=(62, 4))
     for n in range(count):
@@ -249,24 +210,10 @@ def render(who, audio, out):
             xx = (px+.008*math.sin(t+py*17))*WIDTH
             yy = h*HEIGHT
             draw.line((xx,yy,xx+2,yy-4-11*size),fill=tuple((color*(.24+.41*size)*math.sin(math.pi*h)).astype(int)),width=2)
-        form=int(n>=cue)
-        open_level=int(openings[n])
-        lip=(form,open_level,bool(rounded[n]) if open_level else False)
-        if lip not in speaking:
-            speaking[lip]=sprite(atlas,(first,last)[form],bool(form),(base_color,GOLD)[form],
-                                 max_width,lip[1],lip[2])
-        impulse=(level-power[max(0,n-2)])*3
-        beat=float(np.interp(n/cue,timing,movement))
-        pose=charge_pose(speaking[lip],bounds[form],beat,impulse)
-        # A slight crouch anticipates the reveal. The feet stay planted during the recoil.
-        anticipation = max(0, 1-abs(elapsed+.24)/.63) if elapsed<0 else 0
-        recoil = math.exp(-max(0,elapsed)*4.8)*math.sin(max(0,elapsed)*16)
-        breath = .014*math.sin(t*3.1) + .009*level
-        height = 1 + breath - .053*anticipation + .031*recoil
-        width = 1 - breath*.35 + .032*anticipation
-        body = pose.resize((round(pose.width*width),round(pose.height*height)),Image.Resampling.BICUBIC)
-        sway = round(7*math.sin(t*2.2) + 6*level*math.sin(t*15))
-        frame.paste(body,((WIDTH-body.width)//2+sway,1510-body.height),body.getchannel("A"))
+        index=next(i for start,i in reversed(schedule) if n>=start)
+        opening=min(3,(int(openings[n])+1)//2) if LIPS[who][index] else 0
+        body=cel(index,opening)
+        frame.paste(body,((WIDTH-body.width)//2,1450-body.height),body.getchannel("A"))
         draw = ImageDraw.Draw(frame,"RGBA")
         if who in ("vegeta","gohan") and n>=cue:
             draw = ImageDraw.Draw(frame, "RGBA")
@@ -292,7 +239,7 @@ def render(who, audio, out):
         flash = {-1:.24, 0:.94, 1:.68, 2:.39, 3:.16, 4:.05}.get(n-cue,0)
         if flash:
             frame=Image.blend(frame,Image.new('RGB',frame.size,(255,248,220)),flash)
-        if n in (0,cue+20):
+        if n in (0,count-1):
             suffix="-start" if n==0 else ""
             frame.save(out/f"launch-{who}{suffix}.webp",quality=91,method=4)
         encoder.stdin.write(frame.tobytes())

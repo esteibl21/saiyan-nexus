@@ -44,7 +44,7 @@ class ProductIndex:
         fdc, brand, name, code, grams, *values = row
         title = name if words(brand).issubset(words(name)) else brand + " · " + name
         liquid = len(row) > 15 and row[15] == "ml"
-        return {"group":row[16] if len(row)>16 else None, "basis":"ml" if liquid else "g", "servingMl": grams if liquid else None, "name":title, "id":fdc, "source":"USDA Branded Foods", "barcode":code,
+        return {"packageAmount":row[17] if len(row)>17 else None, "group":row[16] if len(row)>16 else None, "basis":"ml" if liquid else "g", "servingMl": grams if liquid else None, "name":title, "id":fdc, "source":"USDA Branded Foods", "barcode":code,
                 "servingGrams":None if liquid else grams, "per100g":dict(zip(KEYS,values))}
 
     def search(self, query, limit=12, group=None):

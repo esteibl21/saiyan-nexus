@@ -28,14 +28,14 @@ async function loadCatalog() {
 function catalog(){return catalogPromise??=loadCatalog().catch(e=>{catalogPromise=null;throw e;});}
 function packaged(row) {
   return {id:row[0],name:row[2].toLowerCase().includes(row[1].toLowerCase())?row[2]:row[1]+' · '+row[2],
-    barcode:row[3],group:row[16],basis:row[15]==='ml'?'ml':'g',servingMl:row[15]==='ml'?row[4]:null,servingGrams:row[15]==='ml'?null:row[4],source:'USDA Branded Foods',per100g:values(row.slice(5))};
+    barcode:row[3],packageAmount:row[17],group:row[16],basis:row[15]==='ml'?'ml':'g',servingMl:row[15]==='ml'?row[4]:null,servingGrams:row[15]==='ml'?null:row[4],source:'USDA Branded Foods',per100g:values(row.slice(5))};
 }
 function dishMatches(query,data,group) {
   const singular = s=>s.replace(/s$/,'');
   const target=words(query).map(singular);
   const matches=data.dishes.filter(row=>(group!=='drinks'||row[12])&&target.every(w=>words(row[1]).some(x=>singular(x)===w)));
   const score=row=>(target.join(' ')===words(row[1].split(',')[0]).map(singular).join(' ')?0:1000)+row[1].length-(/, nfs/i.test(row[1])?12:0);
-  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(row=>({id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2,12)),group:row[12],gramsPerFlOz:row[13],servingGrams:row[14]}));
+  return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(row=>({id:row[0],name:row[1],source:'USDA FoodData Central',per100g:values(row.slice(2,12)),group:row[12],gramsPerFlOz:row[13],portionGrams:row[14],servingGrams:row[12]?row[14]:null}));
 }
 function search(query,data,group){
   const target=words(query);
@@ -52,7 +52,7 @@ async function product(code,data,signal){
   if(index!==undefined)return packaged(data.rows[index]);
   let result;
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per',{signal});
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
     if(!r.ok&&r.status!==404)throw Error();
     result=await r.json();
   }catch{throw Error('Product lookup is temporarily unavailable. Try again or search by name.');}

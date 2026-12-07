@@ -998,3 +998,20 @@ dialog.friend-art-viewer[data-crop][open] { height:fit-content; grid-template-ro
 .food-scanner .scan-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .drink-choices { display:flex; flex-wrap:wrap; gap:.35rem; margin:.6rem 0; }
 .drink-choices button { flex:1 0 auto; }
+
+.food-scanner [data-manual] {margin:.6rem 0;color:#d4ddeb;}
+.food-scanner .scan-portions,.food-scanner .scan-amount {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:.5rem 0;}
+.food-scanner .scan-portions button {min-height:48px;}
+.food-scanner .scan-portions button small {display:block;font-size:.8rem;}
+body.rb-mode .food-scanner .scan-portions [aria-pressed=true] {color:#231605!important;background:linear-gradient(#ffe5a1,#f1ae45)!important;border-color:#fed584!important;}
+.food-scanner .scan-amount label {display:grid;gap:.25rem;margin:0;}
+.food-scanner .scan-amount :is(input,select) {width:100%;min-width:0;}
+
+.food-scanner[data-matched=true] :is(.scan-modes,[data-pane]) { display:none; }
+.food-scanner [data-change] {margin:.25rem 0;font-size:.85rem;}
+
+.food-scanner .scan-item-title {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.food-scanner .scan-item-title strong {color:#ffda82;}
+.food-scanner .scan-item-title button {padding:.3rem .55rem;font-size:.78rem;}
+.food-scanner .scan-portions [aria-pressed=true] small {color:#443010!important;}
+body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!important;color:#231604!important;font-weight:700;border-color:#ffdf9c!important;text-shadow:none;}
