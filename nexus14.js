@@ -1854,14 +1854,48 @@ function scheduledMeals(day,edit) {
  }
  return c;
 }
+function scannedMealDetails(food,dayKey){
+ const {a,d}=dialog(food.name),clock=mealClockInput('Consumed time',food.time);
+ a.append(el('p','',food.portion),clock.group);
+ for(const [i,key] of nutrientKeys201.entries()){
+  const value=food[key],label=nutrientNames201[i];
+  a.append(el('p','',label+' · '+(value==null?'Unreported':(food.partialNutrients?.includes(key)?'≥ ':'')+fmt(value)+(i?' g':' calories'))));
+ }
+ const details=el('details');details.append(el('summary','','Nutrients'));
+ for(const [key,[name]] of Object.entries(extraNutrients))details.append(el('p','',name+' · '+nutrientTotal([food],key)));
+ a.append(details);
+ const status=el('p');status.setAttribute('role','status');
+ function commit(remove){
+  const previous=S.logs[dayKey];
+  if(!previous || !previous['custom_'+food.id]){d.remove();render();return;}
+  const record={...previous};
+  if(remove)record['custom_'+food.id]=false;
+  else{
+   const time=mealClockLabel(clock.read());
+   record.customFoods=previous.customFoods.map(item=>{
+    if(item.id!==food.id||time===item.time)return item;
+    const next={...item,time,slot17:'custom'};
+    if(Number.isFinite(item.consumedAt)){
+     const at=new Date(item.consumedAt),parts=mealClockParts(time);at.setHours(parts.hour,parts.minute,0,0);next.consumedAt=at.getTime();
+    }
+    return next;
+   });
+  }
+  S.logs[dayKey]=record;
+  if(!save()){S.logs[dayKey]=previous;status.textContent='Unable to save the food log.';return;}
+  d.remove();render();
+ }
+ a.append(btn('Update food log',()=>commit(false),'rb-gold'),btn('Remove from food log',()=>commit(true)),status);
+}
 function nutrition(){tabs(['Today','Plan','Consumed']);shell.querySelector('.rb-tabs')?.after(btn('Smart meal planner',()=>legacy('nutritionlog'),'smart-planner-shortcut'));if(sub.nutrition==='Plan'){shell.append(scheduledMeals(selectedMealDay(),true),btn('Plan week',()=>{sub.groceries='Meal Plan';go('groceries')},'rb-cta'));return}if(sub.nutrition==='Consumed'){shell.append(btn('Edit consumed foods & label values',()=>legacy('nutritionlog'),'rb-cta'));let c=card('Consumed foods',true);for(const s of trackerSlots()){const r=s[3][smartIndex(s,log())];if(r)c.append(el('p','',s[0]+' · '+r[0]+' · '+servingText201(mealPortion201({name:r[0],portion:r[1]}))));}for(const x of log().customFoods||[])if(log()['custom_'+x.id])c.append(el('p','',[x.name,x.portion||'Portion size unrecorded',mealClockParts(x.time)?mealClockLabel(x.time):'',x.quickNutrient?'':(x.c??'—')+' calories'].filter(Boolean).join(' · ')));shell.append(c);if(activeNutrients().length)shell.append(optionalTotals());return}const {totals,missing}=total201(),g=lows(),targets=[g[0],g[1],g[2],Number(S.carbGoal)||0,Number(S.fatGoal)||0];const c=card('Nutrition summary',true);c.classList.add('rb-nutri');const ring=el('div','rb-ring');ring.style.setProperty('--pc',clamp(totals[0]/Math.max(1,g[0])*100,0,100)+'%');let inn=el('div');inn.append(el('strong','',fmt(totals[0])),el('small','','/ '+fmt(g[0])+' calories'));ring.append(inn);const lines=el('div');for(const [i,icon,color] of [[1,'💪','#38c9ff'],[3,'🌾','#ffcf35'],[4,'◆','#bd66ff'],[2,'🌿','#6de530']]){let line=el('div','rb-nline');line.style.setProperty('--line',color);let row=el('div','rb-row rb-between');row.append(el('b','',icon+' '+nutrientNames201[i].replace('Carbohydrate','Carbs')),el('span','',fmt(totals[i])+' g'+(targets[i]?' / '+targets[i]+' g':'')+(missing[i]?' + ?':'')));line.append(row);line.append(bar(totals[i],targets[i]));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{if(i!==3&&i!==4){legacy('nutritionlog');return}const {a,d}=dialog(nutrientNames201[i]+' target'),input=el('input');input.type='number';input.min=0;input.step='any';input.value=targets[i]||'';const label=el('label','','Daily target (grams)');label.append(input);a.append(label,btn('Save target',()=>{if(!input.validity.valid)return;S[i===3?'carbGoal':'fatGoal']=+input.value;save();d.remove();render()}),btn('Edit foods and nutrition',()=>{d.remove();legacy('nutritionlog')}))};line.onkeydown=e=>{if(e.key==='Enter')line.click()};lines.append(line)}c.append(ring,lines);shell.append(c,nutritionActions());if(activeNutrients().length)shell.append(optionalTotals());shell.append(foodScanner());let meals=card('Meals today',true);let title=el('div','rb-row rb-between');const add=btn('+',()=>customMeal());add.setAttribute('aria-label','Add or edit food');title.append(el('h2','plate-title','Meals – Today'),add);meals.append(title,mealSearch(()=>recipesFor201().map((recipe,i)=>({name:recipe.name,value:i})),i=>{
  const recipe=recipesFor201()[i],slot=trackerSlots().find(s=>s[1]===recipe.slot && !log().hiddenMealSlots?.includes(s[1]));
  const row=slot?.[3].findIndex(r=>r[0]===recipe.name);
  if(row>=0)pickMeal(slot,row);else customMeal('log',S.day,i);
-},'Search meals'));const hidden=log().hiddenMealSlots||[],snap=snapshot(),library=recipesFor201(),entries=mealScheduleForDay(snap),shownFood=new Set();
+},'Search meals'));const hidden=log().hiddenMealSlots||[],snap=snapshot(),library=recipesFor201(),entries=mealScheduleForDay(snap),shownFood=new Set(),timeline=[];
+ const dayKey=key();
  const extra=snap.slots.find(s=>s[1]==='extra');
  if(extra&&!hidden.includes('extra')&&!entries.some(e=>e.slot?.[1]==='extra'))entries.push({slot:extra});
- for(const {slot:s,plan} of entries){
+ for(const {slot:s,plan,time} of entries){
   const label=s?.[0]?.split(' · ').at(-1)||'Planned meal',when=plan?.time?mealClockLabel(plan.time)+' · '+label:(s?.[0]||label);
   const id='plan_'+(plan?.id||'slot_'+s[1]),eaten=s?s[3][smartIndex(s,snap.l)]:null;
   const food=(snap.l['custom_'+id] && snap.l.customFoods?.find(x=>x.id===id)) ||
@@ -1882,12 +1916,21 @@ function nutrition(){tabs(['Today','Plan','Consumed']);shell.querySelector('.rb-
   const pictured=plan||food||eaten;
   const original=pictured && library.find(r=>r.name===(pictured.name||pictured[0]) && r.foodPhoto201);
   const visual=mealPicture(pictured?.foodPhoto201?pictured:original||pictured)||emptyMealPicture(s?.[1]);
-  row.append(visual||el('span','rb-foodglyph','🍽'),text,el('span','',actual?'✓':'›'));meals.append(row);
+  row.append(visual||el('span','rb-foodglyph','🍽'),text,el('span','',actual?'✓':'›'));timeline.push({time:time??Infinity,row});
  }
  for(const x of snap.l.customFoods||[])if(snap.l['custom_'+x.id]&&!shownFood.has(x.id)){
+  if(x.scannerSource){
+   const row=btn('',()=>scannedMealDetails(x,dayKey),'rb-foodrow'),description=el('div');
+   const clock=mealClockParts(x.time),when=clock?mealClockLabel(x.time)+' · Logged':'Logged';
+   description.append(el('strong','',x.name),el('small','',when),el('small','meal-portion',mealPortion201(x,library)||x.portion));
+   description.append(el('small','',nutrientKeys201.map((k,i)=>x[k]==null?null:(x.partialNutrients?.includes(k)?'≥ ':'')+fmt(x[k])+[' calories',' g protein',' g fiber',' g carbs',' g fat'][i]).filter(Boolean).join(' · ')));
+   row.append(mealPicture(x)||el('span','rb-foodglyph','🍽'),description,el('span','','✓'));
+   timeline.push({time:clock?clock.hour*60+clock.minute:Infinity,row});continue;
+  }
   const row=el('div','rb-shoprow'),description=el('div');description.append(el('strong','',x.name),el('small','meal-portion',mealPortion201(x,library)||x.portion||'Portion size unrecorded'));
-  description.append(el('small','',x.quickNutrient?mealClockLabel(x.time):nutrientKeys201.map((k,i)=>x[k]==null?null:fmt(x[k])+[' calories',' g protein',' g fiber',' g carbs',' g fat'][i]).filter(Boolean).join(' · ')));const image=mealPicture(x);if(image)description.prepend(image);row.append(description);meals.append(row);
+  description.append(el('small','',x.quickNutrient?mealClockLabel(x.time):nutrientKeys201.map((k,i)=>x[k]==null?null:fmt(x[k])+[' calories',' g protein',' g fiber',' g carbs',' g fat'][i]).filter(Boolean).join(' · ')));const image=mealPicture(x);if(image)description.prepend(image);row.append(description);timeline.push({time:Infinity,row});
  }
+ for(const {row} of timeline.sort((a,b)=>a.time-b.time))meals.append(row);
 if(hidden.length){
  const restore=el('details');restore.append(el('summary','','Removed meal slots'));
  for(const slot of trackerSlots().filter(s=>hidden.includes(s[1])))restore.append(btn('Restore '+slot[0],()=>{

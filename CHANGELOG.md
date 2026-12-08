@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.36
+
+- Scans default to the device’s current time and appear as eaten in Meals Today. Choose a custom time or scheduled slot for an earlier meal.
+- Scan several foods and drinks into one meal, adjust each portion, then log the combined macros and nutrients once.
+
 ## Android 1.4.35
 
 - Choose T-bone, porterhouse, New York strip or filet mignon and enter cooked ounces directly in a meal. Poultry, fish, grains and sides have their own choices. Each portion updates the plate macros and meal log.

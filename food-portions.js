@@ -147,7 +147,7 @@ const foodPortions = (()=>{
 const foodSearchNutrients={c:'Calories',p:'Protein',f:'Fiber',carb:'Carbs',fat:'Fat'};
 function foodMacroSummary(values){
   return Object.entries(foodSearchNutrients).filter(([key])=>Number.isFinite(values?.[key]))
-    .map(([key,label])=>Math.round(values[key]*10)/10+(key==='c'?' cal':' g '+label.toLowerCase())).join(' · ');
+    .map(([key,label])=>(values.partialNutrients?.includes(key)?'≥ ':'')+Math.round(values[key]*10)/10+(key==='c'?' cal':' g '+label.toLowerCase())).join(' · ');
 }
 function nutrientFilter(onChange){
   const box=document.createElement('details'),title=document.createElement('summary'),inputs={};

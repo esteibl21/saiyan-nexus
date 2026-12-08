@@ -96,12 +96,15 @@ function legacyMacros201(row,done,l){
 }
 function total201(){
   const l=log(),totals=[0,0,0,0,0],missing=[0,0,0,0,0];
-  const add=values=>values.forEach((n,i)=>{if(n==null||!Number.isFinite(+n))missing[i]++;else totals[i]+=+n});
+  const add=(values,partial)=>values.forEach((n,i)=>{
+    if(n==null||!Number.isFinite(+n)){missing[i]++;return;}
+    totals[i]+=+n;if(partial?.includes(nutrientKeys201[i]))missing[i]++;
+  });
   for(const slot of trackerSlots()){
     const row=slot[3][smartIndex(slot,l)];
     if(row)add(legacyMacros201(row,slot[2],l));
   }
-  for(const x of l.customFoods||[])if(l['custom_'+x.id])add(nutrientKeys201.map(k=>x[k]));
+  for(const x of l.customFoods||[])if(l['custom_'+x.id])add(nutrientKeys201.map(k=>x[k]),x.partialNutrients);
   return {totals,missing};
 }
 function macroPanel201(){

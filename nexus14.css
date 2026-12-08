@@ -1233,3 +1233,9 @@ label.rest-alert-toggle{display:flex;align-items:center;gap:.6rem;min-height:44p
 .food-scanner .plate-variant{grid-column:1/-1}
 .food-scanner .plate-portion input,.food-scanner .plate-portion select,.food-scanner .plate-preset select{width:100%;min-width:0;margin:0;box-sizing:border-box}
 .food-scanner .plate-preset{margin:.65rem 0}
+
+.food-scanner [data-log-time]{display:grid;gap:.3rem;margin:.6rem 0}
+.food-scanner [data-log-time] label{display:grid;gap:.25rem}
+.food-scanner [data-log-time] select{max-width:100%}
+.food-scanner .scan-meal-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!important;color:#fff!important;border-color:#8397aa!important}
