@@ -474,17 +474,33 @@ function header(){
    const stats=el('div','chamber-readouts');
    const readouts=routine.length?[['Exercises',routine.length],['Complete',logged+' / '+routine.length]]:[['Day type','Recovery'],['Week',S.week]];
    for(const [label,value] of readouts){
-     const stat=el('div');stat.append(el('small','',label),el('b','',value));stats.append(stat);
+     const stat=el('div');const number=el('b','',value);
+     if(label==='Complete')number.dataset.workoutCount='';
+     stat.append(el('small','',label),number);stats.append(stat);
    }
    h.append(stats);
  }
  shell.append(h)
 }
-function power(){const {xp,rank}=scoreInfo(),c=card('Power level',true),im=ChamberFriends.badge(xp),info=el('div');c.classList.add('power');info.append(el('small','kicker','Power level'),el('b','',fmt(xp)),el('small','rank',rank+' · Lv '+(Math.floor(xp/500)+1)),bar(xp%500,500),el('small','xp','XP '+xp%500+' / 500'));c.append(im,info);
+function updatePower(c){
+ const {xp,rank}=scoreInfo();
+ if(c.dataset.xp===String(xp))return;
+ c.dataset.xp=xp;
+ const badge=ChamberFriends.badge(xp),old=c.querySelector('.saiyan-badge');
+ if(old)old.replaceWith(badge);else c.querySelector('.power-values').before(badge);
+ c.querySelector('.power-values>b').textContent=fmt(xp);
+ c.querySelector('.rank').textContent=rank+' · Lv '+(Math.floor(xp/500)+1);
+ c.querySelector('.rb-bar>i').style.width=(xp%500/5)+'%';
+ c.querySelector('.xp').textContent='XP '+xp%500+' / 500';
+}
+function power(){
+ const c=card('Power level',true),info=el('div','power-values');c.classList.add('power');
+ info.append(el('small','kicker','Power level'),el('b'),el('small','rank'),bar(0,500),el('small','xp'));
+ c.append(info);updatePower(c);
  {
    const hit=btn('',()=>{
      if(page!=='progress'){sub.progress='Overview';go('progress');return}
-     const {a}=dialog('Power level');
+     const {a}=dialog('Power level'),{xp,rank}=scoreInfo();
      a.append(el('h3','',fmt(xp)+' XP · '+rank),
        el('p','',fmt(500-xp%500)+' XP to level '+(Math.floor(xp/500)+2)+'.'),
        el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
@@ -570,6 +586,12 @@ function trackerFraction(index,value,goal){
  return value/goal;
 }
 function dailyGoalMeter(routine,trackers,action,destination){
+ const meter=btn('',action,'meter-hit');
+ meter.append(el('span','rb-bar goal-segments'),el('b','meter-percent'));
+ updateDailyGoalMeter(meter,routine,trackers,destination);
+ return meter;
+}
+function updateDailyGoalMeter(meter,routine,trackers,destination){
  const goals=[];
  if(routine.length)goals.push(['Workout','#bd94ff',completedExercises(routine)/routine.length]);
  for(const index of [0,1,2,5]){
@@ -579,19 +601,18 @@ function dailyGoalMeter(routine,trackers,action,destination){
      goals.push([label,color,clamp(trackerFraction(index,trackers.values[index],target),0,1)]);
    }
  }
- const track=el('span','rb-bar goal-segments'),descriptions=[];
+ const track=meter.querySelector('.goal-segments'),segments=[],descriptions=[];
  let total=0;
  for(const [label,color,fraction] of goals){
    const segment=el('i');segment.style.backgroundColor=color;
    segment.style.width=(fraction/goals.length*100)+'%';
-   track.append(segment);total+=fraction;descriptions.push(label+' '+goalPercent(fraction)+'%');
+   segments.push(segment);total+=fraction;descriptions.push(label+' '+goalPercent(fraction)+'%');
  }
  const percent=goalPercent(goals.length?total/goals.length:0)+'%';
- const meter=btn('',action,'meter-hit');
- meter.append(track,el('b','meter-percent',percent));
+ for(const segment of track.querySelectorAll(':scope > i'))segment.remove();
+ track.append(...segments);meter.querySelector('.meter-percent').textContent=percent;
  meter.title='Daily goals '+percent+' · '+descriptions.join(' · ');
  meter.setAttribute('aria-label',meter.title+'. '+destination);
- return meter;
 }
 function daily({values,goals,missing}){
  const c=card('Daily intake');
@@ -1017,7 +1038,7 @@ function startingPounds(text){
  const match=String(text||'').match(/\d+(?:\.\d+)?/);
  return match?Number(match[0])*(/\bkg\b/i.test(text)?1/.45359237:1):0;
 }
-function setsDialog(i,r){
+function setsDialog(i,r,onSaved){
  const {a,d}=dialog(r[0]+' · Sets'),quick=el('div','rb-row'),units=el('select');
  units.setAttribute('aria-label','Weight unit');units.add(new Option('Pounds','lb'));units.add(new Option('Kilograms','kg'));units.value=preferredLiftUnit();
  const factor=()=>units.value==='kg'?.45359237:1,display=n=>Number((n*factor()).toFixed(3));
@@ -1050,7 +1071,7 @@ function setsDialog(i,r){
    if(valid.length){const best=valid.reduce((x,y)=>x.w>=y.w?x:y);rec['lift'+i]=best.w+' x '+best.r+' x '+valid.length}
    else if(sets.some(x=>x.w!=null))rec['lift'+i]=String(sets.find(x=>x.w!=null).w);
    else delete rec['lift'+i];
-   save();d.remove();render();
+   save();d.remove();onSaved();
  }),btn('Advanced set / unit tools',()=>{d.remove();legacy('daily')}));
 }
 function editToday(action,index,row) {
@@ -1449,8 +1470,21 @@ function training(){
  const meter=dailyGoalMeter(routine,trackers,()=>openSection('Week'),'View weekly plan');
  const weight=el('img','mission-emblem');weight.src='nav1.jpg';weight.alt='';mission.append(weight,row,day,meter);
  const consolePanel=el('div','training-console');consolePanel.append(mission,daily(trackers));shell.append(consolePanel);
- if(routine.length)shell.append(actionPlate(['active','paused'].includes(S.nxSessions?.[key()]?.status)?'Resume workout':'Go to today’s workout',guidedWorkout,'workout'));
- else shell.append(actionPlate('View weekly plan',()=>openSection('Week'),'plan'));
+ const cardio=exerciseTracker(),checks=[];
+ const workoutLabel=()=>['active','paused'].includes(S.nxSessions?.[key()]?.status)?'Resume workout':'Go to today’s workout';
+ const workout=routine.length?actionPlate(workoutLabel(),()=>guidedWorkout(updateWorkout),'workout'):actionPlate('View weekly plan',()=>openSection('Week'),'plan');
+ shell.append(workout);
+ function updateWorkout(){
+   if(!mission.isConnected)return;
+   const record=log();
+   checks.forEach((box,index)=>{box.checked=!!record['done'+index];});
+   q('[data-workout-count]',shell).textContent=completedExercises(routine)+' / '+routine.length;
+   updateDailyGoalMeter(meter,routine,dailyTrackers(),'View weekly plan');
+   updatePower(q('.scene .power',shell));
+   const label=workoutLabel();workout.lastElementChild.textContent=label;workout.setAttribute('aria-label',label);
+   cardio.dispatchEvent(new Event('workoutchange'));
+   if(!draft)ChamberFriends.trainChanged();
+ }
  const c=card('Exercise list',true);const heading=el('div','exercise-heading');
  const library=btn('Library',()=>showLibrary17('exercise'),'exercise-library-shortcut');
  library.setAttribute('aria-label','Exercise library');library.title='Exercise library';
@@ -1458,11 +1492,13 @@ function training(){
  heading.append(el('h2','plate-title','Today’s exercises'),library,add);c.append(heading);
  if(routine.length)c.append(el('p','exercise-demo-hint','Tap an exercise for an example. Tap sets × reps to log.'));
  routine.forEach((r,i)=>{const line=el('div','rb-exrow'),visual=btn('',()=>showMovement(r),'muscle-btn'),name=btn('',()=>showMovement(r),'exercise-name');name.setAttribute('aria-label',r[0]+' example');visual.append(muscleDiagram(r[0]));visual.setAttribute('aria-label',r[0]+' movement');name.append(el('b','',r[0]),el('small','',muscleGroups(r[0])[0]||'Custom exercise'));
- const sets=btn(r[1],()=>setsDialog(i,r),'set-count'),cb=el('input');sets.setAttribute('aria-label','Log '+r[1]+' for '+r[0]);cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);cb.onchange=()=>set('done'+i,cb.checked,true);const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
+ const sets=btn(r[1],()=>setsDialog(i,r,updateWorkout),'set-count'),cb=el('input');sets.setAttribute('aria-label','Log '+r[1]+' for '+r[0]);cb.type='checkbox';cb.checked=!!log()['done'+i];cb.setAttribute('aria-label','Complete '+r[0]);checks.push(cb);
+ cb.onchange=()=>{set('done'+i,cb.checked);updateWorkout();};
+ const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
  if(!routine.length)c.append(el('p','','Recovery day'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
- shell.append(c,exerciseTracker(),planSwitcher());tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
+ shell.append(c,cardio,planSwitcher());tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
 }
 function showMovement(r){
  const {a,d}=dialog(r[0]); d.classList.add('movement-overlay');a.classList.add('movement-dialog');
@@ -2234,7 +2270,7 @@ function recommendedSetRest([name,prescription]){
  if(/curl|raise|extension|pushdown|fly|plank|crunch|calf/i.test(name))return 60;
  return 90;
 }
-function guidedWorkout(){
+function guidedWorkout(onLeave=render){
  const k=key(),routine=dayRoutine(S.day).map(r=>[...r]),record=log(),sessions=S.nxSessions??={};
  if(!routine.length)return;
  const names=routine.map(r=>r[0]);
@@ -2269,7 +2305,7 @@ function guidedWorkout(){
    ChamberLaunch.prepareRestSound();ChamberLaunch.setRestDeadline(st.restEnd);
    drawSession();timer=setInterval(updateClock,500);ChamberLaunch.playWorkoutSound(a).catch(()=>{});
  }
- function leave(){stop();d.remove();render()}
+ function leave(){stop();d.remove();onLeave()}
  if(st.status==='active')stop();
  close.onclick=leave;
 function required(i){return Math.max(1,Math.min(20,parseInt(routine[i][1])||3))}function sets(i){return (record['sets19_'+i]||[]).filter(x=>x.w!=null&&x.r!=null&&Number.isFinite(+x.w)&&Number.isFinite(+x.r)&&+x.r>0)}function nextIncomplete(i){for(let j=1;j<=routine.length;j++){let x=(i+j)%routine.length;if(!record['done'+x])return x}return (i+1)%routine.length}function updateClock(){
@@ -2300,7 +2336,7 @@ let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=requ
  };
  restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=st.restLeft=0;ChamberLaunch.setRestDeadline(0);save();updateClock()}));
  body.append(restRow,ChamberLaunch.restToggle());
- let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();if(st.status==='active')cardioUI.recordLifting(st.started,Date.now(),st.energyId,st.energyLink||workoutCardioLink());st.elapsed=sec();st.restLeft=0;st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();render()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
+ let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();if(st.status==='active')cardioUI.recordLifting(st.started,Date.now(),st.energyId,st.energyLink||workoutCardioLink());st.elapsed=sec();st.restLeft=0;st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();onLeave()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
  body.append(nav,cardioUI.exerciseTracker(workoutCardioLink()));updateClock()}
 drawSession();
 }

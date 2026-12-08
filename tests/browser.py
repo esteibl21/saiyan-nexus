@@ -1640,6 +1640,57 @@ class MobileTests(unittest.TestCase):
         self.assertGreater(recipe[0][1],80)
         self.assertEqual(recipe[0][2],0)
 
+    def test_condiment_servings_photos_and_plate_log(self):
+        self.open("nutrition")
+        p=self.page
+        p.evaluate("""() => { S.trackedNutrients=['sodium','sugar','satFat'];scan19({mode:'search'}); }""")
+        d=p.locator('.food-scanner')
+        d.get_by_role('button',name='Sauces & condiments',exact=True).click()
+        results=d.locator('[data-results]')
+        expect(results.get_by_role('button')).to_have_count(24)
+        ketchup=results.get_by_role('button',name='Heinz Tomato Ketchup',exact=True)
+        expect(ketchup.locator('img')).to_have_attribute('src','meal-art/product-heinz-tomato-ketchup.webp')
+        self.assertEqual(ketchup.locator('img').evaluate("img=>getComputedStyle(img).objectFit"),'contain')
+        self.capture("sauces-and-condiments")
+        ketchup.click()
+        expect(d.locator('[data-selected-portion]')).to_contain_text("17 g")
+        d.get_by_role('button',name='Custom amount').click()
+        d.get_by_label('Serving unit').select_option('servings')
+        d.locator('[data-grams19]').fill('0.5')
+        expect(d.locator('[name=sodium]')).to_have_value('79.99')
+        d.get_by_role('button',name='Add to meal',exact=True).click()
+        d.get_by_role('button',name='Sauces & condiments',exact=True).click()
+        results.get_by_role('button',name='Kikkoman Soy Sauce',exact=True).click()
+        expect(d.locator('[data-selected-portion]')).to_contain_text('15 ml')
+        expect(d.locator('[data-selected-portion]')).to_contain_text('1 tbsp')
+        d.get_by_role('button',name='Add ingredient',exact=True).click()
+        d.get_by_role('button',name='Review plate').click()
+        expect(d.locator('[name=sodium]')).to_have_value('969.94')
+        d.get_by_role('button',name='Log plate',exact=True).click()
+        p.wait_for_selector('.food-scanner',state='detached')
+        p.reload()
+        result=p.evaluate("dailyExtraNutrients().map(f=>[f.sodium,f.sugar,f.p,f.parts201.length])")
+        self.assertEqual(result,[[969.94,3,2,2]])
+
+    def test_branded_photos_match_item_and_fit(self):
+        self.open('nutrition')
+        result=self.page.evaluate("""async() => {
+          const foods=['McDonald’s · McDouble','Culver’s · ButterBurger Cheese, Double',
+            'Chick-fil-A · Grilled Chicken Sandwich','White Claw Mango','Celsius Sparkling Orange',
+            'Ocean Spray Cran-Grape','Diet Coke','Chili’s · Corona Extra, 12 fl oz'];
+          return Promise.all(foods.map(async name=>{
+            const img=window.nexusMealPicture({name});document.body.append(img);
+            await img.decode();const data=[img.getAttribute('src'),getComputedStyle(img).objectFit];
+            img.remove();return data;
+          }));
+        }""")
+        self.assertEqual([r[1] for r in result],['contain']*8)
+        self.assertEqual([r[0] for r in result],['meal-art/product-'+s+'.webp' for s in [
+            'mcd-mcdouble','culvers-cheese-double','cfa-grilled-chicken-sandwich','white-claw-mango',
+            'celsius-sparkling-orange','ocean-spray-cran-grape','diet-coke','beer-corona-extra']])
+        self.assertIsNone(self.page.evaluate("productLibrary.picture({name:'Plain burger'})"))
+        self.assertIsNone(self.page.evaluate("productLibrary.picture({name:'Chili’s · Corona Extra Margarita'})"))
+
     def test_drink_library_and_automatic_meal_checkin(self):
         self.open("nutrition")
         p=self.page
@@ -1766,6 +1817,47 @@ class MobileTests(unittest.TestCase):
         p.reload()
         p.get_by_role("button",name="Add burned calories",exact=True).click()
         expect(dialog).to_contain_text("Burned today · 0 cal")
+
+    def test_training_checkoff_keeps_scroll_and_live_values(self):
+        p=self.page
+        p.clock.install(time="2026-12-07T12:00:00")
+        self.open("training")
+        p.evaluate("""() => {
+          S.startDate='2026-11-30';S.week=2;S.day=0;S.profile14={...S.profile14,weight:160};
+          const l=log();l.workout14=Array.from({length:14},(_,i)=>['Bench press '+(i+1),'3 × 10','65 lb']);
+          for(let i=0;i<13;i++)markExerciseDone(l,i,true);
+          save();render();
+        }""")
+        box=p.get_by_role("checkbox",name="Complete Bench press 14",exact=True)
+        details=p.locator(".exercise-cardio-tracker details").first
+        details.evaluate("el=>el.open=true")
+        box.evaluate("""el=>{el.scrollIntoView({block:'center'});el.focus({preventScroll:true});window.originalCheck=el;}""")
+        pos=p.evaluate("scrollY")
+        self.assertGreater(pos,300)
+        count=p.locator("[data-workout-count]")
+        expect(count).to_have_text("13 / 14")
+        meter=p.locator(".training-mission .meter-hit")
+        xp=p.locator(".scene .power .power-values>b")
+        calories=p.locator(".exercise-cardio-summary .cardio-glance-metric b").nth(1)
+        before=(meter.get_attribute("title"),xp.inner_text(),calories.inner_text())
+        for checked in [True,False]:
+            box.set_checked(checked)
+            p.clock.fast_forward(1700)
+            self.assertTrue(p.evaluate("originalCheck.isConnected && document.activeElement===originalCheck"))
+            self.assertAlmostEqual(pos,p.evaluate("scrollY"),delta=1)
+            self.assertTrue(details.evaluate("el=>el.open"))
+            expect(count).to_have_text("14 / 14" if checked else "13 / 14")
+            current=(meter.get_attribute("title"),xp.inner_text(),calories.inner_text())
+            if checked:
+                self.assertIn("Workout 100%",current[0])
+                self.assertEqual(int(current[1]),int(before[1])+100)
+                self.assertGreater(float(current[2].strip('~')),float(before[2].strip('~')))
+                self.capture("training-checkoff")
+            else:
+                self.assertEqual(current,before)
+        p.reload()
+        expect(box).not_to_be_checked()
+        expect(count).to_have_text("13 / 14")
 
     def test_checked_workouts_update_cardio_without_doubling_timer(self):
         p=self.page

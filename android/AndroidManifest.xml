@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14037" android:versionName="1.4.37">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14038" android:versionName="1.4.38">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>

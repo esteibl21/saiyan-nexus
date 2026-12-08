@@ -549,11 +549,16 @@ window.ChamberCardio = (() => {
       undo.hidden=true;
       let undoState=null,lastPreset=null,lastTap=0;
       const actions=el('div','exercise-cardio-actions'),entries=el('div','linked-cardio');
-      function update(){
+      function updateWorkout(){
         glance.update();
         if(!details.open)return;
         const value=liftingCalories(S.nxSessions?.[link.week+'-'+link.day],link);
         burn.textContent=(link.dayName||'Workout')+' · '+(value==null?'Add body weight for a calorie estimate':(value.estimated?'~':'')+value.value+' burned calories');
+      }
+      panel.addEventListener('workoutchange',updateWorkout);
+      function update(){
+        updateWorkout();
+        if(!details.open)return;
         updateRows(link,entries);
         actions.replaceChildren(logButton(link,update),recordingPanel(link,update));
         if(nativeStatus()!=='unavailable')actions.append(btn('Watch workout',()=>chooseWatch(link,update)));

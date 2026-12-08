@@ -104,17 +104,17 @@ const foodPortions = (()=>{
   }
   function completeSource(source){
     const ref=productLibrary.match(source);
-    if(!ref||source.basis!=='ml')return source;
+    if(!ref||(source.basis||'g')!==ref.basis)return source;
     const per100g={...source.per100g},estimated=new Set(source.estimatedNutrients||[]);
     for(const key of keys){
       if(per100g[key]==null && ref.per100g[key]!=null){per100g[key]=ref.per100g[key];estimated.add(key);}
     }
-    return {...source,per100g,estimatedNutrients:[...estimated]};
+    return {...source,group:ref.group,per100g,abv:source.abv??ref.abv,estimatedNutrients:[...estimated]};
   }
   function ingredient(part){
     if(part.source&&part.amount>0)return {source:completeSource(part.source),amount:part.amount,unit:part.unit};
     const source=lookup.get(String(part.name).trim().toLowerCase())||productLibrary.match(part);
-    const factor={g:1,oz:28.349523125,lb:453.59237,...(source?.basis==='ml'?{ml:1,'fl oz':29.5735295625,servings:source.servingMl}:{}),...source?.units}[part.unit];
+    const factor={g:1,oz:28.349523125,lb:453.59237,...(source?.basis==='ml'?{ml:1,'fl oz':29.5735295625,servings:source.servingMl}:{servings:source?.servingGrams}),...source?.units}[part.unit];
     if(!source||!factor||!(part.amount>0))return null;
     return {source,amount:part.amount*factor,unit:source.basis==='ml'?'ml':part.unit==='oz'?'oz':'g'};
   }

@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.38
+
+- Check or uncheck exercises on Training without losing your place. Completion, daily progress, XP and estimated calorie burn update in place.
+- Added brand-specific photos for drinks, juices, alcohol, condiments and fast food. Food thumbnails fit the whole product.
+- Browse 24 branded sauces and condiments in Food search or Build a plate. Adjust the label serving to log its macros and available nutrients.
+
 ## Android 1.4.37
 
 - Checking in a meal counts its portion toward Daily nutrients. Existing Coke and Pepsi logs pick up missing caffeine from U.S. drink references.

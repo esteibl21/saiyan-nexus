@@ -28,6 +28,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <div data-correct-food hidden>
       <label><span data-correct-label>Identify food by name</span><input type="search" data-correct-query placeholder="e.g. turkey breast" maxlength="100"></label>
       <button type="button" data-correct-search>Find food</button>
+      <button type="button" data-browse-sauces>Sauces &amp; condiments</button>
     </div>
     <div data-pane="barcode" hidden>
       <div class="barcode-view" hidden><video data-barcode-video playsinline muted aria-label="Live barcode camera"></video><span aria-hidden="true"></span></div>
@@ -40,6 +41,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <div data-pane="search" hidden>
       <label>Food name<input data-query type="search" maxlength="100" placeholder="e.g. chicken breast"></label>
       <button type="button" data-search>Search foods</button>
+      <button type="button" data-browse-sauces>Sauces &amp; condiments</button>
     </div>
     <div data-pane="restaurants" hidden>
       <label>Restaurant<select data-restaurant><option value="">All restaurants</option></select></label>
@@ -283,7 +285,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     selected={...food,per100g:{...food.per100g},perServing:{...food.perServing}};abv.value=food.abv??'';fields.name.value=food.name;
     const liquid=food.basis==='ml', drink=liquid||food.group==='drink'||food.group==='alcohol';
     for(const option of massUnit.options)option.disabled=food.basis==='serving'?option.value!=='servings':(liquid&&['g','oz'].includes(option.value))||(!drink&&volumeUnit(option.value));
-    preferredUnit=food.basis==='serving'?'servings':drink?(S.units16?.drinkPortion||'fl oz'):(S.units16?.portion==='oz'?'oz':'g');
+    preferredUnit=food.basis==='serving'?'servings':liquid&&food.group==='condiment'?'ml':drink?(S.units16?.drinkPortion||'fl oz'):(S.units16?.portion==='oz'?'oz':'g');
     massUnit.value=preferredUnit;
     const known=liquid?food.servingMl:food.servingGrams||food.portionGrams;
     fullAmount=food.basis==='serving'?1:known||100;servingAmount=fullAmount;
@@ -405,13 +407,15 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     clearMatch();run('Searching the food catalog…', async signal => {
       const catalog=await import('./restaurant-menu.mjs');
       let local=drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',hasNeeds?300:12);
-      const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||f.scanProduct.basis==='ml') && f.name.toLowerCase().includes(query.toLowerCase())).map(f=>f.scanProduct);
-      const featured=[...saved,...productLibrary.search(query)].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
+      const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||(f.scanProduct.basis==='ml'&&f.scanProduct.group!=='condiment')) && f.name.toLowerCase().includes(query.toLowerCase())).map(f=>f.scanProduct);
+      const featured=[...saved,...productLibrary.search(query,drinks)].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
       if(mode==='ingredients')local=[...foodPortions.search(query),...local];
       if(hasNeeds)local=local.filter(f=>macroFilter.matches(scannerValues14(f,f.basis==='serving'?1:f.servingGrams||f.servingMl||100))).slice(0,12);
-      let data;
-      try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':'')+(hasNeeds?'&'+new URLSearchParams(needs):''), signal); }
-      catch (error) { if ((!local.length&&!featured.length) || signal.aborted) throw error; data={foods:[]}; }
+      let data={foods:[]};
+      if(query!=='Sauces & condiments'){
+        try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':'')+(hasNeeds?'&'+new URLSearchParams(needs):''), signal); }
+        catch (error) { if ((!local.length&&!featured.length) || signal.aborted) throw error; }
+      }
       if (local.length) {
         const q=query.toLowerCase();
         const named=local.some(food=>(food.title||food.name).toLowerCase()===q || (food.brand && q.includes(food.brand.toLowerCase())));
@@ -550,6 +554,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   };
   const query = find('[data-query]'), code = find('[data-code19]');
   function changed() { cancel(); clearMatch(); results.replaceChildren(); status.textContent=''; }
+  for(const browse of dialog.querySelectorAll('[data-browse-sauces]'))browse.onclick=()=>{
+    const input=mode==='search'?query:correctQuery;input.value='Sauces & condiments';searchFood(input.value);
+  };
   query.oninput = code.oninput = changed;
   find('[data-search]').onclick = () => searchFood(query.value);
   query.onkeydown = event => {if(event.key==='Enter') searchFood(query.value);};
