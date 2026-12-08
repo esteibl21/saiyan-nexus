@@ -1,3 +1,4 @@
+import {drinkType,inDrinkCategory} from './drink-types.mjs';
 import {restaurantFoods, beverages} from './menu-additions.mjs';
 import {listings, groups, sources} from './restaurant-listings.mjs';
 // USDA FoodData Central, SR Legacy (April 2018). Keys are FDC IDs. Nutrients are per 100 g.
@@ -147,7 +148,7 @@ export function searchMenu(query, restaurant = '', kind = '', category = '', lim
   return matches;
 }
 
-const drinkCategories=/beverages?|drinks?|coffee|espresso|tea bar|cocktails?|margaritas?|beers?|wines?|mules|spirits|smoothies/i;
+const drinkCategories=/beverages?|drinks?|coffee|espresso|tea bar|cocktails?|margaritas?|beers?|wines?|mules|spirits|smoothies|^waters$/i;
 const drinkItems=menu.filter(food=>drinkCategories.test(food.category));
 export function searchDrinks(query,limit=40) {
   const terms=normalize(query).split(/\s+/).filter(Boolean);
@@ -158,4 +159,27 @@ export function searchDrinks(query,limit=40) {
     if(matches.length>=limit)break;
   }
   return matches;
+}
+
+export function browseDrinks(category,rules){
+  const reference=beverages.filter(f=>inDrinkCategory(drinkType(f.name,rules),category)).slice(0,12);
+  const brands=new Map();
+  for(const food of drinkItems){
+    if(!inDrinkCategory(drinkType(food.title,rules),category))continue;
+    if(!brands.has(food.brand))brands.set(food.brand,[]);
+    brands.get(food.brand).push(food);
+  }
+  // Represent multiple restaurants before filling the list with sizes from one menu.
+  const menus=[...brands.values()].sort((a,b)=>b.length-a.length);
+  for(const rows of menus)rows.sort((a,b)=>a.title.length-b.title.length);
+  const picks=[];
+  for(let i=0;menus.length;i++){
+    for(let j=0;j<menus.length;){
+      const rows=menus[j];
+      picks.push(rows[i]);
+      if(i+1===rows.length)menus.splice(j,1);
+      else j++;
+    }
+  }
+  return [...reference,...picks];
 }

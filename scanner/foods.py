@@ -49,7 +49,47 @@ def dishes(query, group=None):
     return [reference_food(row) for _,row in sorted(matches)[:12]]
 
 
-def search(query, group=None, minimum=None):
+@lru_cache(maxsize=1)
+def drink_rules():
+    return [(kind,re.compile(expr,re.I)) for kind,expr in json.loads((ROOT.parent/"drink-types.json").read_text())]
+
+
+def drink_type(name):
+    identity = unicodedata.normalize("NFKD",name).encode("ascii","ignore").decode()
+    identity = re.split(r"\b(?:made with|prepared with|prepared from|with)\s+",identity,1,flags=re.I)[0].strip()
+    return next((kind for kind,pattern in drink_rules() if pattern.search(identity)), "")
+
+
+@lru_cache(maxsize=24)
+def browse_drinks(category):
+    kinds={category}
+    if category=="coffee":kinds.add("latte")
+    if category=="tea":kinds.add("iced tea")
+    if not any(kind in kinds for kind,_ in drink_rules()):return []
+    items=[]
+    seen=set()
+    def include(name):
+        if name in seen or drink_type(name) not in kinds:return False
+        seen.add(name)
+        return True
+    rows=(row for row,_ in catalog() if len(row)>12 and row[12])
+    for row in sorted(rows,key=lambda row: row[1].casefold()!=category):
+        if include(row[1]):
+            items.append(reference_food(row))
+            if len(items)==12:break
+    index=products()
+    packaged=0
+    for i,row in enumerate(index.rows):
+        if row[16] and include(row[2]):
+            items.append(index.product(i))
+            packaged+=1
+            if packaged==12:break
+    return items
+
+
+def search(query, group=None, minimum=None, category=None):
+    if group=="drinks" and category:
+        return browse_drinks(category)
     if minimum:
         from heapq import nsmallest
         terms = set(tokens(query))

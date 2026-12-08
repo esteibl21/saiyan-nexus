@@ -1672,6 +1672,64 @@ class MobileTests(unittest.TestCase):
         result=p.evaluate("dailyExtraNutrients().map(f=>[f.sodium,f.sugar,f.p,f.parts201.length])")
         self.assertEqual(result,[[969.94,3,2,2]])
 
+    def test_drink_shortcuts_match_beverage_identity(self):
+        self.open("nutrition")
+        p=self.page
+        foods=["Coffee, brewed, prepared with tap water", "Energy Drink with carbonated water",
+               "Water, tap", "Hard seltzer made with sparkling water", "Root beer", "Beer, lager",
+               "Starbucks espresso", "Carbonated water"]
+        sample=[{"id":"fixture-"+str(i),"name":name,"group":"drink","basis":"ml",
+                 "servingMl":250,"per100g":{"c":0}} for i,name in enumerate(foods)]
+        p.route("**/api/foods?*",lambda route:route.fulfill(json={"foods":sample}))
+        p.evaluate("scan19({mode:'drinks'})")
+        d=p.locator(".food-scanner")
+        results=d.locator('[data-results]')
+        def browse(label,yes,no):
+            d.locator('[data-drink-choices]').get_by_role("button",name=label,exact=True).click()
+            for title in yes:
+                expect(results.get_by_role("button",name=title,exact=True)).not_to_have_count(0)
+            for title in no:
+                expect(results.get_by_role("button",name=title,exact=True)).to_have_count(0)
+        browse("Water",[foods[2],foods[7]],[*foods[:2],foods[3],"White Claw Mango",foods[6]])
+        browse("Beer",[foods[5],"Heineken Original"],[foods[4],"A&W Root Beer"])
+        browse("Hard seltzer",["White Claw Mango",foods[3]],[foods[2]])
+        browse("Soda",["A&W Root Beer",foods[4]],[foods[5]])
+        browse("Energy drink",["Red Bull Original",foods[1]],[foods[0],foods[6]])
+        browse("Coffee",[foods[0],foods[6]],[foods[1],foods[2]])
+        espresso=results.get_by_role("button",name=re.compile(r"Starbucks · Espresso",re.I)).first
+        if not espresso.count():
+            results.get_by_role("button",name="Show more drinks").click()
+        espresso.scroll_into_view_if_needed()
+        expect(espresso).to_be_visible()
+        self.capture("coffee-category")
+
+    def test_official_burger_king_photos(self):
+        self.open("nutrition")
+        p=self.page
+        names=["Original Chicken Sandwich","Whopper with cheese","Double Whopper Sandwich",
+               "Big Fish Sandwich","Crispy Chicken Jr"]
+        matches=p.evaluate("""async names=>Promise.all(names.map(async title=>{
+            const image=nexusMealPicture({name:'Burger King · '+title});
+            document.body.append(image);
+            await image.decode();
+            const data=[image.getAttribute('src'),getComputedStyle(image).objectFit];
+            image.remove();return data;
+        }))""",names)
+        self.assertEqual(len({m[0] for m in matches}),len(names))
+        for src,fit in matches:
+            self.assertRegex(src,r"^meal-art/menu-photo-[a-f0-9]+\.webp$")
+            self.assertEqual(fit,"contain")
+        p.evaluate("scan19({mode:'restaurants'})")
+        d=p.locator(".food-scanner")
+        d.locator("[data-restaurant]").select_option(label="Burger King",timeout=45000)
+        d.locator("[data-menu-search]").fill("whopper")
+        entries=d.locator("[data-results] button")
+        expect(entries.first).to_contain_text("Whopper",ignore_case=True)
+        photo=d.locator("[data-results] img[src*='menu-photo-']").first
+        photo.scroll_into_view_if_needed()
+        expect(photo).to_be_visible()
+        self.capture("burger-king-photos")
+
     def test_branded_photos_match_item_and_fit(self):
         self.open('nutrition')
         result=self.page.evaluate("""async() => {

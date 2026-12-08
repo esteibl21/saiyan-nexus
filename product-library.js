@@ -214,11 +214,14 @@ const productLibrary=(()=>{
     "stella artois":"beer-stella-artois"
   };
   function picture(food){
-    const title=normalize(food.name).replace(/ [0-9]+ ct /,' ');
+    const fullName=normalize(food.name || [food.brand,food.title].filter(Boolean).join(" "));
+    const official=restaurantPhotoIds[fullName];
+    if(typeof official==="string")return "meal-art/menu-photo-"+official+".webp";
+    const title=fullName.replace(/ [0-9]+ ct /,' ');
     const drinkName=String(food.title||String(food.name||'').split(' · ').pop()).replace(/,?\s+\(?\d+(?:\.\d+)?\s*(?:fl\.?\s*)?oz\.?\)?$/i,'');
     const slug=menuPhotos[title]||match(food)?.photo||bottledPhotos[normalize(drinkName)];
     if(slug)return 'meal-art/product-'+slug+'.webp';
     return typeof food.imageUrl==='string'&&/^https:\/\/images\.openfoodfacts\.org\//.test(food.imageUrl)?food.imageUrl:null;
   }
-  return {match,search,picture};
+  return {match,search,picture,drinks:()=>products.filter(p=>p.group!=='condiment')};
 })();

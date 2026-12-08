@@ -295,6 +295,23 @@ class ScannerTests(TestCase):
             expect(d.locator("[data-status]")).to_contain_text("temporarily unavailable")
         self.assertEqual(d.get_by_label("Calories",exact=True).input_value(),"")
 
+    def test_drink_categories_use_product_identity(self):
+        from foods import drink_type, search
+        examples={"A&W Root Beer":"soda", "Heineken Original":"beer",
+                  "White Claw Mango Hard Seltzer Spiked Sparkling Water":"hard seltzer",
+                  "Coffee, brewed, prepared with tap water":"coffee",
+                  "Energy Drink with carbonated water":"energy drink",
+                  "Starbucks Doubleshot Espresso":"coffee","Water, bottled, generic":"water"}
+        for name,category in examples.items():
+            self.assertEqual(drink_type(name),category,name)
+        for category in ("water","beer","soda","coffee","energy drink"):
+            results=search(category,group="drinks",category=category)
+            self.assertTrue(results,category)
+            for food in results:
+                identity=food["name"].split(" · ")[-1]
+                allowed={category,"latte"} if category=="coffee" else {category}
+                self.assertIn(drink_type(identity),allowed,identity)
+
     def test_beer_serving_and_optional_nutrients(self):
         d=self.dialog
         d.get_by_role("button",name="Drinks & alcohol").click()

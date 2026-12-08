@@ -1,3 +1,4 @@
+import {drinkRules,drinkType,inDrinkCategory} from './drink-types.mjs';
 import {openFactsProduct} from './scanner-product.mjs';
 // Scanner for HTTPS installations hosted without a Python service. Images stay in the browser.
 const engine = new URL('./engine/', import.meta.url);
@@ -37,6 +38,22 @@ function dishMatches(query,data,group) {
   const matches=data.dishes.filter(row=>(group!=='drinks'||row[12])&&target.every(w=>words(row[1]).some(x=>singular(x)===w)));
   const score=row=>(target.join(' ')===words(row[1].split(',')[0]).map(singular).join(' ')?0:1000)+row[1].length-(/, nfs/i.test(row[1])?12:0);
   return matches.sort((a,b)=>score(a)-score(b)).slice(0,12).map(referenceFood);
+}
+async function browseDrinks(category,data){
+  const rules=await drinkRules(),seen=new Set();
+  function take(rows,groupIndex,nameIndex,convert){
+    const hits=[];
+    for(const row of rows){
+      const name=row[nameIndex];
+      if(!row[groupIndex]||seen.has(name)||!inDrinkCategory(drinkType(name,rules),category))continue;
+      seen.add(name);hits.push(convert(row));
+      if(hits.length===12)break;
+    }
+    return hits;
+  }
+  const references=data.dishes.filter(row=>row[12]).sort((a,b)=>
+    Number(b[1].toLowerCase()===category)-Number(a[1].toLowerCase()===category));
+  return {total:data.rows.length+data.dishes.length,foods:[...take(references,12,1,referenceFood),...take(data.rows,16,2,packaged)]};
 }
 function search(query,data,group,minimum=[]){
   if(minimum.length){
@@ -181,7 +198,7 @@ async function recognize(blob,data,signal){
 }
 export async function scannerRequest(path,signal,body){
   const data=await catalog();signal.throwIfAborted();
-  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);return search(q.get('q')||'',data,q.get('group'),['c','p','f','carb','fat'].filter(k=>+q.get(k)>0).map(k=>[k,+q.get(k)]));}
+  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);if(q.get('group')==='drinks'&&q.get('category'))return browseDrinks(q.get('category'),data);return search(q.get('q')||'',data,q.get('group'),['c','p','f','carb','fat'].filter(k=>+q.get(k)>0).map(k=>[k,+q.get(k)]));}
   if(path.startsWith('barcode/'))return product(path.slice(8),data,signal);
   return recognize(body,data,signal);
 }

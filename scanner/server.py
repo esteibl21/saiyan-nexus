@@ -65,7 +65,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                     raise ScanError(400,"Enter positive nutrient amounts.")
                 if len(query)>100 or (not minimum and len(query)<2):
                     raise ScanError(400, "Enter a food name between 2 and 100 characters.")
-                return self.reply(200, {"foods": search(query, params.get("group",[None])[0],minimum), "total":len(catalog())+len(products().rows)})
+                return self.reply(200, {"foods": search(query, params.get("group",[None])[0],minimum,params.get("category",[None])[0]), "total":len(catalog())+len(products().rows)})
             if path == "api/recognize" and self.command == "POST":
                 if self.headers.get_content_type() not in {"image/jpeg", "image/png", "image/webp"}:
                     raise ScanError(415, "Choose a JPEG, PNG or WebP photo.")

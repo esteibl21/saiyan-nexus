@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.39
+
+- Browse drinks by type. Root beer appears under Soda, Starbucks espresso under Coffee and White Claw under Hard seltzer. Ingredient mentions no longer put coffee or alcohol under Water.
+- Added 766 official menu photos for 833 more menu entries across 37 chains, including Burger King’s Original Chicken Sandwich, Chicken Jr., Big Fish and Whopper variants.
+
 ## Android 1.4.38
 
 - Check or uncheck exercises on Training without losing your place. Completion, daily progress, XP and estimated calorie burn update in place.

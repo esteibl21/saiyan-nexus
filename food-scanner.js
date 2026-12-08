@@ -260,7 +260,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       const summary=foodMacroSummary(scannerValues14({...food,per100g:food.per100g||{}},amount));
       if(summary){b.setAttribute('aria-label',label);b.setAttribute('aria-description',summary);const detail=document.createElement('small');detail.textContent=summary+' · '+(food.basis==='serving'?'per serving':amount+(food.basis==='ml'?' ml':' g'));b.append(detail);}
     }
-    parent.append(b);
+    parent.append(b);return b;
   }
   const abv=find('[data-abv]');
   function labelAlcohol(){
@@ -400,28 +400,37 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   restaurant.onchange = category.onchange = kind.onchange = menuQuery.oninput = browseMenu;
   const macroFilter=nutrientFilter(()=>{if(mode==='search')searchFood(find('[data-query]').value);});
   find('[data-pane=search]').append(macroFilter.box);
-  function searchFood(query,drinks=false) {
+  function searchFood(query,drinks=false,category='') {
     query = query.trim();
     const needs=mode==='search'?macroFilter.values():{}, hasNeeds=Object.keys(needs).length>0;
     if (query.length<2&&!hasNeeds) {cancel(); status.textContent = 'Enter at least two letters.'; return;}
     clearMatch();run('Searching the food catalog…', async signal => {
       const catalog=await import('./restaurant-menu.mjs');
-      let local=drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',hasNeeds?300:12);
-      const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||(f.scanProduct.basis==='ml'&&f.scanProduct.group!=='condiment')) && f.name.toLowerCase().includes(query.toLowerCase())).map(f=>f.scanProduct);
-      const featured=[...saved,...productLibrary.search(query,drinks)].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
+      const types=category?await import('./drink-types.mjs'):null;
+      const rules=types?await types.drinkRules():null;
+      const fitsCategory=food=>{
+        const known=productLibrary.match(food)?.category;
+        const type=known?known.toLowerCase():types.drinkType(food.title||food.name?.split(' · ').at(-1),rules);
+        return types.inDrinkCategory(type,category);
+      };
+      let local=category?catalog.browseDrinks(category,rules):drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',hasNeeds?300:12);
+      const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||(f.scanProduct.basis==='ml'&&f.scanProduct.group!=='condiment')) && (category?fitsCategory(f.scanProduct):f.name.toLowerCase().includes(query.toLowerCase()))).map(f=>f.scanProduct);
+      const products=category?productLibrary.drinks().filter(fitsCategory):productLibrary.search(query,drinks);
+      const featured=[...saved,...products].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
       if(mode==='ingredients')local=[...foodPortions.search(query),...local];
       if(hasNeeds)local=local.filter(f=>macroFilter.matches(scannerValues14(f,f.basis==='serving'?1:f.servingGrams||f.servingMl||100))).slice(0,12);
       let data={foods:[]};
       if(query!=='Sauces & condiments'){
-        try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':'')+(hasNeeds?'&'+new URLSearchParams(needs):''), signal); }
+        try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':'')+(category?'&category='+encodeURIComponent(category):'')+(hasNeeds?'&'+new URLSearchParams(needs):''), signal); }
         catch (error) { if ((!local.length&&!featured.length) || signal.aborted) throw error; }
       }
+      if(category)data.foods=data.foods.filter(fitsCategory);
       if (local.length) {
         const q=query.toLowerCase();
-        const named=local.some(food=>(food.title||food.name).toLowerCase()===q || (food.brand && q.includes(food.brand.toLowerCase())));
+        const named=!category&&local.some(food=>(food.title||food.name).toLowerCase()===q || (food.brand && q.includes(food.brand.toLowerCase())));
         data={foods:named?[...local,...data.foods]:[...data.foods,...local]};
       }
-      if(featured.length){
+      if(featured.length||category){
         const seen=new Set();
         data.foods=[...featured,...data.foods].filter(f=>{
           const key=f.barcode?f.barcode.padStart(14,'0'):String(f.id);
@@ -437,7 +446,16 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       return () => {
         if(data.foods.length===1){choose(data.foods[0]);return;}
         status.textContent = data.foods.length ? 'Choose a match to fill in your portion.' : 'No matching food. Try another name or enter the label values.';
-        for (const food of data.foods) button(food.name, () => choose(food),results,food);
+        let next=0;
+        function showMatches(){
+          const end=category?Math.min(next+32,data.foods.length):data.foods.length;
+          for(const food of data.foods.slice(next,end))button(food.name,()=>choose(food),results,food);
+          next=end;
+          if(next<data.foods.length){
+            const more=button('Show more drinks',()=>{more.remove();showMatches();},results);
+          }
+        }
+        showMatches();
       };
     });
   }
@@ -561,10 +579,15 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   find('[data-search]').onclick = () => searchFood(query.value);
   query.onkeydown = event => {if(event.key==='Enter') searchFood(query.value);};
   const drinkQuery=find('[data-drink-query]');
-  function findDrink(){searchFood(drinkQuery.value,true);}
+  const drinkCategories=['water','coffee','tea','soda','energy drink','juice','beer','wine','vodka','whiskey','margarita','hard seltzer','cider','sake','rum','gin','smoothie','latte','iced tea','daiquiri','cocktail'];
+  function findDrink(){
+    const term=drinkQuery.value.trim().toLowerCase();
+    searchFood(drinkQuery.value,true,drinkCategories.includes(term)?term:'');
+  }
   drinkQuery.oninput=changed;drinkQuery.onkeydown=event=>{if(event.key==='Enter')findDrink();};
   find('[data-drink-search]').onclick=findDrink;
-  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','soda'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer'],['Cider','cider'],['Sake','sake'],['Rum','rum'],['Gin','gin'],['Smoothie','smoothie'],['Latte','latte'],['Iced tea','iced tea'],['Daiquiri','daiquiri']]){
+  for(const term of drinkCategories){
+    const label=term[0].toUpperCase()+term.slice(1);
     button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'),{name:label,group:'drink'});
   }
   changeFood.onclick=()=>{
