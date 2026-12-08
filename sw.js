@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-32c7b44da6e9';
+const release = prefix + '1.4-b468d18a8e7d';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -16,6 +16,8 @@ const FILES = [
   "chamber-friends.js",
   "nexus14.css",
   "movement14.js",
+  "meal-art/product-sources.md",
+  "product-library.js",
   "food-portions.js",
   "food-scanner.js",
   "scanner-product.mjs",
@@ -211,6 +213,22 @@ const FILES = [
   "meal-art/pork-chop.webp",
   "meal-art/potatoes.webp",
   "meal-art/pretzels.webp",
+  "meal-art/product-big-mac.webp",
+  "meal-art/product-cfa-nuggets.webp",
+  "meal-art/product-cfa-sandwich.webp",
+  "meal-art/product-coke.webp",
+  "meal-art/product-dr-pepper.webp",
+  "meal-art/product-egg-mcmuffin.webp",
+  "meal-art/product-fanta-orange.webp",
+  "meal-art/product-filet-o-fish.webp",
+  "meal-art/product-mcchicken.webp",
+  "meal-art/product-mcd-cheeseburger.webp",
+  "meal-art/product-mcd-fries.webp",
+  "meal-art/product-mountain-dew.webp",
+  "meal-art/product-pepsi.webp",
+  "meal-art/product-quarter-pounder.webp",
+  "meal-art/product-red-bull.webp",
+  "meal-art/product-sprite.webp",
   "meal-art/quinoa.webp",
   "meal-art/raspberries.webp",
   "meal-art/red-wine.webp",

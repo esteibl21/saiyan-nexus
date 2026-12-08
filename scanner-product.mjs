@@ -16,7 +16,7 @@ export function openFactsProduct(product, code) {
   const factors=liquid?{ml:1,cl:10,l:1000}:{g:1,kg:1000};
   const quantity=Number(product.product_quantity)*factors[String(product.product_quantity_unit).toLowerCase()];
   const abv = amount('alcohol');
-  return {packageAmount:Number.isFinite(quantity)&&quantity>0?quantity:null,id:code, name:product.product_name || code, source:'Open Food Facts',
+  return {packageAmount:Number.isFinite(quantity)&&quantity>0?quantity:null,id:code, barcode:code,brand:product.brands,imageUrl:product.image_front_small_url,name:product.product_name || code, source:'Open Food Facts',
     servingGrams:size(weight), servingMl:ml, basis:liquid?'ml':'g',
     abv:abv!=null && abv<=100 ? abv : null,
     per100g:{c:amount('energy-kcal') ?? (amount('energy-kj')==null?null:amount('energy-kj')/4.184),

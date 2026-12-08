@@ -1513,7 +1513,7 @@ function pickMeal(slot,suggested,planned,scannedFood){
   choices.push({recipe,row:[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])]});
  }
  if(plan){
-  const recipe={name:plan.name,foodPhoto201:plan.foodPhoto201,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,portion:mealPortion201(plan,library),...plan.extraNutrition,
+  const recipe={name:plan.name,scannerSource:plan.scannerSource,imageUrl:plan.imageUrl,foodPhoto201:plan.foodPhoto201,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,portion:mealPortion201(plan,library),...plan.extraNutrition,
    ...Object.fromEntries(nutrientKeys201.map((k,i)=>[k,plan.nutrition?.[i]]))};
   choices.unshift({recipe,row:[plan.name,recipe.portion,...(plan.nutrition||[])],planned:true});
  }
@@ -1667,7 +1667,7 @@ function optionalTotals(){
   summary.append(line);details.append(summary);
   for(const row of rows){
     const value=row[key],reported=value!=null&&value!==''&&Number.isFinite(+value);
-    details.append(el('p','',[row.name,row.portion,reported?(row.partialNutrients?.includes(key)?'≥ ':'')+round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
+    details.append(el('p','',[row.name,row.portion,reported?(row.partialNutrients?.includes(key)?'≥ ':'')+(row.estimatedNutrients?.includes(key)?'~':'')+round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
   }
   block.append(details);
  }
@@ -1742,7 +1742,7 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
    const plan={...createPlan201(recipe,day,count),time};
    S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
   }else{
-   const food={id,name:recipe.name,parts201:recipe.parts201,partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,portion:count+' × '+recipe.portion,time};
+   const food={id,name:recipe.name,parts201:recipe.parts201,partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,imageUrl:recipe.imageUrl,portion:count+' × '+recipe.portion,time};
    for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
    S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
   }
@@ -1855,6 +1855,7 @@ function scheduledMeals(day,edit) {
  return c;
 }
 function scannedMealDetails(food,dayKey){
+ food=foodPortions.enrich(food,food.parts201,Number(food.servings)||1);
  const {a,d}=dialog(food.name),clock=mealClockInput('Consumed time',food.time);
  a.append(el('p','',food.portion),clock.group);
  for(const [i,key] of nutrientKeys201.entries()){
@@ -2176,9 +2177,15 @@ function mealPicture(item){
    }
   }
  }
- const generic=!src;if(generic)src=mealArt(liquid?'drink-bottle':'food-package');
+ const exactPhoto=productLibrary.picture(item);
+ const generic=!src&&!exactPhoto;if(generic)src=mealArt(liquid?'drink-bottle':'food-package');
  const img=el('img','nx-mealpic');img.alt=generic?(liquid?'Beverage':'Food item'):'Illustration of '+title;img.loading='lazy';
  if(src){img.src=src;sharpenClassic(img,src);}
+ if(exactPhoto){
+  const fallback=src||mealArt(liquid?'drink-bottle':'food-package');
+  img.onerror=()=>{img.onerror=null;img.src=fallback;img.alt=title;};
+  img.src=exactPhoto;img.alt=title;side=null;
+ }
  let visual=img;
  if(side){
   visual=el('span','nx-mealpic meal-pair');const garnish=el('img');garnish.alt='';garnish.src=mealArt(side);visual.append(img,garnish);

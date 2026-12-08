@@ -1605,6 +1605,103 @@ class MobileTests(unittest.TestCase):
           return ['sodium','sugar','satFat'].map(key=>nutrientTotal(rows,key));}""")
         self.assertEqual(totals,["492 mg","0 g","≥ 0.59 g · 1 partial"])
 
+    def test_checked_in_drinks_update_nutrients_automatically(self):
+        self.open("nutrition")
+        p=self.page
+        p.evaluate("""() => {
+          S.trackedNutrients=['caffeine','sodium','satFat','alcohol'];
+          const l=log();l.customFoods=[
+            {id:'coke',name:'Coca-Cola',portion:'1 serving · 12 US fl oz · whole package',
+             scannerSource:{id:2678649,ml:355},sodium:46.15,fat:0},
+            {id:'pepsi',name:'Pepsi · Cola',portion:'1 serving · 12.2 US fl oz',
+             scannerSource:{ml:360},sodium:28.8,fat:0}];
+          l.custom_coke=true;l.custom_pepsi=true;save();render();
+        }""")
+        totals=p.locator('.consumed-nutrient')
+        expect(totals.nth(0)).to_contain_text('72.54 mg')
+        expect(totals.nth(1)).to_contain_text('74.95 mg')
+        expect(totals.nth(2)).to_contain_text('0 g')
+        expect(totals.nth(3)).to_contain_text('0 g')
+        totals.first.locator('summary').click()
+        self.capture('logger-nutrients')
+        p.evaluate("""() => {log().custom_pepsi=false;save();render();}""")
+        expect(totals.first).to_contain_text('34 mg')
+        p.reload()
+        expect(totals.first).to_contain_text('34 mg')
+        recipe=p.evaluate("""() => {
+          const coke=productLibrary.search('Caffeine Free Coca-Cola')[0],
+            drink={name:'House lunch',parts201:[{name:coke.name,source:coke,unit:'ml',amount:355},
+            {name:'Turkey breast',unit:'g',amount:100}]};
+          const plan=createPlan201(drink,S.day,2);logPlan201(plan);logPlan201(plan);
+          return dailyExtraNutrients().filter(x=>x.name==='House lunch').map(x=>[x.caffeine,x.sodium,x.alcohol]);
+        }""")
+        self.assertEqual(len(recipe),1)
+        self.assertEqual(recipe[0][0],0)
+        self.assertGreater(recipe[0][1],80)
+        self.assertEqual(recipe[0][2],0)
+
+    def test_drink_library_and_automatic_meal_checkin(self):
+        self.open("nutrition")
+        p=self.page
+        p.route("**/api/foods?*",lambda r:r.fulfill(json={"foods":[],"total":0}))
+        p.evaluate("() => {S.trackedNutrients=['caffeine','sugar','sodium'];scan19({mode:'drinks'});}")
+        d=p.locator('.food-scanner')
+        d.get_by_role('button',name='Energy drink',exact=True).click()
+        expect(d.get_by_role('button',name='Red Bull Original',exact=True)).to_be_visible()
+        expect(d.get_by_role('button',name='Celsius Sparkling Orange',exact=True)).to_be_visible()
+        self.capture('soda-energy-library')
+        d.get_by_role('button',name='Soda',exact=True).click()
+        cola=d.get_by_role('button',name='Coca-Cola Original',exact=True)
+        expect(cola.locator('img')).to_have_attribute('src','meal-art/product-coke.webp')
+        cola.click()
+        expect(d.locator('[name=caffeine]')).to_have_value('34')
+        d.get_by_role('button',name='Log portion').click()
+        p.wait_for_selector('.food-scanner',state='detached')
+        expect(p.locator('.consumed-nutrient').first).to_contain_text('34 mg')
+        self.assertGreater(p.evaluate("dailyExtraNutrients()[0].sugar"),38)
+        self.assertEqual(p.evaluate("dailyExtraNutrients()[0].satFat"),0)
+
+    def test_barcode_product_first_save_and_offline_rescan(self):
+        self.open("nutrition")
+        p=self.page
+        code='012345678905'
+        lookups=[]
+        # The scanner treats an unsuccessful product request as an unlisted code.
+        p.route("**/api/barcode/*",lambda route:(lookups.append(route.request.url),
+            route.fulfill(status=404,content_type="application/json",body='{"error":"Unknown product"}')))
+        def scan(digits):
+            p.evaluate("scan19({mode:'barcode'})")
+            d=p.locator('.food-scanner')
+            d.get_by_label('Packaged food barcode').fill(digits)
+            d.get_by_role('button',name='Look up barcode').click()
+            return d
+        d=scan(code)
+        d.get_by_role('button',name='Add product to library',exact=True).click()
+        d.get_by_label('Food name on label').fill('Test citrus can')
+        d.get_by_label('Serving unit').select_option('ml')
+        d.locator('[data-grams19]').fill('250')
+        for nutrient,value in [('c','50'),('caffeine','70'),('sodium','25'),('sugar','12'),('alcohol','0')]:
+            d.locator('[name='+nutrient+']').fill(value)
+        d.locator('[data-label-photo]').set_input_files(ROOT/'tests/fixtures/doritos-flamin-hot-limon.jpg')
+        d.get_by_role('button',name='Use this serving').click()
+        d.get_by_role('button',name='Save product to library').click()
+        expect(d.get_by_role('button',name='Saved in food library')).to_be_disabled()
+        self.assertEqual(p.evaluate("dailyExtraNutrients().length"),0)
+        self.assertTrue(p.evaluate("async()=>!!await foodPhotoStore201('readonly',s=>s.get(S.library11.at(-1).foodPhoto201))"))
+        self.capture('barcode-library')
+        p.reload()
+        d=scan('0'+code)
+        expect(d.locator('[data-food-title]')).to_have_text('Test citrus can')
+        d.get_by_role('button',name='Custom amount').click()
+        d.get_by_label('Serving unit').select_option('ml')
+        d.locator('[data-grams19]').fill('125')
+        d.get_by_role('button',name='Log portion').click()
+        p.wait_for_selector('.food-scanner',state='detached')
+        self.assertEqual(len(lookups),1)
+        self.assertEqual(p.evaluate("S.library11.filter(x=>x.barcode==='012345678905').length"),1)
+        self.assertEqual(p.evaluate("dailyExtraNutrients().map(f=>[f.caffeine,f.sodium,f.sugar,f.alcohol])"),[[35,12.5,6,0]])
+        self.errors[:]=[e for e in self.errors if not e.startswith('404 '+self.url+'api/barcode/')]
+
     def test_daily_nutrients_from_consumed_servings(self):
         self.open("nutrition")
         results=self.page.evaluate("""() => {

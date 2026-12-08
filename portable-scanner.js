@@ -69,7 +69,7 @@ async function product(code,data,signal){
   if(index!==undefined)return packaged(data.rows[index]);
   let result;
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,brands,image_front_small_url,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
     if(!r.ok&&r.status!==404)throw Error();
     result=await r.json();
   }catch{throw Error('Product lookup is temporarily unavailable. Try again or search by name.');}

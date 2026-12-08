@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.37
+
+- Checking in a meal counts its portion toward Daily nutrients. Existing Coke and Pepsi logs pick up missing caffeine from U.S. drink references.
+- Browse 32 soda and energy drink choices, with product photos for selected drinks and restaurant items.
+- Save a barcode product with its package photo, serving size, macros and nutrients. Scan it again offline or find it in the food library.
+
 ## Android 1.4.36
 
 - Scans default to the device’s current time and appear as eaten in Meals Today. Choose a custom time or scheduled slot for an earlier meal.

@@ -101,7 +101,7 @@ def barcode(code):
 
 @lru_cache(maxsize=512)
 def lookup_product(code):
-    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per,product_quantity,product_quantity_unit"
+    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,brands,image_front_small_url,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per,product_quantity,product_quantity_unit"
     try:
         req = Request(url, headers={"User-Agent": "SaiyanNexus/1.4 (https://github.com/esteibl21/saiyan-nexus)"})
         with urlopen(req, timeout=9) as response:
@@ -150,7 +150,7 @@ def lookup_product(code):
             package = None
     except (KeyError, ValueError, TypeError):
         pass
-    return {"packageAmount":package,"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code, "name": product.get("product_name") or code, "servingGrams":grams,
+    return {"packageAmount":package,"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code,"barcode":code,"brand":product.get("brands"),"imageUrl":product.get("image_front_small_url"), "name": product.get("product_name") or code, "servingGrams":grams,
             "source": "Open Food Facts", "per100g": nutrients}
 
 

@@ -86,6 +86,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         `<label>${name}<input name="${key}" type="number" min="0" step="any" placeholder="Unreported"></label>`).join('')}</div></details>
       <label data-attach-label hidden>Attach food photo<input type="file" accept="image/*" data-label-photo></label>
       <button type="button" data-use-label hidden>Use this serving</button>
+      <button type="button" data-save-product hidden>Save product to library</button>
       <div data-log-time><label>Log time<select name="time" aria-label="Log time"><option value="now" selected>Now · device time</option><option value="custom">Custom time</option>${trackerSlots().map(x=>`<option value="${esc(x[2])}">${esc(x[0])}</option>`).join('')}</select></label>
         <div data-custom hidden></div><small>Logs this meal as eaten in Meals Today.</small></div>
       <details data-destination><summary>When and where to log</summary>
@@ -135,7 +136,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   displayPortion();
   const status = find('[data-status]'), results = find('[data-results]');
   const camera = barcodeCamera14(find('[data-barcode-video]'),find('[data-camera19]'),find('[data-camera-status]'),value=>{
-    code.value=value;
+    releasePhoto();code.value=value;
     readBarcode();
   });
   function selectedPortion() {
@@ -173,7 +174,17 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       values.append(term,amount);
     }
   }
+  const productButton=find('[data-save-product]');
+  const savedProduct=barcode=>(S.library11||[]).find(f=>barcode && f.barcode && f.barcode.padStart(14,'0')===barcode.padStart(14,'0') && f.scanProduct);
+  function showProductAction(){
+    productButton.hidden=!selected?.barcode;
+    productButton.disabled=!!savedProduct(selected?.barcode);
+    productButton.textContent=productButton.disabled?'Saved in food library':'Save product to library';
+    fields.library.closest('label').hidden=!!selected?.barcode;
+  }
   function clearMatch() {
+    productButton.hidden=true;
+    find('[data-scan-picture]').removeAttribute('data-food');
     submit.disabled=false;addToMeal.hidden=true;find('[data-log-time]').hidden=true;
     form.hidden=true;manual.hidden=false;changeFood.hidden=true;picker.hidden=true;useLabel.hidden=true;find('[data-attach-label]').hidden=true;
     find('[data-save-status]').textContent='';selected=null; find('[data-abv]').value='';fields.name.value='';
@@ -184,6 +195,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   function releasePhoto(){
     if(previewURL)URL.revokeObjectURL(previewURL);
     previewURL=null; photo=null;
+    find('[data-attach-label]').querySelector('img')?.remove();
+    find('[data-label-photo]').value='';
     const img=find('[data-photo]');img.removeAttribute('src');img.hidden=true;
   }
 
@@ -265,6 +278,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     summary();
   }
   function choose(food) {
+    food=foodPortions.completeSource(food);
+    if(!validBarcode201(String(food.barcode||'')))food={...food,barcode:undefined};
     selected={...food,per100g:{...food.per100g},perServing:{...food.perServing}};abv.value=food.abv??'';fields.name.value=food.name;
     const liquid=food.basis==='ml', drink=liquid||food.group==='drink'||food.group==='alcohol';
     for(const option of massUnit.options)option.disabled=food.basis==='serving'?option.value!=='servings':(liquid&&['g','oz'].includes(option.value))||(!drink&&volumeUnit(option.value));
@@ -279,6 +294,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const whole=find('[data-whole]');whole.hidden=!(food.packageAmount>0 && Math.abs(food.packageAmount-fullAmount)>.01);
     if(!whole.hidden)find('[data-package-size]').textContent=portionText(food.packageAmount);
     find('[data-attach-label]').hidden=true;form.hidden=false;manual.hidden=true;changeFood.hidden=false;picker.hidden=false;useLabel.hidden=true;submit.hidden=false;
+    showProductAction();
+    find('[data-attach-label]').hidden=!food.barcode||!!savedProduct(food.barcode);
     changeFood.textContent=food.plateIngredients?'Edit plate':'Change match';
     const adding=!food.plateIngredients&&(mode==='ingredients'||scanningIntoMeal||ingredients.length>0);
     addToMeal.hidden=adding||!!food.plateIngredients;
@@ -309,7 +326,16 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-source]').textContent='Enter the serving size and nutrients printed on the label.';
     find('.scan-edit').open=true;fields.name.focus();
   };
-  find('[data-label-photo]').onchange=e=>{if(e.target.files[0]){releasePhoto();photo=e.target.files[0];}};
+  find('[data-label-photo]').onchange=e=>{
+    const file=e.target.files[0];if(!file)return;
+    releasePhoto();photo=file;previewURL=URL.createObjectURL(file);
+    renderLabelPhoto();
+  };
+  function renderLabelPhoto(){
+    if(!photo||!previewURL)return;
+    const preview=document.createElement('img');preview.className='nx-mealpic';preview.src=previewURL;preview.alt='Selected package photo';
+    find('[data-attach-label]').querySelector('img')?.remove();find('[data-attach-label]').append(preview);
+  }
   useLabel.onclick=()=>{
     const name=fields.name.value.trim();
     if(!name){fields.name.focus();return;}
@@ -317,7 +343,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const per100g=Object.fromEntries(Object.keys(nutrients).map(k=>[k,fields[k].value===''?null:fields[k].valueAsNumber*100/servingAmount]));
     if(Object.values(per100g).every(v=>v==null)){find('[data-save-status]').textContent='Enter at least one value from the label.';return;}
     const liquid=volumeUnit(massUnit.value);
-    choose({name,id:uid(),source:'Your label',basis:liquid?'ml':'g',[liquid?'servingMl':'servingGrams']:servingAmount,per100g});
+    const barcode=mode==='barcode'&&validBarcode201(code.value.trim())?code.value.trim():undefined;
+    choose({name,barcode,id:barcode||uid(),source:'Your label',basis:liquid?'ml':'g',[liquid?'servingMl':'servingGrams']:servingAmount,per100g});
   };
   abv.oninput=portion;
   grams.oninput=()=>{servingAmount=grams.valueAsNumber*multiplier();portion();};
@@ -327,6 +354,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   for(const key of Object.keys(nutrients))fields[key].oninput=()=>{
     if(selected&&servingAmount>0){
       if(key==='alcohol')abv.value='';
+      if(selected.estimatedNutrients)selected.estimatedNutrients=selected.estimatedNutrients.filter(k=>k!==key);
       if(selected.partialNutrients)selected.partialNutrients=selected.partialNutrients.filter(k=>k!==key);
       if(selected.basis==='serving')selected.perServing[key]=fields[key].value===''?null:fields[key].valueAsNumber/servingAmount;
       else selected.per100g[key]=fields[key].value===''?null:fields[key].valueAsNumber*100/servingAmount;
@@ -354,7 +382,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         function more() {
           for (const food of matches.slice(shown,shown+12)) {
             const cal=food.basis==='serving'?food.perServing.c:food.per100g.c==null?null:food.per100g.c*(food.servingGrams||food.servingMl)/100;
-            button(food.name+(food.portionLabel && !food.name.toLowerCase().includes(food.portionLabel.toLowerCase())?' · '+food.portionLabel:'')+(cal==null?'':' · '+Math.round(cal)+' cal')+' · '+food.edition, () => choose(food));
+            button(food.name+(food.portionLabel && !food.name.toLowerCase().includes(food.portionLabel.toLowerCase())?' · '+food.portionLabel:'')+(cal==null?'':' · '+Math.round(cal)+' cal')+' · '+food.edition, () => choose(food),results,food);
           }
           shown += 12;
           if (shown < matches.length) {
@@ -377,15 +405,25 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     clearMatch();run('Searching the food catalog…', async signal => {
       const catalog=await import('./restaurant-menu.mjs');
       let local=drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',hasNeeds?300:12);
+      const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||f.scanProduct.basis==='ml') && f.name.toLowerCase().includes(query.toLowerCase())).map(f=>f.scanProduct);
+      const featured=[...saved,...productLibrary.search(query)].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
       if(mode==='ingredients')local=[...foodPortions.search(query),...local];
       if(hasNeeds)local=local.filter(f=>macroFilter.matches(scannerValues14(f,f.basis==='serving'?1:f.servingGrams||f.servingMl||100))).slice(0,12);
       let data;
       try { data = await api('foods?q='+encodeURIComponent(query)+(drinks?'&group=drinks':'')+(hasNeeds?'&'+new URLSearchParams(needs):''), signal); }
-      catch (error) { if (!local.length || signal.aborted) throw error; data={foods:[]}; }
+      catch (error) { if ((!local.length&&!featured.length) || signal.aborted) throw error; data={foods:[]}; }
       if (local.length) {
         const q=query.toLowerCase();
         const named=local.some(food=>(food.title||food.name).toLowerCase()===q || (food.brand && q.includes(food.brand.toLowerCase())));
         data={foods:named?[...local,...data.foods]:[...data.foods,...local]};
+      }
+      if(featured.length){
+        const seen=new Set();
+        data.foods=[...featured,...data.foods].filter(f=>{
+          const key=f.barcode?f.barcode.padStart(14,'0'):String(f.id);
+          if(seen.has(key))return false;
+          seen.add(key);return true;
+        });
       }
       if(mode==='ingredients'){
         const named=foodPortions.search(query);
@@ -507,7 +545,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   find('[data-review-plate]').onclick=()=>{
     editing=-1;cancel();
     choose({name:find('[data-plate-name]').value.trim()||'My plate',id:uid(),source:'Ingredient portions',basis:'serving',portionLabel:ingredients.map(x=>x.food.name+' '+x.food.portion).join(', '),
-      perServing:plateTotals(),partialNutrients:partialPlateNutrients(),
+      perServing:plateTotals(),estimatedNutrients:plateKeys.filter(k=>ingredients.some(x=>x.source.estimatedNutrients?.includes(k))),partialNutrients:partialPlateNutrients(),
       plateIngredients:ingredients.map(entry=>entry.food)});
   };
   const query = find('[data-query]'), code = find('[data-code19]');
@@ -519,23 +557,60 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   function findDrink(){searchFood(drinkQuery.value,true);}
   drinkQuery.oninput=changed;drinkQuery.onkeydown=event=>{if(event.key==='Enter')findDrink();};
   find('[data-drink-search]').onclick=findDrink;
-  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','cola'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer'],['Cider','cider'],['Sake','sake'],['Rum','rum'],['Gin','gin'],['Smoothie','smoothie'],['Latte','latte'],['Iced tea','iced tea'],['Daiquiri','daiquiri']]){
+  for(const [label,term] of [['Water','water'],['Coffee','coffee'],['Tea','tea'],['Soda','soda'],['Energy drink','energy drink'],['Juice','juice'],['Beer','beer'],['Wine','wine'],['Vodka','vodka'],['Whiskey','whiskey'],['Margarita','margarita'],['Hard seltzer','hard seltzer'],['Cider','cider'],['Sake','sake'],['Rum','rum'],['Gin','gin'],['Smoothie','smoothie'],['Latte','latte'],['Iced tea','iced tea'],['Daiquiri','daiquiri']]){
     button(label,()=>{drinkQuery.value=term;findDrink();},find('[data-drink-choices]'),{name:label,group:'drink'});
   }
   changeFood.onclick=()=>{
+    if(mode==='barcode')releasePhoto();
     clearMatch();method(mode);
     if(mode==='drinks'){drinkQuery.focus();drinkQuery.select();}
     if(mode==='search'){query.focus();query.select();}
   };
+  async function storeProduct(){
+    const prior=savedProduct(selected.barcode);
+    if(prior)return prior;
+    const product={...selected,name:fields.name.value.trim()};
+    if(!Object.values(product.per100g||{}).some(Number.isFinite))throw Error('Enter at least one nutrition value from the package.');
+    const size=product.servingMl||product.servingGrams||fullAmount;
+    const entry={id:uid(),name:product.name,barcode:product.barcode,scanProduct:product,slot:'any',
+      ...scannerValues14(product,size),estimatedNutrients:product.estimatedNutrients,
+      scannerSource:{id:product.id,name:product.source,[product.basis==='ml'?'ml':'grams']:size},
+      portion:size+(product.basis==='ml'?' mL':' g'),imageUrl:product.imageUrl};
+    if(photo){await saveFoodPhoto201(entry.id,photo);product.foodPhoto201=entry.foodPhoto201=entry.id;}
+    const previous=S.library11;
+    S.library11=[...(previous||[]),entry];
+    if(!save()){
+      S.library11=previous;
+      if(entry.foodPhoto201)await foodPhotoStore201('readwrite',store=>store.delete(entry.id));
+      throw Error('Unable to save this product on the device.');
+    }
+    return entry;
+  }
+  async function rememberBarcode(){
+    if(!selected?.barcode)return true;
+    dialog.inert=true;form.dataset.busy='1';
+    try{
+      const saved=await storeProduct();
+      if(saved.foodPhoto201)selected.foodPhoto201=saved.foodPhoto201;
+      showProductAction();return true;
+    }catch(error){find('[data-save-status]').textContent=error.message;return false;}
+    finally{dialog.inert=false;delete form.dataset.busy;}
+  }
+  productButton.onclick=async()=>{
+    if(!form.reportValidity()||!fields.name.value.trim()||form.dataset.busy)return;
+    if(await rememberBarcode())find('[data-save-status]').textContent='Saved to your food library.';
+  };
   function lookup(value, signal) {
     if (!validBarcode201(value)) throw Error('Enter a valid barcode or scan the package.');
+    const local=savedProduct(value);
+    if(local)return Promise.resolve(local.scanProduct);
     return api('barcode/'+value, signal).catch(async error => {
       if (!error.staticHost) throw error;
-      const response = await fetch('https://world.openfoodfacts.org/api/v2/product/'+value+'.json?fields=product_name,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
+      const response = await fetch('https://world.openfoodfacts.org/api/v2/product/'+value+'.json?fields=product_name,brands,image_front_small_url,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
       const data = await response.json();
       if (!response.ok || data.status!==1) throw Error('Product not found. Try another barcode or enter the label values.');
       return (await import('./scanner-product.mjs')).openFactsProduct(data.product,value);
-    });
+    }).then(product=>({...product,barcode:value}));
   }
   function readBarcode() {
     camera.stop();
@@ -547,6 +622,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         if(!validBarcode201(digits))throw error;
         return () => {
           status.textContent='Barcode '+digits+' · '+error.message;
+          button('Add product to library',()=>{manual.click();status.textContent='New product · barcode '+digits;});
           button('Search by product name',()=>{method('search');query.focus();});
           button('Photograph package front',()=>{method('photo');find('[data-camera]').click();});
         };
@@ -555,7 +631,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   }
   find('[data-bar19]').onclick = readBarcode;
   code.onkeydown = event => {if(event.key==='Enter')readBarcode();};
-  code.oninput=()=>{camera.stop();changed();clearMatch();};
+  code.oninput=()=>{camera.stop();releasePhoto();changed();};
 
   function analyze(file){
     run('Reading the food and its nutrition…', async signal => {
@@ -564,7 +640,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       if(signal.aborted)return ()=>{};
       if(barcode){
         try{const product=await lookup(barcode,signal);return ()=>choose(product);}
-        catch{if(signal.aborted)return ()=>{};}
+        catch{if(signal.aborted)return ()=>{};
+          return ()=>{const packagePhoto=photo;method('barcode');camera.stop();code.value=barcode;manual.click();photo=packagePhoto;status.textContent='Add the product details for barcode '+barcode;};
+        }
       }
       const jpeg=await compactPhoto201(file,1200);
       const blob=await (await fetch(jpeg)).blob();
@@ -635,12 +713,18 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const saveStatus=find('[data-save-status]');
     if (!Object.values(nutrientValues).some(v=>v!==null)) {saveStatus.textContent='Enter nutrition values first.';return;}
     if (selected && (!grams.value || !grams.validity.valid)) {grams.focus();return;}
+    if(!fields.name.value.trim()){fields.name.focus();return;}
+    if(selected.barcode && !await rememberBarcode())return;
     const id=uid(),slot=fields.time.value,now=new Date();
     const clock=slot==='now'?String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'):
       slot==='custom'?customClock.read():fields.time.selectedOptions[0].textContent;
     const food={id,name:fields.name.value.trim(),slot17:slot,portion:selectedPortion(),time:mealClockLabel(clock),...nutrientValues};
     if(!food.name){fields.name.focus();return;}
     food.scannerSource={name:selected.source,id:selected.id,[selected.basis==='serving'?'servings':selected.basis==='ml'?'ml':'grams']:servingAmount};
+    if(selected.estimatedNutrients?.length)food.estimatedNutrients=[...selected.estimatedNutrients];
+    if(selected.barcode)food.barcode=selected.barcode;
+    if(selected.imageUrl)food.imageUrl=selected.imageUrl;
+    if(selected.foodPhoto201)food.foodPhoto201=selected.foodPhoto201;
     if(selected.partialNutrients?.length)food.partialNutrients=[...selected.partialNutrients];
     if(selected.plateIngredients){
       food.plateIngredients=selected.plateIngredients;
@@ -662,12 +746,12 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const day=slot==='now'?chamberProgramDate(now):{week:+fields.week.value,day:+fields.day.value};
     const destination=Math.max(1,day.week)+'-'+day.day;
     if(slot==='now')food.consumedAt=now.getTime();
-    const replace=!fields.replace.disabled&&fields.replace.checked, library=fields.library.checked;
+    const replace=!fields.replace.disabled&&fields.replace.checked, library=fields.library.checked&&!selected.barcode;
     form.dataset.busy='1';submit.disabled=addToMeal.disabled=true;
     find('[data-close17]').disabled=true; cancel();
     try {
       const cover=selected.plateIngredients?ingredients.find(entry=>entry.photo)?.photo:photo;
-      if(cover){await saveFoodPhoto201(id,cover);food.foodPhoto201=id;}
+      if(cover&&!food.foodPhoto201){await saveFoodPhoto201(id,cover);food.foodPhoto201=id;}
       const prior=S.logs[destination], log={...prior,customFoods:[...(prior?.customFoods||[]),food]};
       if(replace && slot!=='custom'){
         log[slot]=false;
@@ -679,7 +763,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       if(!save()){
         if(prior)S.logs[destination]=prior;else delete S.logs[destination];
         if(library)S.library11=previousLibrary;
-        if(food.foodPhoto201)await foodPhotoStore201('readwrite',store=>store.delete(id));
+        if(food.foodPhoto201===id)await foodPhotoStore201('readwrite',store=>store.delete(id));
         throw Error('Unable to save this food on the device.');
       }
       cleanup();dialog.remove();render();
@@ -780,7 +864,8 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
         if(!dialog.isConnected||request!==current)return;
         if(data.total)heading.textContent='Food catalog · '+data.total.toLocaleString();
         status.textContent=data.foods.length?'Choose a serving or save a food to your library.':'No matching catalog foods.';
-        for(const food of data.foods){
+        for(const raw of data.foods){
+          const food=foodPortions.completeSource(raw);
           const row=document.createElement('div'),name=document.createElement('b'),portion=document.createElement('small');
           const review=document.createElement('button'),saveFood=document.createElement('button');
           const liquid=food.basis==='ml', grams=(liquid?food.servingMl:food.servingGrams)||100,unit=liquid?' mL':' g',values=scannerValues14(food,grams);
@@ -792,6 +877,7 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
             if(alreadySaved())return;
             const before=S.library11;
             const entry={id:'catalog_'+food.id,name:food.name,slot:'any',portion:grams+unit,...values,
+              barcode:food.barcode,scanProduct:food.barcode?food:undefined,imageUrl:food.imageUrl,estimatedNutrients:food.estimatedNutrients,
               scannerSource:{name:food.source,id:food.id,[liquid?'ml':'grams']:grams}};
             S.library11=[...(before||[]),entry];
             if(!save()){S.library11=before;status.textContent='Unable to save this food.';return;}

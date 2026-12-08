@@ -11,16 +11,19 @@ function activeNutrients() {
 }
 function dailyExtraNutrients() {
   const record=log(),recipes=recipesFor201(),rows=[];
+  const referenceRecipes=S.blankFood13?[...recipes,...classicRecipes201(true)]:recipes;
   for(const slot of trackerSlots()){
     const row=slot[3][smartIndex(slot,record)];
     if(!row)continue;
-    const recipe=recipes.find(r=>r.name===row[0] && r.portion===row[1] && (r.slot===slot[1]||r.slot==='any'));
+    const recipe=referenceRecipes.find(r=>r.name===row[0] && r.portion===row[1] && (r.slot===slot[1]||r.slot==='any'))||referenceRecipes.find(r=>r.name===row[0]&&r.portion===row[1]);
     const food={...recipe,...record.labelNutrients?.[slot[2]],name:row[0],portion:row[1]};
     rows.push(foodPortions.enrich(food,recipe&&recipeParts201(recipe)));
   }
   for(const food of record.customFoods||[])if(record['custom_'+food.id] && !food.quickNutrient && food.id!=='nexus_quick_intake'){
-    const recipe=recipes.find(r=>r.name===food.name&&(r.portion===food.portionPerServing||r.portion===food.portion));
-    rows.push(foodPortions.enrich(food,food.parts201||(recipe&&recipeParts201(recipe)),Number(food.servings)||1));
+    const recipe=referenceRecipes.find(r=>r.name===food.name&&(r.portion===food.portionPerServing||r.portion===food.portion));
+    const parts=food.parts201;
+    const placeholder=parts?.length===1 && parts[0].name===food.name && parts[0].unit==='servings' && !parts[0].source;
+    rows.push(foodPortions.enrich(food,(!placeholder&&parts?.length)?parts:recipe&&recipeParts201(recipe),Number(food.servings)||1));
   }
   return rows;
 }
@@ -104,7 +107,10 @@ function total201(){
     const row=slot[3][smartIndex(slot,l)];
     if(row)add(legacyMacros201(row,slot[2],l));
   }
-  for(const x of l.customFoods||[])if(l['custom_'+x.id])add(nutrientKeys201.map(k=>x[k]),x.partialNutrients);
+  for(const x of l.customFoods||[])if(l['custom_'+x.id]){
+    const food=foodPortions.enrich(x,x.parts201,Number(x.servings)||1);
+    add(nutrientKeys201.map(k=>food[k]),food.partialNutrients);
+  }
   return {totals,missing};
 }
 function macroPanel201(){
@@ -239,15 +245,15 @@ function servingText201(portion,count=1){
 }
 function createPlan201(recipe,day,servings){
   recipe=foodPortions.enrich(recipe,recipeParts201(recipe));
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,scannerSource:recipe.scannerSource,imageUrl:recipe.imageUrl,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
     parts:recipeParts201(recipe),partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
 }
 function plannedFood201(plan){
  const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
- const food={id:'plan_'+plan.id,name:plan.name,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,scannerSource:plan.scannerSource,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ const food={id:'plan_'+plan.id,name:plan.name,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,scannerSource:plan.scannerSource,imageUrl:plan.imageUrl,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
  nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
  for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
- return food;
+ return foodPortions.enrich(food,plan.parts,plan.servings);
 }
 function logPlan201(plan,useDisplayedPortion=false){
  const dest=S.week+'-'+plan.day,prior=S.logs[dest],record={...prior},food=plannedFood201(plan),id=food.id;

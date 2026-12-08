@@ -102,24 +102,34 @@ const foodPortions = (()=>{
     if(!term)return [];
     return [...new Set([...lookup].filter(([alias])=>alias.includes(term)).map(([,food])=>food))];
   }
+  function completeSource(source){
+    const ref=productLibrary.match(source);
+    if(!ref||source.basis!=='ml')return source;
+    const per100g={...source.per100g},estimated=new Set(source.estimatedNutrients||[]);
+    for(const key of keys){
+      if(per100g[key]==null && ref.per100g[key]!=null){per100g[key]=ref.per100g[key];estimated.add(key);}
+    }
+    return {...source,per100g,estimatedNutrients:[...estimated]};
+  }
   function ingredient(part){
-    if(part.source&&part.amount>0)return {source:part.source,amount:part.amount,unit:part.unit};
-    const source=lookup.get(String(part.name).trim().toLowerCase());
-    const factor={g:1,oz:28.349523125,lb:453.59237,...source?.units}[part.unit];
+    if(part.source&&part.amount>0)return {source:completeSource(part.source),amount:part.amount,unit:part.unit};
+    const source=lookup.get(String(part.name).trim().toLowerCase())||productLibrary.match(part);
+    const factor={g:1,oz:28.349523125,lb:453.59237,...(source?.basis==='ml'?{ml:1,'fl oz':29.5735295625,servings:source.servingMl}:{}),...source?.units}[part.unit];
     if(!source||!factor||!(part.amount>0))return null;
     return {source,amount:part.amount*factor,unit:source.basis==='ml'?'ml':part.unit==='oz'?'oz':'g'};
   }
   function enrich(food,parts,count=1){
-    const missing=keys.slice(5).filter(k=>food[k]==null);
+    const tracked=productLibrary.match(food)?keys:keys.slice(5);
+    const missing=tracked.filter(k=>food[k]==null || (parts?.length && food.partialNutrients?.includes(k)));
     if(!missing.length)return food;
-    let items=parts?.map(ingredient)||[];
+    const ref=productLibrary.match(food)||byId.get(Number(food.scannerSource?.id));
+    const amount=ref?.basis==='ml'?food.scannerSource?.ml:food.scannerSource?.grams;
+    let items=ref && amount>0 ? [{source:ref,amount}] : parts?.map(ingredient)||[];
     if(!items.some(Boolean)){
-      const reference=byId.get(Number(food.scannerSource?.id));
-      const portion=String(food.portion||'').match(/^(?:1 serving · )?(\d+(?:\.\d+)?)\s*(fl oz|ml|g|oz|cups?)\b/i);
-      const single=reference&&food.scannerSource.grams>0?{source:reference,amount:food.scannerSource.grams}:
-        portion&&ingredient({name:food.name,amount:Number(portion[1]),unit:portion[2].toLowerCase().replace(/^cup$/,'cups')});
+      const portion=String(food.portionPerServing||food.portion||'').match(/^(?:1 (?:serving|package) · )?(\d+(?:\.\d+)?)\s*(?:US\s+)?(fl oz|ml|g|oz|cups?)\b/i);
+      const single=portion&&ingredient({name:food.name,amount:Number(portion[1]),unit:portion[2].toLowerCase().replace(/^cup$/,'cups')});
       if(!single)return food;
-      items=[single];count=1;
+      items=[single];
     }
     const result={...food,estimatedNutrients:[...(food.estimatedNutrients||[])],partialNutrients:[...(food.partialNutrients||[])]};
     for(const key of missing){
@@ -131,9 +141,12 @@ const foodPortions = (()=>{
       });
       const known=values.filter(Number.isFinite);
       if(!known.length)continue;
+      const incomplete=known.length<values.length||items.some(item=>item?.source.partialNutrients?.includes(key));
+      if(food[key]!=null && incomplete)continue;
+      result.partialNutrients=result.partialNutrients.filter(k=>k!==key);
       result[key]=Math.round(known.reduce((sum,value)=>sum+value,0)*count*100)/100;
-      result.estimatedNutrients.push(key);
-      if(known.length<values.length||items.some(item=>item?.source.partialNutrients?.includes(key)))result.partialNutrients.push(key);
+      if(!result.estimatedNutrients.includes(key))result.estimatedNutrients.push(key);
+      if(incomplete)result.partialNutrients.push(key);
     }
     return result;
   }
@@ -141,7 +154,7 @@ const foodPortions = (()=>{
     ['Fairlife 2%',2278099,'ml',[50,5,0,3.33,1.88,null,3.33,52,1.04,null],{cups:240,ml:1}],
     ['Original Cheerios',1630512,'g',[357,10.71,10.7,71.43,7.14,null,3.57,500,1.79,null],{cups:28}]
   ])lookup.set(name.toLowerCase(),{name,id,basis,units,source:'USDA Branded Foods',per100g:Object.fromEntries(keys.map((k,i)=>[k,amounts[i]]))});
-  return {ingredient,enrich,groupFor,groups,search,keys,canonicalName:source=>byId.get(Number(source.id))?.name||source.name};
+  return {ingredient,completeSource,enrich,groupFor,groups,search,keys,canonicalName:source=>byId.get(Number(source.id))?.name||source.name};
 })();
 
 const foodSearchNutrients={c:'Calories',p:'Protein',f:'Fiber',carb:'Carbs',fat:'Fat'};
