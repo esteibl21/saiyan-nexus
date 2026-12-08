@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-3cc39c815eaf';
+const release = prefix + '1.4-6ddee1e7e6bc';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -282,6 +282,7 @@ const FILES = [
   "meal-art/product-heinz-tomato-ketchup.webp",
   "meal-art/product-hellmann-s-light-mayonnaise.webp",
   "meal-art/product-hellmann-s-real-mayonnaise.webp",
+  "meal-art/product-hidden-valley-original-ranch.webp",
   "meal-art/product-hidden-valley-sriracha-ranch.webp",
   "meal-art/product-huy-fong-sriracha-hot-chili-sauce.webp",
   "meal-art/product-kikkoman-soy-sauce.webp",
@@ -349,6 +350,8 @@ const FILES = [
   "meal-art/product-mountain-dew.webp",
   "meal-art/product-ocean-spray-cran-apple.webp",
   "meal-art/product-ocean-spray-cran-grape.webp",
+  "meal-art/product-pace-medium-chunky-salsa.webp",
+  "meal-art/product-pace-mild-chunky-salsa.webp",
   "meal-art/product-pepsi.webp",
   "meal-art/product-quarter-pounder.webp",
   "meal-art/product-red-bull-sugarfree.webp",
