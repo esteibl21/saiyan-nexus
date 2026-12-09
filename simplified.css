@@ -410,6 +410,7 @@ html[data-club] #rb-screen .zc-week-row {color:var(--club-ink)}
  body.rb-mode :is(#rb-screen,.mini-page) [data-copy-backing]:not([data-ink-surface]) {
    background-color:var(--readable-backing)!important;
    background-image:none!important;
+   border-radius:3px;
    -webkit-box-decoration-break:clone;
    box-decoration-break:clone;
  }

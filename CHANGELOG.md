@@ -2,7 +2,7 @@
 
 ## Android 1.4.43
 
-- Full Simplified Light and Full Simplified Dark use plain backgrounds, stock workout artwork and plain panels. Light and Dark use your saved theme.
+- Full Simplified Light and Full Simplified Dark use plain backgrounds, stock workout artwork and plain panels. Light and Dark use your saved theme and can keep a plain page background with customized panels.
 - Customizable Simplified modes adjust text contrast over saved colors and artwork. The long-press editor adds a per-panel text color with swatches and a custom picker.
 - The Simplified shortcut sits beside Profile and Settings on Home. It remembers your last mode.
 - Open Simplified customization in Settings or hold a panel to edit. Applying a theme from Full Simplified switches to the matching customizable mode.

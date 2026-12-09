@@ -298,7 +298,7 @@ function markPanelText(root){
      const target=text.parentElement;
      // Let controls that paint their own surface keep their own contrast.
      if(!target||target.closest('svg,style,script,option,.action-seal,.surface-art,input,textarea'))continue;
-     if(target.closest('[data-ink-surface],[data-card],.zc-ring-center,.zc-water,.zc-solid,.zc-icon-only,.zc-hero-btn')!==surface)continue;
+     if(target.closest('[data-ink-surface],[data-card],.zc-ring-center,.zc-water,.zc-week-day,.zc-solid,.zc-icon-only,.zc-hero-btn')!==surface)continue;
      target.dataset.panelCopy='true';
      target.toggleAttribute('data-copy-backing',surface.style.getPropertyValue('--readable-backing')!=='transparent');
    }
@@ -492,7 +492,7 @@ function characterScene(theme){
 function backdrop(){
  const t=displayTheme(),scene=scenes[page];
  shell.style.setProperty('--accent',t.accent||scene[5]);document.body.style.setProperty('--accent',t.accent||scene[5]);
- if(clubMode() && !t.pageEnergy && (t.plain||(!t.art&&!t.background?.art))){
+ if(plainSimplifiedBackground() || (clubMode() && !t.pageEnergy && (t.plain||(!t.art&&!t.background?.art)))){
    shell.dataset.world='false';document.body.style.setProperty('--world-art','none');return;
  }
  const src=artURL(t.art||scene[4]);
@@ -741,6 +741,9 @@ function clubDock(){
 
 function clubMode(){return ['light','dark'].includes(S.clubAppearance)}
 function fullSimplified(){return clubMode()&&S.clubCustomization!==true}
+function plainSimplifiedBackground(){
+ return clubMode()&&!draft&&(fullSimplified()||S.clubPlainBackground===true);
+}
 function displayTheme(){
  if(draft)return draft;
  return fullSimplified()?{}:pageTheme(page);
@@ -2674,6 +2677,7 @@ function appearanceSetting(){
    }
    scheme.append(options);
  }
+ const background=preference('Page background',[['theme','Use saved theme'],['plain','Plain']]);
  const customize=btn('Simplified customization',()=>{
    const host=controls.closest('#rb-dialog,.hud-settings');
    if(host?.id==='rb-dialog')host.remove();
@@ -2687,21 +2691,25 @@ function appearanceSetting(){
    const color=clubMode()?S.clubAppearance:(S.clubColorMode||'light');
    scheme.value=(S.clubCustomization===true?'':'full-')+color;
    customize.hidden=!clubMode();
+   background.value=fullSimplified()||S.clubPlainBackground===true?'plain':'theme';
+   background.disabled=fullSimplified();
+   background.parentElement.hidden=!clubMode();
    scheme.parentElement.hidden=!clubMode();
    nutrition.value=S.homeNutritionLayout||'auto';
  }
- function apply(){
-   const before=[S.clubAppearance,S.clubColorMode,S.homeNutritionLayout,S.clubCustomization];
+ function apply(event){
+   const before=[S.clubAppearance,S.clubColorMode,S.homeNutritionLayout,S.clubCustomization,S.clubPlainBackground];
+   if(event.target===background)S.clubPlainBackground=background.value==='plain';
    S.clubCustomization=!scheme.value.startsWith('full-');
    S.clubColorMode=scheme.value.replace(/^full-/,'');S.clubAppearance=mode.value==='simplified'?S.clubColorMode:'chamber';
    S.homeNutritionLayout=nutrition.value;
    if(!save()){
-     [S.clubAppearance,S.clubColorMode,S.homeNutritionLayout,S.clubCustomization]=before;
+     [S.clubAppearance,S.clubColorMode,S.homeNutritionLayout,S.clubCustomization,S.clubPlainBackground]=before;
      sync();trackerReceipt('Could not save appearance');return;
    }
    sync();draw();
  }
- mode.onchange=scheme.onchange=nutrition.onchange=apply;
+ mode.onchange=scheme.onchange=nutrition.onchange=background.onchange=apply;
  sync();return controls;
 }
 function openProfileSettings(){
@@ -2815,7 +2823,7 @@ function draw(){
  clearTimeout(nextMealTimer);
  if(shell.contains(main))engineAnchor.after(main);
  shell.replaceChildren();shell.dataset.page=page;applyAppearance();
- const t=displayTheme();shell.dataset.themed=String(!!(t.art||t.background||t.pageEnergy||t.plain));shell.dataset.plain=String(!!t.plain);shell.style.background=t.pageColor||'';
+ const t=displayTheme();shell.dataset.themed=String(!!(t.art||t.background||t.pageEnergy||t.plain));shell.dataset.plain=String(!!t.plain);shell.style.background=plainSimplifiedBackground()?'var(--club-paper)':(t.pageColor||'');
  backdrop();header();
  if(tools){
    const entry=toolGroups[page]?.find(([,route])=>route===view);
@@ -2829,7 +2837,7 @@ function draw(){
  }else if(sub[page]==='Tools')featurePage();
  else ({home,training,nutrition,groceries,progress,friends})[page]();
  clubArrange();elements();
- if(clubMode()&&(t.art||t.background?.art||t.pageColor||t.pageEnergy)){
+ if(clubMode()&&!plainSimplifiedBackground()&&(t.art||t.background?.art||t.pageColor||t.pageEnergy)){
    const backdrop=t.plain||t.pageEnergy?null:sceneBackground(t);
    const surface=backdrop?{fill:'art',picture:backdrop}:{fill:'solid',background:t.pageColor||palette[t.pageEnergy],alpha:100};
    for(const node of shell.querySelectorAll('.zc-top,.zc-mobile-head'))applyPanelInk(node,surface);
