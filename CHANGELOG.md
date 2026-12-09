@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.42
+
+- Switch to Simplified in one tap from Home, or switch back at the top of Settings. The dashboard uses Training Chamber branding and offers light and dark color modes, including matching shortcut buttons and tabs.
+- Choose a single Daily nutrition panel or individual Home trackers in either appearance. Both layouts use your existing food and water logs.
+
 ## Android 1.4.41
 
 - Theme Studio previews and saves backgrounds in both Zenkai Club appearances.

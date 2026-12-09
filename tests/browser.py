@@ -752,12 +752,13 @@ class MobileTests(unittest.TestCase):
         p.evaluate("log().water=1.4;save()")
         p.get_by_role("button",name="Settings",exact=True).first.click()
         modal=p.locator(".hud-settings")
-        modal.get_by_label("App appearance").select_option("light")
+        modal.get_by_label("App appearance").select_option("simplified")
         expect(p.locator("html")).to_have_attribute("data-club","light")
         p.reload()
         expect(p.locator("html")).to_have_attribute("data-club","light")
         p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
-        modal.get_by_label("App appearance").select_option("dark")
+        modal=p.locator("#rb-dialog")
+        modal.get_by_label("Color mode").select_option("dark")
         expect(p.locator("html")).to_have_attribute("data-club","dark")
         p.reload()
         expect(p.locator("html")).to_have_attribute("data-club","dark")
@@ -774,10 +775,76 @@ class MobileTests(unittest.TestCase):
         self.assertTrue(p.evaluate("Boolean(S.rbThemes.home.background.art)"))
         self.assertIn("data:image",p.locator("#rb-screen .environment").evaluate("e=>e.style.backgroundImage"))
         p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
-        modal.get_by_label("App appearance").select_option("light")
+        modal.get_by_label("Color mode").select_option("light")
         self.assertIn("data:image",p.locator("#rb-screen .environment").evaluate("e=>e.style.backgroundImage"))
         modal.get_by_label("App appearance").select_option("chamber")
         expect(p.locator("#rb-screen .scene")).to_be_visible()
+
+    def test_home_nutrition_layouts_share_logs(self):
+        p=self.page
+        self.open()
+        expect(p.locator(".tiles")).to_have_count(1)
+        p.get_by_role("button",name="Settings",exact=True).first.click()
+        settings=p.locator(".hud-settings")
+        expect(settings.get_by_label("Color mode")).to_be_hidden()
+        settings.get_by_label("Home nutrition").select_option("panel")
+        p.reload()
+        panel=p.locator("#rb-screen .standalone-intake")
+        expect(panel.get_by_role("button",name="Food diary")).to_be_visible()
+        self.assertEqual(panel.locator(".zc-macro").count(),4)
+        panel.get_by_role("button",name="Track protein").click()
+        tracker=p.locator("#rb-dialog")
+        tracker.get_by_role("spinbutton").fill("25")
+        tracker.get_by_role("button",name="Save entry").click()
+        expect(panel.get_by_role("button",name="Track protein")).to_contain_text("25 /")
+        panel.get_by_role("button",name="Track water").click()
+        expect(p.get_by_text("Hydration",exact=True).last).to_be_visible()
+        p.reload()
+        p.get_by_role("button",name="Settings",exact=True).first.click()
+        settings.get_by_label("App appearance").select_option("simplified")
+        settings.get_by_label("Home nutrition").select_option("tiles")
+        p.reload()
+        expect(p.locator(".tiles").get_by_role("button",name="Track protein")).to_contain_text("25 g")
+        p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+        p.locator("#rb-dialog").get_by_label("Home nutrition").select_option("auto")
+        p.reload()
+        expect(p.locator(".zc-intake .zc-macro").first).to_contain_text("25 /")
+        self.fit()
+        expect(p.locator(".zc-mobile-head .zc-brand")).to_have_text("Training Chamber")
+        for name in ("Training","Food diary","Groceries","Progress","Overview"):
+            self.main_tab(name)
+            expect(p.locator(".zc-page-title h1")).to_have_text(name)
+            self.fit()
+        p.locator(".zc-intake").get_by_role("button",name="Food diary").click()
+        expect(p.locator(".zc-page-title h1")).to_have_text("Food diary")
+        self.main_tab("Overview")
+        p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+        p.get_by_role("button",name="Switch to Training Chamber").click()
+        expect(p.locator(".tiles")).to_have_count(1)
+        p.get_by_role("button",name="Switch to Simplified").click()
+        expect(p.locator(".zc-intake .zc-macro").first).to_contain_text("25 /")
+
+    def test_simplified_dark_shortcut_surfaces(self):
+        p=self.page
+        self.open()
+        p.get_by_role("button",name="Switch to Simplified").click()
+        p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+        p.locator("#rb-dialog").get_by_label("Color mode").select_option("dark")
+        p.reload()
+        for tab,selectors in [
+            ("Overview",".zc-shortcuts,.zc-action-row,.zc-mobile-head button,.zc-week-day,#rb-dock"),
+            ("Training",".rb-tabs,.rb-tabs button,.zc-schedule>.rb-bar"),
+            ("Progress",".rb-statgrid>div,.rb-photos button"),
+        ]:
+            self.main_tab(tab)
+            items=p.locator(selectors)
+            self.assertGreater(items.count(),1)
+            pale=items.evaluate_all(r"""els=>els.filter(el=>{
+                const s=getComputedStyle(el);
+                const bright=c=>{const n=c.match(/[\d.]+/g)?.map(Number);return n?.length>=3 && Math.min(...n.slice(0,3))>140 && (n[3]??1)>.65};
+                return bright(s.backgroundColor)||(parseFloat(s.borderTopWidth)>0 && bright(s.borderTopColor));
+            }).map(el=>el.className)""")
+            self.assertEqual(pale,[],tab)
 
     def test_daily_and_lifetime_phone_steps(self):
         p=self.page
