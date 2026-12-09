@@ -282,7 +282,8 @@ body.rb-mode exercise-demo .demo-frame[data-loop=true] { animation: exercise-pos
 .studio .crop-preview:active > .scene { cursor: grabbing; }
 .studio .field input[type=range] { accent-color: var(--accent); padding: 5px 0; min-height: 28px; }
 .studio-status:empty { display: none; }
-#rb-dialog .studio-actions { bottom: -8px; z-index: 2; padding: 8px 0; }
+#rb-dialog .studio-actions { bottom: 0; z-index: 2; padding: 8px 0; }
+.studio .field[hidden] {display:none!important}
 #rb-dialog .studio-actions .nx-gold { font-size: 21px; }
 #rb-dialog.movement-overlay { z-index: 110010; }
 exercise-demo video { display: block; width: 100%; max-height: 36dvh; }
@@ -837,10 +838,23 @@ dialog.friend-art-viewer[open] { display:grid; grid-template-rows:auto minmax(0,
 @keyframes hold-panel-feedback { 0%,22% {outline:2px solid transparent} 100% {outline:2px solid #ffd46b;outline-offset:2px} }
 dialog.quick-panel-picker {
   box-sizing:border-box; position:fixed; inset:auto 0 max(8px,env(safe-area-inset-bottom)); margin:0 auto;
-  width:min(calc(100% - 16px),430px); max-height:min(68dvh,440px); overflow:auto; padding:12px;
+  width:min(calc(100% - 16px),430px); max-height:min(76dvh,520px); overflow:hidden; padding:12px;
   color:#f1f5fa; background:linear-gradient(145deg,#142338,#07111e 77%); border:1px solid #b69a63; border-radius:12px;
   box-shadow:0 8px 30px #0009;
 }
+dialog.quick-panel-picker[open] {display:flex;flex-direction:column}
+.quick-panel-picker :is(header,footer,.quick-scroll-hint) {flex:none}
+.quick-panel-scroll {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.quick-panel-scroll,#rb-dialog .rb-dialogbox,.hud-settings {
+  scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#889098 transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  :is(.quick-panel-scroll,#rb-dialog .rb-dialogbox,.hud-settings) {scrollbar-width:auto;scrollbar-color:auto}
+  :is(.quick-panel-scroll,#rb-dialog .rb-dialogbox,.hud-settings)::-webkit-scrollbar {width:7px}
+  :is(.quick-panel-scroll,#rb-dialog .rb-dialogbox,.hud-settings)::-webkit-scrollbar-thumb {background:#858b8b;border-radius:8px}
+}
+.quick-panel-scroll:focus-visible {outline:2px solid #ffcf65;outline-offset:-2px}
+.quick-scroll-hint {padding-top:4px;color:#ffdc94;font:600 12px/1.25 system-ui}
 dialog.quick-panel-picker[data-side=top] { top:max(8px,var(--chamber-cutout-top,0px),env(safe-area-inset-top)); bottom:auto; }
 .quick-panel-picker::backdrop { background:#01071355; }
 .quick-panel-picker header,.quick-panel-picker footer,.quick-panel-tabs { display:flex;align-items:center;gap:7px; }

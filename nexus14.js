@@ -2660,6 +2660,28 @@ function openTrainingGoals(){
  const goals=q('#personal11',modal).closest('details');
  goals.open=true;goals.scrollIntoView({block:'start'});
 }
+function restorePageAppearance(){
+ const current=page;
+ const {a,d}=dialog('Restore page defaults');
+ a.append(el('p','','Restore the artwork, panels and text colors for this page or for every page?'));
+ const status=el('p','');status.setAttribute('role','status');
+ function restorePages(pages){
+   const oldThemes=S.rbThemes,oldArt=S.nexusArtwork14,oldIds=ChamberArt.ids(S);
+   // An empty theme also overrides themes imported from older versions.
+   S.rbThemes={...oldThemes,...Object.fromEntries(pages.map(p=>[p,{}]))};
+   const used=usedArtwork(S.rbThemes,S.nexusPresets);
+   S.nexusArtwork14=Object.fromEntries(Object.entries(oldArt||{}).filter(([key])=>used.has(key)));
+   if(!save()){
+     S.rbThemes=oldThemes;S.nexusArtwork14=oldArt;
+     status.textContent='Could not save. Try again.';return;
+   }
+   const remaining=ChamberArt.ids(S);
+   ChamberArt.remove([...oldIds].filter(id=>!remaining.has(id))).catch(()=>{});
+   d.remove();draw();trackerReceipt(pages.length===1?'Page appearance restored':'All page appearances restored');
+ }
+ a.append(btn('Restore this page · '+current[0].toUpperCase()+current.slice(1),()=>restorePages([current])),
+   btn('Restore all pages',()=>restorePages(Object.keys(scenes))),btn('Cancel',()=>d.remove()),status);
+}
 function appearanceSetting(){
  const controls=el('div','appearance-controls');
  function preference(label,options){
@@ -2685,6 +2707,11 @@ function appearanceSetting(){
    studio();
  },'simplified-customization');
  controls.append(customize);
+ controls.append(btn('Restore page defaults…',()=>{
+   const hud=controls.closest('.hud-settings');
+   if(hud){hud.hidden=true;document.body.style.overflow=''}
+   restorePageAppearance();
+ }));
  const nutrition=preference('Home nutrition',[['auto','Match appearance'],['panel','Daily nutrition panel'],['tiles','Individual trackers']]);
  function sync(){
    mode.value=clubMode()?'simplified':'chamber';
@@ -2909,6 +2936,7 @@ const panelColors=[
  ['Default',null],['Charcoal','#20252d'],['Navy','#142b46'],['Forest','#183c32'],
  ['Burgundy','#4a2332'],['Plum','#392c4d'],['Teal','#114349'],['Bronze','#493820']
 ];
+const textColors=[['Automatic',null],['White','#ffffff'],['Black','#000000'],['Gold','#ffd078'],['Blue','#91d6ff']];
 const quickPhotos=[
  ['Highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],['Korin’s tower','korin-sanctuary.webp'],
  ['Capsule Corp','capsule-lab.webp'],['The Lookout','lookout-terrace.webp'],['Z Fighters',reunionArt]
@@ -2985,17 +3013,17 @@ function quickPanel(panel) {
      custom.append(input,el('span','','Custom color'));choices.append(custom);
    }else if(section==='Text color'){
      const pick=color=>{
-       if(color)settings.textColor=color;else delete settings.textColor;
+       if(color||inherited?.textColor)settings.textColor=color;else delete settings.textColor;
        preview();drawOptions();
      };
-     for(const [label,color] of [['Automatic',null],['White','#ffffff'],['Black','#000000'],['Gold','#ffd078'],['Blue','#91d6ff']]){
+     for(const [label,color] of textColors){
        const option=btn('',()=>pick(color)),sample=el('span','quick-color-sample');
        if(color)sample.style.background=color;
-       option.setAttribute('aria-pressed',String((settings.textColor||null)===color));
+       option.setAttribute('aria-pressed',String((effective.textColor||null)===color));
        option.append(sample,el('span','',label));choices.append(option);
      }
      const label=el('label','quick-custom-color'),color=el('input');color.type='color';
-     color.setAttribute('aria-label','Custom text color');color.value=settings.textColor||'#ffffff';
+     color.setAttribute('aria-label','Custom text color');color.value=effective.textColor||'#ffffff';
      color.oninput=()=>{settings.textColor=color.value;preview()};
      color.onchange=()=>pick(color.value);
      label.append(color,el('span','','Custom text color'));choices.append(label);
@@ -3078,6 +3106,7 @@ function quickPanel(panel) {
  },'quick-reset');
  const leave=()=>dialog.close();
  dialog.onclose=()=>{
+   scrollObserver.disconnect();
    seq++;if(!saved){restore();markPanelText(panel)}
    for(const key of uploads)ChamberArt.discard(key);
    window.removeEventListener('hashchange',leave);dialog.remove();
@@ -3086,7 +3115,15 @@ function quickPanel(panel) {
  const rect=panel.getBoundingClientRect();
  dialog.dataset.side=rect.top+rect.height/2>innerHeight/2?'top':'bottom';
  const head=el('header');head.append(title,reset);
- actions.append(upload,close,apply);dialog.append(head,tabs,choices,opacityRow,input,status,actions);
+ const scroll=el('div','quick-panel-scroll'),content=el('div'),hint=el('small','quick-scroll-hint','More options below ↓');
+ scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Panel options');
+ content.append(tabs,choices,opacityRow,input,status);scroll.append(content);
+ function updateHint(){
+   hint.hidden=scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-2;
+ }
+ const scrollObserver=new ResizeObserver(updateHint);
+ scrollObserver.observe(scroll);scrollObserver.observe(content);scroll.addEventListener('scroll',updateHint);
+ actions.append(upload,close,apply);dialog.append(head,scroll,hint,actions);
  drawOptions();document.body.append(dialog);dialog.showModal();
  window.addEventListener('hashchange',leave);
 }
@@ -3452,6 +3489,7 @@ function studio() {
      const sample=el('div','rb-panel');
      applyStyle(sample,styleFor(target));
      sample.append(el('b','',target==='all'?'All panels':target));
+     markPanelText(sample);
      sampleHolder.replaceChildren(sample);
    }
    function fields() {
@@ -3480,6 +3518,23 @@ function studio() {
      cfg.append(swatches);
      property('Border effect','rim',[['none','None'],['lightning','SSJ2 lightning'],['aura','Golden aura'],['charged','Golden aura + lightning']],'none');
      const effectiveStyle=target==='all'?style:styleFor(target);
+     const inheritedColor=target!=='all'&&isPanelStyle(target);
+     const colorMode=style.textColor===undefined&&inheritedColor?'inherit':style.textColor?
+       (textColors.some(([,hex])=>hex===style.textColor)?style.textColor:'custom'):'auto';
+     const customText=el('input');customText.type='color';customText.value=effectiveStyle.textColor||'#ffffff';
+     const colorOptions=textColors.map(([name,hex])=>[hex||'auto',name]);
+     if(inheritedColor)colorOptions.unshift(['inherit','Use page setting']);
+     colorOptions.push(['custom','Custom color']);
+     field('Text color',select(colorOptions,colorMode,value=>{
+       if(value==='inherit'||(value==='auto'&&!inheritedColor))delete style.textColor;
+       else style.textColor=value==='custom'?customText.value:value==='auto'?null:value;
+       customField.hidden=value!=='custom';
+       if(style.textColor)customText.value=style.textColor;
+       changed('textColor');
+     }),cfg);
+     customText.oninput=()=>{style.textColor=customText.value;changed('textColor')};
+     const customField=field('Custom text color',customText,cfg).parentElement;
+     customField.hidden=colorMode!=='custom';
      if(['aura','charged'].includes(effectiveStyle.rim)){
        cfg.append(el('span','aura-caption','Aura color'),auraSwatches(effectiveStyle.rimColor||'gold',color=>{
          style.rimColor=color;changed('rimColor');fields();

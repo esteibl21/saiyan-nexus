@@ -927,6 +927,68 @@ class MobileTests(unittest.TestCase):
         shortcut.click()
         expect(settings()).to_have_value("full-light")
 
+    def test_light_training_rows_and_pinned_panel_actions(self):
+        p=self.page
+        p.set_viewport_size({"width":360,"height":640})
+        self.open("training")
+        p.evaluate("""S.day=0;S.clubAppearance='light';S.clubCustomization=true;
+            S.rbThemes={training:{background:{art:'saiyan-highlands.webp'}}};save();render()""")
+        row=p.locator("#rb-screen .rb-exrow").first
+        for customized,plain in [(True,False),(True,True),(False,True)]:
+            p.evaluate("([custom,plain])=>{S.clubCustomization=custom;S.clubPlainBackground=plain;render()}",[customized,plain])
+            expect(row).to_have_css("background-image","none")
+            expect(p.locator(".exercise-demo-hint")).to_have_css("background-color","rgba(0, 0, 0, 0)")
+            expect(row.locator("xpath=ancestor::*[@data-card][1]")).to_have_css("background-color","rgb(255, 255, 255)")
+        row.locator(".exercise-name").press("Shift+F10")
+        picker=p.locator("dialog.quick-panel-picker")
+        picker.get_by_role("button",name="Borders",exact=True).click()
+        scroller=picker.get_by_role("region",name="Panel options")
+        expect(picker.get_by_text("More options below",exact=False)).to_be_visible()
+        apply=picker.get_by_role("button",name=re.compile("^Apply"))
+        before=apply.bounding_box()
+        self.assertLessEqual(before["y"]+before["height"],640)
+        scroller.evaluate("el=>el.scrollTo(0,el.scrollHeight)")
+        expect(picker.locator(".quick-scroll-hint")).to_be_hidden()
+        self.assertEqual(before["y"],apply.bounding_box()["y"])
+        expect(picker.get_by_role("button",name="Cancel")).to_be_in_viewport()
+
+    def test_studio_text_color_and_restore_scope(self):
+        p=self.page
+        self.open()
+        p.evaluate("""S.rbThemes={home:{all:{textColor:'#91d6ff'}},training:{art:'vegeta.jpg'}};
+            S.themes19={home:{art:'goku.jpg'}};log().water=1.25;save();render()""")
+        for club in (False,True):
+            if club:
+                p.get_by_role("button",name="Switch to Simplified").click()
+                p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+                p.get_by_role("button",name="Simplified customization").click()
+            else:
+                p.get_by_role("button",name="Theme Studio",exact=True).last.click()
+            studio=p.locator(".studio")
+            studio.get_by_text("Customize · All panels",exact=True).click()
+            mode=studio.get_by_label("Text color",exact=True)
+            mode.select_option("custom")
+            studio.get_by_label("Custom text color",exact=True).fill("#34858a")
+            expect(studio.locator(".panel-art-preview b")).to_have_css("color","rgb(52, 133, 138)")
+            if club: mode.select_option("#ffd078")
+            studio.get_by_role("button",name=re.compile("^Apply theme")).click()
+            expect(studio).to_have_count(0)
+            self.assertEqual(p.evaluate("S.rbThemes.home.all.textColor"),"#ffd078" if club else "#34858a")
+        def restore():
+            p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+            p.get_by_role("button",name="Restore page defaults…").click()
+            return p.get_by_role("dialog",name="Restore page defaults")
+        restore().get_by_role("button",name="Cancel").click()
+        self.assertIn("all",p.evaluate("S.rbThemes.home"))
+        restore().get_by_role("button",name="Restore this page · Home").click()
+        p.reload()
+        self.assertEqual(p.evaluate("S.rbThemes.home"),{})
+        self.assertEqual(p.evaluate("S.rbThemes.training.art"),"vegeta.jpg")
+        restore().get_by_role("button",name="Restore all pages").click()
+        p.reload()
+        self.assertEqual(p.evaluate("S.rbThemes.training"),{})
+        self.assertEqual(p.evaluate("log().water"),1.25)
+
     def test_simplified_dark_shortcut_surfaces(self):
         p=self.page
         self.open()

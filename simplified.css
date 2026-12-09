@@ -388,6 +388,8 @@ html[data-club] #rb-screen .exercise-heading {display:flex;align-items:center;fl
 html[data-club] #rb-screen .exercise-heading h2 {flex:1 1 140px}
 html[data-club] #rb-screen :is(.add-today,.exercise-library-shortcut) {background:var(--club-card);color:var(--club-deep);border:1px solid var(--club-line);font:600 13px/1.2 var(--club-type);padding:7px}
 html[data-club] #rb-screen .rb-exrow {grid-template-columns:40px minmax(0,1fr) auto 20px 24px;gap:4px}
+html[data-club=light] .zc-shell :is(.rb-exrow,.rb-foodrow):not([data-custom-fill]) {background:transparent;border-color:var(--club-line)}
+html[data-club=light] .zc-shell .exercise-demo-hint {background:transparent;color:var(--club-sub);padding-inline:0}
 html[data-club] #rb-screen .rb-row:not(.rb-panel *) {background:transparent;color:var(--club-ink)}
 html[data-club=dark] #rb-screen .rb-tabs {background:#2a2f28;border-color:var(--club-line)}
 html[data-club=dark] #rb-screen .rb-tabs button.rb-selected {background:#444a40;color:var(--club-ink)}
@@ -401,13 +403,24 @@ html[data-club=dark] #rb-screen .zc-page-title .zc-date {--club-deep:#bec5bd}
 html[data-club=dark] #rb-screen .zc-week-day[aria-pressed=true] {background:#66391f;color:white}
 html[data-club] #rb-screen .zc-week-row {color:var(--club-ink)}
 
+html[data-club=light] dialog.quick-panel-picker,
+html[data-club=light] .panel-art-preview .rb-panel:not([data-custom-fill]) {
+ background:var(--club-card);color:var(--club-ink);border-color:var(--club-line);
+}
+html[data-club=light] .quick-panel-picker :is(h2,.quick-opacity) {color:var(--club-ink)}
+html[data-club=light] .quick-panel-picker :is(.quick-scroll-hint,.quick-panel-status) {color:var(--club-deep)}
+html[data-club=light] .quick-panel-picker :is(button:not(.quick-apply,.chamber-close,[aria-pressed=true]),.quick-panel-options button,.quick-custom-color) {
+ background:var(--club-paper);border-color:var(--club-line);color:var(--club-ink);
+}
+html[data-club=light] .quick-color-sample:not([style]) {background:var(--club-card)}
+
 @layer club-priority {
- body.rb-mode :is(#rb-screen,.mini-page) [data-panel-copy] {
+ body.rb-mode :is(#rb-screen,.mini-page,.panel-art-preview) [data-panel-copy] {
    color:var(--readable-ink)!important;
    -webkit-text-fill-color:var(--readable-ink)!important;
    text-shadow:none!important;
  }
- body.rb-mode :is(#rb-screen,.mini-page) [data-copy-backing]:not([data-ink-surface]) {
+ body.rb-mode :is(#rb-screen,.mini-page,.panel-art-preview) [data-copy-backing]:not([data-ink-surface]) {
    background-color:var(--readable-backing)!important;
    background-image:none!important;
    border-radius:3px;

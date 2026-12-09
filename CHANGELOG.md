@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.44
+
+- Exercise and food rows use the Light panel surface in Simplified. The quick panel editor also follows Light mode.
+- Choose text colors for all panels or a single element in Theme Studio and Simplified customization. Settings can restore the appearance of the current page or all pages.
+- The quick panel editor keeps Apply and Cancel visible while its options scroll, and shows when more choices are below.
+
 ## Android 1.4.43
 
 - Full Simplified Light and Full Simplified Dark use plain backgrounds, stock workout artwork and plain panels. Light and Dark use your saved theme and can keep a plain page background with customized panels.
