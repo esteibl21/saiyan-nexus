@@ -76,6 +76,18 @@ public final class ApprovalChecks extends Instrumentation {
                 approval.issue("R2-" + other);
                 throw new AssertionError("second edition issued to an additional device");
             } catch (IllegalStateException expected) { }
+            DeviceApproval third = new DeviceApproval(new ContextWrapper(context) {
+                @Override public String getPackageName() { return "com.trainingchamber.shared3"; }
+                @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+                    return context.getSharedPreferences("third-" + name, mode);
+                }
+            });
+            check(third.device().equals("R3-" + id), "third edition request");
+            String thirdGrant = approval.issue(third.device());
+            check(third.activate(thirdGrant), "third recipient unlocks");
+            check(!second.activate(thirdGrant) && !approval.activate(thirdGrant), "third grant stays separate");
+            try { approval.issue("R3-" + other); throw new AssertionError("third slot reused"); }
+            catch (IllegalStateException expected) { }
             check(approval.activate(approval.issue(id)), "first approval can be reissued");
             check(second.activate(approval.issue(secondRequest)), "second approval can be reissued");
             // Rotate only this test installation's device key to represent a forwarded code.

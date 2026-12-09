@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-0152463ffbcd';
+const release = prefix + '1.4-16c8b1a9ae38';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -51,6 +51,7 @@ const FILES = [
   "chamber.jpg",
   "charge202.wav",
   "chi-chi.jpg",
+  "club-mark.png",
   "energy-plate.webp",
   "entry-arcs.svg",
   "entry-power.wav",

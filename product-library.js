@@ -105,7 +105,9 @@ const productLibrary=(()=>{
     per100g:{c:98*100/44,p:0,carb:0,fat:0,satFat:0,alcohol:40*.789}});
 
   function match(food){
-    return byId.get(String(food.scannerSource?.id??food.id))||byCode.get(String(food.barcode||'').padStart(14,'0'))||byName.get(normalize(food.name));
+    const barcode=food.barcode||food.scannerSource?.barcode;
+    if(barcode)return byCode.get(String(barcode).padStart(14,'0'));
+    return byId.get(String(food.scannerSource?.id??food.id))||byName.get(normalize(food.name));
   }
   function search(query,drinksOnly=false){
     const q=normalize(query);

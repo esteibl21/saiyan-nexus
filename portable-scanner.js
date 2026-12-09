@@ -1,5 +1,5 @@
 import {drinkRules,drinkType,inDrinkCategory} from './drink-types.mjs';
-import {openFactsProduct} from './scanner-product.mjs';
+import {openFactsFields,openFactsProduct} from './scanner-product.mjs';
 // Scanner for HTTPS installations hosted without a Python service. Images stay in the browser.
 const engine = new URL('./engine/', import.meta.url);
 const words = text => text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/['’]s\b/g,'s').match(/[a-z0-9]+/g)||[];
@@ -17,14 +17,22 @@ async function loadCatalog() {
   const raw=new Uint8Array(await response.arrayBuffer());
   const text=raw[0]===31&&raw[1]===139?new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))):new Response(raw);
   const rows=await text.json(), dishes=await (await fetchAsset('foods.json')).json();
-  const byCode=new Map(),terms=[],brandTerms=[],frequency=new Map();
-  rows.forEach((row,i)=>{
-    byCode.set(row[3].replace(/^0+/,''),i);
+  const byCode=new Map();
+  rows.forEach((row,i)=>byCode.set(row[3].replace(/^0+/,''),i));
+  return {rows,dishes,byCode};
+}
+async function indexNames(data){
+  const terms=[],brandTerms=[],frequency=new Map();
+  let lastYield=performance.now();
+  for(const row of data.rows){
     const brand=words(row[1]);brandTerms.push(brand);
     const set=new Set([...brand,...words(row[2])]);terms.push(set);
     for(const t of set)frequency.set(t,(frequency.get(t)||0)+1);
-  });
-  return {rows,dishes,byCode,terms,brandTerms,frequency};
+    if(performance.now()-lastYield>24){
+      await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now();
+    }
+  }
+  Object.assign(data,{terms,brandTerms,frequency});
 }
 function catalog(){return catalogPromise??=loadCatalog().catch(e=>{catalogPromise=null;throw e;});}
 function packaged(row) {
@@ -86,7 +94,7 @@ async function product(code,data,signal){
   if(index!==undefined)return packaged(data.rows[index]);
   let result;
   try{
-    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,brands,image_front_small_url,nutriments,serving_size,nutrition_data_per,product_quantity,product_quantity_unit',{signal});
+    const r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields='+openFactsFields,{signal});
     if(!r.ok&&r.status!==404)throw Error();
     result=await r.json();
   }catch{throw Error('Product lookup is temporarily unavailable. Try again or search by name.');}
@@ -198,7 +206,11 @@ async function recognize(blob,data,signal){
 }
 export async function scannerRequest(path,signal,body){
   const data=await catalog();signal.throwIfAborted();
-  if(path.startsWith('foods?')){const q=new URLSearchParams(path.split('?')[1]);if(q.get('group')==='drinks'&&q.get('category'))return browseDrinks(q.get('category'),data);return search(q.get('q')||'',data,q.get('group'),['c','p','f','carb','fat'].filter(k=>+q.get(k)>0).map(k=>[k,+q.get(k)]));}
   if(path.startsWith('barcode/'))return product(path.slice(8),data,signal);
+  const q=new URLSearchParams(path.split('?')[1]);
+  if(path.startsWith('foods?')&&q.get('group')==='drinks'&&q.get('category'))return browseDrinks(q.get('category'),data);
+  await (data.nameIndex??=indexNames(data).catch(error=>{delete data.nameIndex;throw error;}));
+  signal.throwIfAborted();
+  if(path.startsWith('foods?'))return search(q.get('q')||'',data,q.get('group'),['c','p','f','carb','fat'].filter(k=>+q.get(k)>0).map(k=>[k,+q.get(k)]));
   return recognize(body,data,signal);
 }

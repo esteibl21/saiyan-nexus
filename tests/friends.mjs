@@ -36,10 +36,11 @@ async function call(action,user,payload={},status=200){
  return data;
 }
 
-const a=user('Training Partner A','OWNER-'),b=user('Training Partner B',''),c=user('Training Partner C','R2-');
+const a=user('Training Partner A','OWNER-'),b=user('Training Partner B',''),c=user('Training Partner C','R2-'),d=user('Training Partner D','R3-');
 await call('list',null,{},401);
 await call('enroll',b,{profile:b.profile,proof:{...b.proof,grant:a.proof.grant}},403);
-for(const u of [a,b,c])await call('enroll',u,{profile:u.profile,proof:u.proof});
+await call('enroll',d,{profile:d.profile,proof:{...d.proof,grant:c.proof.grant}},403);
+for(const u of [a,b,c,d])await call('enroll',u,{profile:u.profile,proof:u.proof});
 try{
  const code=(await call('invite',a)).invite.code;
  await call('request',b,{code});
@@ -65,6 +66,6 @@ try{
    try {return (await call('request',u,{code:next})).outgoing.length===1;}catch{return false;}
  }));
  assert.equal(concurrent.filter(Boolean).length,1);
-}finally{for(const u of [a,b,c])await call('disable',u);}
+}finally{for(const u of [a,b,c,d])await call('disable',u);}
 await call('list',a,{},401);
-console.log('PASS: device proof, all three editions, consent, privacy, live progress, concurrent invite redemption, removal and deletion.');
+console.log('PASS: device proof, all four editions, consent, privacy, live progress, concurrent invite redemption, removal and deletion.');

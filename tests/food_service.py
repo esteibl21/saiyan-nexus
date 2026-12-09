@@ -152,6 +152,55 @@ class ScannerTests(TestCase):
         self.assertTrue(self.page.request.get(self.url+"api/foods?q=lays%20classic").json()["foods"])
         self.assertEqual(self.page.evaluate("retailCode14('04252614','upc_e')"),"042100005264")
 
+    def test_exact_barcode_label_and_corrected_rescan(self):
+        import io, json
+        from foods import lookup_product, ScanError
+        code="012345678905"
+        item={"code":code,"product_name":"Yogurt cup","brands":"Test Dairy","serving_quantity":125,"serving_quantity_unit":"g",
+              "nutriments":{"energy-kj_serving":523,"proteins_serving":12.5,"sugars_serving":0,"sodium_serving":.05}}
+        def response():
+            return io.BytesIO(json.dumps({"status":1,"product":item}).encode())
+        with patch("foods.urlopen", return_value=response()):
+            data=lookup_product.__wrapped__(code)
+        self.assertEqual(data["per100g"]["p"],10)
+        self.assertEqual(data["per100g"]["sodium"],40)
+        self.assertIsNone(data["per100g"]["f"])
+        portable=self.page.evaluate("""async ([product,code])=>{
+          const {openFactsProduct}=await import('./scanner-product.mjs'); return openFactsProduct(product,code)
+        }""",[item,code])
+        self.assertEqual(portable["per100g"],data["per100g"])
+        with patch("foods.urlopen", return_value=response()), self.assertRaises(ScanError):
+            lookup_product.__wrapped__("000000000000")
+        self.assertTrue(self.page.evaluate("""async ([product,code])=>{
+          const {openFactsProduct}=await import('./scanner-product.mjs');
+          try{openFactsProduct({...product,code:'2'},code);return false}catch{return true}
+        }""",[item,code]))
+        self.page.route("**/api/barcode/"+code,lambda route:route.fulfill(json=data))
+        def find_code():
+            d=self.dialog
+            d.get_by_role("button",name="Barcode",exact=True).click()
+            d.get_by_label("Packaged food barcode").fill(code)
+            d.get_by_role("button",name="Look up barcode").click()
+            return d
+        d=find_code()
+        expect(d.get_by_label("Food name on label")).to_have_value("Yogurt cup")
+        d.get_by_role("button",name="Save product to library").click()
+        expect(d.get_by_role("button",name="Saved in food library")).to_be_disabled()
+        d.locator("details.scan-edit > summary").click()
+        d.get_by_label("Food name on label").fill("Vanilla yogurt")
+        d.get_by_label("Calories",exact=True).fill("150")
+        d.get_by_role("button",name="Update saved product").click()
+        d.locator("[data-close17]").click()
+        self.page.unroute("**/api/barcode/"+code)
+        self.page.route("**/api/barcode/"+code,lambda route:route.abort())
+        self.page.evaluate("scan19()")
+        d=find_code()
+        expect(d.get_by_label("Food name on label")).to_have_value("Vanilla yogurt")
+        expect(d.get_by_label("Calories",exact=True)).to_have_value("150")
+        d.get_by_role("button",name="Log portion").click()
+        self.assertEqual(self.page.evaluate("log().customFoods.at(-1).c"),150)
+        self.assertEqual(self.page.evaluate("S.library11.filter(f=>f.barcode==='"+code+"').length"),1)
+
     def test_scanned_serving_portion_in_today(self):
         d=self.dialog
         d.get_by_role("button",name="Barcode",exact=True).click()

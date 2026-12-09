@@ -206,6 +206,7 @@ window.ChamberLaunch = (() => {
   function enter(animate = true) {
     if (entered || document.hidden) return;
     entered = true;
+    if (document.documentElement.hasAttribute('data-club')) return;
     if (options().sound && volume() > 0) {
       entryAudio = new Audio('entry-power.wav');
       cue(entryAudio);
@@ -353,7 +354,7 @@ window.ChamberLaunch = (() => {
     parent.append(label, soundLabel, preview, dockLabel);
   }
   function startInstalled() {
-    if (document.documentElement.hasAttribute('data-android') || !chamberInstalled()) return;
+    if (document.documentElement.hasAttribute('data-android') || document.documentElement.hasAttribute('data-club') || !chamberInstalled()) return;
     const {fighter,sound} = options(), id = selectFighter(fighter,true);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) enter(false);
     else play(id,sound,enter);

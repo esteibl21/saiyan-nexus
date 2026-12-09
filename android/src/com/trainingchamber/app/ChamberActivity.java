@@ -91,7 +91,7 @@ public final class ChamberActivity extends Activity {
         root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
-        showLaunchScreen();
+        if(!LaunchScene.preferences(this).getBoolean("clubMode",false))showLaunchScreen();
         if(personal||approval.allowed())prepareApp();
         else {
             showActivation();
@@ -491,6 +491,9 @@ public final class ChamberActivity extends Activity {
                     return true;
                 }
             } catch (IOException | IllegalArgumentException e) { return false; }
+        }
+        @JavascriptInterface public void setClubMode(boolean enabled){
+            LaunchScene.preferences(ChamberActivity.this).edit().putBoolean("clubMode",enabled).apply();
         }
         @JavascriptInterface public String launchFighter(){return LaunchScene.preferences(ChamberActivity.this).getString("fighter","rotate");}
         @JavascriptInterface public boolean launchSound(){return LaunchScene.preferences(ChamberActivity.this).getBoolean("sound",true);}

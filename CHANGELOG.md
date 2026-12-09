@@ -1,5 +1,18 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.41
+
+- Theme Studio previews and saves backgrounds in both Zenkai Club appearances.
+
+## Android 1.4.40
+
+- Switch between Training Chamber and Zenkai Club in Settings. Club offers light and dark modes, custom backgrounds and a simpler interface.
+- Home shows the next meal from your plan and can log its portions and nutrients in one tap. The planner and custom meal picker offer 36 additional recipes and 76 more USDA foods.
+- Barcode scans check product identity, convert package-label servings and remember corrected products for offline scans. Barcode lookup can run before the text search index is built.
+- Training remembers the selected week and day across a same-day restart. Plan changes preserve past workout records.
+- Cardio displays steps today and lifetime phone steps separately. Tracking ignores duplicate and out-of-order sensor events.
+- Added Recipient 3 with its own installation, device approval and download.
+
 ## Android 1.4.39
 
 - Browse drinks by type. Root beer appears under Soda, Starbucks espresso under Coffee and White Claw under Hard seltzer. Ingredient mentions no longer put coffee or alcohol under Water.

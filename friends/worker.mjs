@@ -32,7 +32,7 @@ async function identify(proof, token, authority) {
   try {
     const pub = decode(proof.pub), id=(await digest(pub)).slice(0,32).toUpperCase();
     const request=proof.request, owner=request==="OWNER-"+id;
-    if (!owner && request!==id && request!=="R2-"+id) throw Error();
+    if (!owner && request!==id && request!=="R2-"+id && request!=="R3-"+id) throw Error();
     const message=owner?"TrainingChamber/friends/owner/1/"+request:"TrainingChamber/guest/1/"+request;
     if (!await verified(decode(authority),proof.grant,message)) throw Error();
     if (!await verified(pub,proof.signature,"TrainingChamber/friends/enroll/1/"+request+"/"+token)) throw Error();

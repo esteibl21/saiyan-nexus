@@ -141,7 +141,7 @@ def barcode(code):
 
 @lru_cache(maxsize=512)
 def lookup_product(code):
-    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,brands,image_front_small_url,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per,product_quantity,product_quantity_unit"
+    url = "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=code,product_name,product_name_en,brands,image_front_small_url,nutriments,serving_quantity,serving_quantity_unit,serving_size,nutrition_data_per,product_quantity,product_quantity_unit"
     try:
         req = Request(url, headers={"User-Agent": "SaiyanNexus/1.4 (https://github.com/esteibl21/saiyan-nexus)"})
         with urlopen(req, timeout=9) as response:
@@ -155,22 +155,38 @@ def lookup_product(code):
     if not isinstance(data, dict) or data.get("status") != 1:
         raise ScanError(404, "Product not found. Search by name or use the label.")
     product = data["product"]
+    if product.get("code") and str(product["code"]).zfill(14)!=code.zfill(14):
+        raise ScanError(404, "The returned product has a different barcode. Check the package label.")
     values = product.get("nutriments") or {}
-    def number(key):
+    def numeric(value):
         try:
-            value = float(values[key + "_100g"])
-            return value if math.isfinite(value) and value >= 0 else None
-        except (KeyError, TypeError, ValueError):
+            result=float(value)
+            return result if math.isfinite(result) and result>=0 else None
+        except (TypeError,ValueError):
             return None
+    serving=str(product.get("serving_size") or "")
+    def size(unit):
+        match=re.search(r"(\d+(?:[.,]\d+)?)\s*"+unit+r"\b",serving,re.I)
+        return numeric(match[1].replace(",",".")) if match else None
+    unit=str(product.get("serving_quantity_unit") or "").lower().strip()
+    listed=numeric(product.get("serving_quantity"))
+    grams=size(r"g(?:rams?)?") or (listed if unit=="g" else None)
+    fl_oz=size(r"(?:US\s*)?fl\.?\s*oz")
+    ml=size("ml") or (listed if unit=="ml" else None) or (fl_oz*29.5735295625 if fl_oz else None)
+    liquid=product.get("nutrition_data_per")=="100ml" or bool(ml and not grams) or (not ml and not grams and str(product.get("product_quantity_unit")).lower() in {"ml","cl","l"})
+    ounces=size("oz")
+    grams=None if liquid else grams or (ounces*28.349523125 if ounces else None)
+    ml=ml if liquid else None
+    portion=ml or grams
+    def number(key):
+        reference=numeric(values.get(key+"_100g"))
+        if reference is not None:return reference
+        per_serving=numeric(values.get(key+"_serving"))
+        return per_serving*100/portion if portion and per_serving is not None else None
     nutrients = dict(zip(KEYS, map(number, ["energy-kcal", "proteins", "fiber", "carbohydrates", "fat"])))
-    if nutrients["c"] is None and number("energy-kj") is not None:
-        nutrients["c"] = round(number("energy-kj") / 4.184, 2)
-    serving = re.search(r"(\d+(?:[.,]\d+)?)\s*g(?:rams?)?\b", str(product.get("serving_size") or ""), re.I)
-    grams = float(serving[1].replace(",", ".")) if serving else None
-    volume = re.search(r"(\d+(?:[.,]\d+)?)\s*ml\b", str(product.get("serving_size") or ""), re.I)
-    ounces = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:US\s*)?fl\.?\s*oz", str(product.get("serving_size") or ""), re.I)
-    ml = float(volume[1].replace(",", ".")) if volume else float(ounces[1].replace(",", "."))*29.5735295625 if ounces else None
-    liquid = product.get("nutrition_data_per") == "100ml" or bool(ml and not grams)
+    kj=number("energy-kj")
+    if kj is None:kj=number("energy")
+    if nutrients["c"] is None and kj is not None:nutrients["c"]=kj/4.184
     for key, field, factor in (("sugar","sugars",1),("caffeine","caffeine",1000),("sodium","sodium",1000),("satFat","saturated-fat",1)):
         n = number(field)
         nutrients[key] = n * factor if n is not None else None
@@ -190,7 +206,7 @@ def lookup_product(code):
             package = None
     except (KeyError, ValueError, TypeError):
         pass
-    return {"packageAmount":package,"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code,"barcode":code,"brand":product.get("brands"),"imageUrl":product.get("image_front_small_url"), "name": product.get("product_name") or code, "servingGrams":grams,
+    return {"packageAmount":package,"servingMl":ml,"basis":"ml" if liquid else "g","abv":abv,"id": code,"barcode":code,"brand":product.get("brands"),"imageUrl":product.get("image_front_small_url"), "name": product.get("product_name") or product.get("product_name_en") or product.get("brands") or code, "servingGrams":grams,
             "source": "Open Food Facts", "per100g": nutrients}
 
 

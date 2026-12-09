@@ -21,7 +21,7 @@ import java.util.Locale;
 
 final class DeviceApproval {
     private static final String DEVICE="chamber-device", OWNER="chamber-invitation-owner";
-    private static final String SECOND_REQUEST_PREFIX="R2-";
+    private static final String SECOND_REQUEST_PREFIX="R2-", THIRD_REQUEST_PREFIX="R3-";
     private final Context app;
     private final SharedPreferences prefs;
     DeviceApproval(Context app) { this.app=app; prefs=app.getSharedPreferences("invitation",Context.MODE_PRIVATE); }
@@ -46,10 +46,11 @@ final class DeviceApproval {
             gen.generateKeyPair();
         }
         String id=fingerprint(keys.getCertificate(DEVICE).getPublicKey().getEncoded());
+        if ("com.trainingchamber.shared3".equals(app.getPackageName())) return THIRD_REQUEST_PREFIX+id;
         return "com.trainingchamber.shared2".equals(app.getPackageName()) ? SECOND_REQUEST_PREFIX+id : id;
     }
     static boolean validRequest(String request) {
-        return request.matches("(?:"+SECOND_REQUEST_PREFIX+")?[0-9A-F]{32}");
+        return request.matches("(?:R[23]-)?[0-9A-F]{32}");
     }
     // Keep the original recipient's signed bytes and preference key compatible with 1.4.3.
     // The second edition includes its prefix in the signed payload, even for the same device key.
@@ -97,6 +98,7 @@ final class DeviceApproval {
             .setDigests(KeyProperties.DIGEST_SHA256).build());
     }
     private static String approvalPreference(String request) {
+        if (request.startsWith(THIRD_REQUEST_PREFIX)) return "approvedDevice3";
         return request.startsWith(SECOND_REQUEST_PREFIX) ? "approvedDevice2" : "approvedDevice";
     }
     synchronized String issue(String id) throws Exception {

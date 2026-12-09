@@ -28,6 +28,8 @@ class AndroidPackages(unittest.TestCase):
         editions = [("personal", "CHAMBER_PERSONAL_APK"), ("shared", "CHAMBER_RECIPIENT_APK")]
         if os.getenv("CHAMBER_SECOND_APK"):
             editions.append(("shared2", "CHAMBER_SECOND_APK"))
+        if os.getenv("CHAMBER_THIRD_APK"):
+            editions.append(("shared3","CHAMBER_THIRD_APK"))
         for edition, variable in editions:
             apk = os.environ[variable]
             subprocess.run([sdk/"zipalign", "-c", "4", apk], check=True)
@@ -75,7 +77,7 @@ class AndroidPackages(unittest.TestCase):
         self.assertEqual(signer(update), signer(os.environ["CHAMBER_PERSONAL_APK"]))
 
     def test_recipient_bundled_ui_first_launch(self):
-        recipient = os.getenv("CHAMBER_SECOND_APK") or os.environ["CHAMBER_RECIPIENT_APK"]
+        recipient = os.getenv("CHAMBER_THIRD_APK") or os.getenv("CHAMBER_SECOND_APK") or os.environ["CHAMBER_RECIPIENT_APK"]
         with tempfile.TemporaryDirectory() as folder, ZipFile(recipient) as apk:
             apk.extractall(folder, members=[n for n in apk.namelist() if n.startswith("assets/www/")])
             class Quiet(SimpleHTTPRequestHandler):

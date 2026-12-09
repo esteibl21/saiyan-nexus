@@ -73,6 +73,82 @@ const foodPortions = (()=>{
     ["Beef jerky",[2705860,"Beef jerky",410,33.2,1.8,11.0,25.6,0.0,9.0,1785.0,10.85,0.0],{}],
     ["Whey protein",[173180,"Beverages, Protein powder whey based",352.0,78.13,3.1,6.25,1.56,0.0,0.0,156.0,0.781,0.0],{"scoops":30}],
     ["Plant protein",[173181,"Beverages, Protein powder soy based",388.0,55.56,6.7,28.89,5.56,0.0,22.22,733.0,1.111,0.0],{"scoops":30}],
+    ["Avocado",[2709223,"Avocado, raw",160,2.0,6.7,8.53,14.7,0.0,0.66,7.0,2.126,0.0],{}],
+    ["Spinach|Baby spinach",[2709614,"Spinach, raw",27.0,2.85,1.6,2.41,0.62,0.0,0.42,111.0,0.063,0.0],{}],
+    ["Romaine lettuce|Romaine",[2709590,"Romaine lettuce, raw",21.0,0.98,1.8,4.06,0.07,0.0,1.19,23.0,0.039,0.0],{}],
+    ["Tomato|Tomatoes",[2709719,"Tomatoes, raw",20.0,0.82,1.2,4.04,0.31,0.0,2.63,4.0,0.028,0.0],{}],
+    ["Cucumber",[2709784,"Cucumber, raw",16.0,0.62,0.5,2.95,0.18,0.0,1.67,2.0,0.037,0.0],{}],
+    ["Onion|Onions",[2709795,"Onions, raw",38.0,0.86,1.7,8.46,0.08,0.0,5.8,1.0,0.042,0.0],{}],
+    ["Carrot|Carrots",[2709660,"Carrots, raw",44.0,0.87,2.9,9.68,0.24,0.0,4.75,75.0,0.028,0.0],{}],
+    ["Mushrooms|Raw mushrooms",[2709793,"Mushrooms, raw",31.0,2.9,1.7,4.13,0.35,0.0,1.98,6.0,0.05,0.0],{}],
+    ["Zucchini|Courgette",[169291,"Squash, summer, zucchini, includes skin, raw",17.0,1.21,1.0,3.11,0.32,0.0,2.5,8.0,0.084,0.0],{}],
+    ["Red bell pepper|Red capsicum",[2709801,"Peppers, sweet, red, raw",31.0,0.9,1.2,6.65,0.13,0.0,4.2,0.0,0.059,0.0],{}],
+    ["Cooked cauliflower",[2709897,"Cauliflower, fresh, cooked, no added fat",26.0,1.99,2.1,5.16,0.29,0.0,1.98,152.0,0.135,0.0],{}],
+    ["Cooked asparagus",[2709834,"Asparagus, fresh, cooked, no added fat",21.0,2.36,2.3,4.16,0.13,0.0,2.02,127.0,0.043,0.0],{}],
+    ["Cooked green peas|Green peas",[170420,"Peas, green, cooked, boiled, drained, without salt",84.0,5.36,5.5,15.63,0.22,0.0,5.93,3.0,0.039,0.0],{}],
+    ["Sweet corn|Cooked corn",[2709910,"Corn, fresh, cooked, no added fat",86.0,3.26,2.0,18.6,1.35,0.0,6.24,131.0,0.324,0.0],{}],
+    ["Pinto beans|Cooked pinto beans",[2707373,"Pinto beans, from dried, no added fat",142,8.96,8.9,26.1,0.65,0.0,0.34,232.0,0.135,0.0],{}],
+    ["Edamame|Cooked soybeans",[2707436,"Edamame, cooked",140,11.5,5.0,8.63,7.58,0.0,2.12,127.0,1.266,0.0],{}],
+    ["Tempeh|Cooked tempeh",[172467,"Tempeh, cooked",195.0,19.91,null,7.62,11.38,null,null,14.0,3.4,null],{}],
+    ["Hummus",[2707402,"Hummus, plain",243,7.35,5.4,14.9,17.1,0.0,0.34,438.0,2.22,0.0],{}],
+    ["Whole grain pasta|Whole wheat pasta",[2708358,"Pasta, whole grain, cooked",148,5.95,3.9,29.9,1.7,0.0,0.75,235.0,0.242,0.0],{}],
+    ["Couscous|Cooked couscous",[2708441,"Couscous, plain, cooked",111,3.77,1.4,23.1,0.16,0.0,0.1,189.0,0.029,0.0],{}],
+    ["Pearl barley|Cooked barley",[170285,"Barley, pearled, cooked",123.0,2.26,3.8,28.22,0.44,0.0,0.28,3.0,0.093,0.0],{}],
+    ["Shrimp|Cooked shrimp|Prawns",[2706363,"Shrimp, steamed or boiled",90.0,17.2,0.0,1.15,1.28,0.0,0.0,248.0,0.33,0.0],{}],
+    ["Part-skim mozzarella|Mozzarella",[2705723,"Cheese, Mozzarella, part skim",296,23.7,0.0,4.44,20.4,0.0,1.81,699.0,11.7,0.0],{}],
+    ["Feta cheese|Feta",[2705714,"Cheese, Feta",273,19.7,0.0,5.58,19.1,0.0,1.63,1034.0,11.2,0.0],{}],
+    ["Grated Parmesan|Parmesan cheese",[2705728,"Cheese, Parmesan, dry grated",412,29.9,0.0,8.36,28.8,0.0,0.36,1398.0,16.35,0.0],{}],
+    ["Almonds|Raw almonds",[2707486,"Almonds, unroasted",626,21.4,10.8,20.0,51.1,0.0,4.35,0.0,3.78,0.0],{}],
+    ["Walnuts",[2707531,"Walnuts, excluding honey roasted",730,14.6,5.2,10.9,69.7,0.0,2.61,0.0,6.05,0.0],{}],
+    ["Chia seeds",[2707590,"Chia seeds",486,16.5,34.4,42.1,30.7,0.0,1.55,16.0,3.33,0.0],{}],
+    ["Pumpkin seeds|Pepitas",[2707581,"Pumpkin seeds, unsalted",574,29.8,6.5,14.7,49.0,0.0,1.29,18.0,8.544,0.0],{}],
+    ["Mango",[2709242,"Mango, raw",60.0,0.82,1.6,15.0,0.38,0.0,13.66,1.0,0.092,0.0],{}],
+    ["Pineapple",[2709260,"Pineapple, raw",60.0,0.46,0.9,14.1,0.21,0.0,11.42,0.0,0.009,0.0],{}],
+    ["Peach",[2709249,"Peach, raw",46.0,0.91,1.5,10.1,0.27,0.0,8.39,13.0,0.019,0.0],{}],
+    ["Pear",[2709254,"Pear, raw",59.0,0.37,3.1,15.2,0.15,0.0,9.73,3.0,0.022,0.0],{}],
+    ["Kiwi fruit|Kiwi",[2709239,"Kiwi fruit, raw",64.0,1.06,3.0,14.0,0.44,0.0,8.99,5.0,0.029,0.0],{}],
+    ["Grapes",[2709237,"Grapes, raw",83.0,0.9,0.9,19.4,0.2,0.0,16.74,5.0,0.054,0.0],{}],
+    ["Lemon juice|Fresh lemon juice",[2709181,"Lemon juice, 100%, freshly squeezed",22.0,0.35,0.3,6.9,0.24,0.0,2.52,1.0,0.04,0.0],{}],
+    ["Lime juice|Fresh lime juice",[2709184,"Lime juice, 100%, freshly squeezed",25.0,0.42,0.4,8.42,0.07,0.0,1.69,2.0,0.008,0.0],{}],
+    ["Pico de gallo|Fresh salsa",[2709737,"Salsa, pico de gallo",17.0,0.71,1.1,3.7,0.14,0.0,2.13,443.0,0.023,0.0],{}],
+    ["Tahini|Sesame paste",[2707587,"Tahini",697,19.7,8.4,14.2,62.4,0.0,0.49,64.0,8.97,0.0],{}],
+    ["Corn tortillas|Corn tortilla",[2707823,"Tortilla, corn",218,5.7,6.3,44.6,2.85,0.0,0.88,45.0,0.453,0.0],{}],
+    ["Whole wheat pita|Pita bread",[2707730,"Bread, pita, whole wheat",262,9.8,6.1,55.9,1.71,0.0,2.87,421.0,0.208,0.0],{}],
+    ["Pesto|Basil pesto sauce",[2710175,"Pesto sauce",580,8.61,1.0,5.67,59.2,0.0,0.7,988.0,10.306,0.0],{}],
+    ["Marinara sauce|Pasta sauce",[171192,"Sauce, pasta, spaghetti/marinara, ready-to-serve",50.0,1.39,1.8,7.43,1.61,0.0,4.91,437.0,0.218,0.0],{}],
+    ["Maple syrup",[169661,"Syrups, maple",260.0,0.04,0.0,67.04,0.06,0.0,60.46,12.0,0.007,0.0],{}],
+    ["Flax seeds|Flaxseed",[2707588,"Flax seeds",545,18.0,23.1,34.4,37.3,0.0,1.55,37.0,3.28,0.0],{}],
+    ["Honey",[2710281,"Honey",304,0.3,0.2,82.4,0.0,0.0,82.12,4.0,0.0,0.0],{}],
+    ["Garlic",[2709786,"Garlic, raw",143,6.62,2.7,28.2,0.38,0.0,1.0,17.0,0.089,0.0],{}],
+    ["Ground cinnamon|Cinnamon",[171320,"Spices, cinnamon, ground",247.0,3.99,53.1,80.59,1.24,0.0,2.17,10.0,0.345,0.0],{}],
+    ["Unsweetened cocoa powder|Cocoa powder",[169593,"Cocoa, dry powder, unsweetened",228.0,19.6,37.0,57.9,13.7,230.0,1.75,21.0,8.07,0.0],{}],
+    ["Pumpkin puree|Canned unsalted pumpkin",[168450,"Pumpkin, canned, without salt",34.0,1.1,2.9,8.09,0.28,0.0,3.3,5.0,0.146,0.0],{}],
+    ["Fresh basil|Basil",[2709780,"Basil, raw",23.0,3.15,1.6,2.65,0.64,0.0,0.3,4.0,0.041,0.0],{}],
+    ["Cooked egg whites|Egg whites",[2707170,"Egg, white, cooked, no added fat",52.0,10.7,0.0,2.35,0.0,0.0,0.71,281.0,0.0,0.0],{}],
+    ["Rice noodles|Cooked rice noodles",[2708356,"Rice noodles, cooked",107,1.78,1.0,23.9,0.2,0.0,0.03,250.0,0.023,0.0],{}],
+    ["Wild rice|Cooked wild rice",[168897,"Wild rice, cooked",101.0,3.99,1.8,21.34,0.34,0.0,0.73,3.0,0.049,0.0],{}],
+    ["Jalapeño|Jalapeno",[168576,"Peppers, jalapeno, raw",29.0,0.91,2.8,6.5,0.37,0.0,4.12,3.0,0.092,0.0],{}],
+    ["Cooked beets|Beetroot",[2709872,"Beets, fresh, cooked, no added fat",45.0,1.67,2.9,9.93,0.18,0.0,7.02,202.0,0.028,0.0],{}],
+    ["Sesame oil",[171016,"Oil, sesame, salad or cooking",884.0,0.0,0.0,0.0,100.0,0.0,0.0,0.0,14.2,0.0],{}],
+    ["Fresh ginger|Ginger root",[169231,"Ginger root, raw",80.0,1.82,2.0,17.77,0.75,0.0,1.7,13.0,0.203,0.0],{}],
+    ["Cilantro|Fresh cilantro",[2709782,"Cilantro, raw",23.0,2.13,2.8,3.67,0.52,0.0,0.87,46.0,0.014,0.0],{}],
+    ["Sesame seeds",[2707586,"Sesame seeds",631,20.4,11.6,11.7,61.2,0.0,0.48,47.0,9.055,0.0],{}],
+    ["Dried cranberries",[2709202,"Cranberries, dried",308,0.17,5.3,82.8,1.09,0.0,72.56,5.0,0.088,0.0],{}],
+    ["Raisins",[168165,"Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)",299.0,3.3,4.5,79.32,0.25,0.0,65.18,26.0,0.094,0.0],{}],
+    ["Reduced sodium soy sauce|Light soy sauce",[2707443,"Soy sauce, reduced sodium",57.0,9.05,0.7,5.59,0.3,0.0,0.5,3598.0,0.035,0.0],{}],
+    ["White beans|Cooked white beans",[175203,"Beans, white, mature seeds, cooked, boiled, without salt",139.0,9.73,6.3,25.09,0.35,0.0,0.34,6.0,0.091,0.0],{}],
+    ["Green cabbage|Cabbage",[169975,"Cabbage, raw",25.0,1.28,2.5,5.8,0.1,0.0,3.2,18.0,0.034,0.0],{}],
+    ["Black olives|Ripe olives",[169094,"Olives, ripe, canned (small-extra large)",116.0,0.84,1.6,6.04,10.9,0.0,0.0,735.0,2.279,0.0],{}],
+    ["Almond butter",[2707533,"Almond butter",641,20.7,9.6,21.1,52.7,0.0,4.4,232.0,4.225,0.0],{}],
+    ["Cherries",[2709231,"Cherries, raw",71.0,1.04,2.1,16.2,0.19,0.0,13.87,0.0,0.038,0.0],{}],
+    ["Cantaloupe",[2709226,"Cantaloupe, raw",38.0,0.82,0.8,8.16,0.18,0.0,7.88,30.0,0.051,0.0],{}],
+    ["Cooked green beans",[2709852,"Green beans, fresh, cooked, no added fat",42.0,2.05,3.1,7.7,0.29,0.0,2.42,121.0,0.052,0.0],{}],
+    ["Lemon",[2709168,"Lemon, raw",29.0,1.1,2.8,9.32,0.3,0.0,2.5,2.0,0.039,0.0],{}],
+    ["Miso|Miso paste",[2707439,"Miso",198,12.8,5.4,25.4,6.01,0.0,6.2,3728.0,1.025,0.0],{}],
+    ["Dill pickles|Pickles",[168558,"Pickles, cucumber, dill or kosher dill",12.0,0.5,1.0,2.41,0.3,0.0,1.07,809.0,0.079,0.0],{}],
+    ["Unsweetened almond milk|Almond milk",[2705409,"Almond milk, unsweetened",15.0,0.55,0.0,0.34,1.22,0.0,0.0,60.0,0.104,0.0],{}],
+    ["Cooked ground turkey|Ground turkey",[171506,"Turkey, Ground, cooked",203.0,27.37,0.0,0.0,10.4,0.0,0.0,78.0,2.669,0.0],{}],
+    ["Plain low-fat yogurt|Plain yogurt",[170886,"Yogurt, plain, low fat",63.0,5.25,0.0,7.04,1.55,0.0,7.04,70.0,1.0,0.0],{}],
   ];
   const keys=['c','p','f','carb','fat','caffeine','sugar','sodium','satFat','alcohol'];
   const lookup=new Map(),byId=new Map();
@@ -88,11 +164,15 @@ const foodPortions = (()=>{
     ['Ground beef (cooked weight)',['Ground beef','90% lean ground beef','85% lean ground beef']],
     ['Poultry cut (cooked weight)',['Chicken breast','Chicken thigh','Chicken drumstick','Turkey breast','Turkey dark meat']],
     ['Potato preparation',['Potatoes','Boiled potatoes','Mashed potatoes','Baked sweet potato']],
-    ['Cooked grain',['Brown rice','White rice','Quinoa']],
+    ['Cooked grain',['Brown rice','White rice','Wild rice','Quinoa','Couscous','Pearl barley']],
     ['Fish (baked or broiled)',['Salmon','Cod','Tilapia']],
-    ['Bread',['White bread','Whole wheat bread']],
-    ['Cheese',['Cheese','Provolone']],
-    ['Milk',['Milk','2% milk']]
+    ['Bread',['White bread','Whole wheat bread','Whole wheat pita']],
+    ['Cheese',['Cheese','Provolone','Feta cheese','Part-skim mozzarella','Grated Parmesan']],
+    ['Milk',['Milk','2% milk','Soy milk','Unsweetened almond milk']],
+    ['Beans and legumes',['Chickpeas','Lentils','Black beans','Pinto beans','White beans','Edamame']],
+    ['Fruit',['Apple','Banana','Orange','Strawberries','Blueberries','Raspberries','Kiwi fruit','Mango','Pineapple','Peach','Pear','Grapes','Cherries','Cantaloupe']],
+    ['Vegetables',['Spinach','Romaine lettuce','Cucumber','Carrot','Tomato','Red bell pepper','Green cabbage','Broccoli','Cooked asparagus','Cooked cauliflower','Cooked beets','Cooked green beans']],
+    ['Nuts and seeds',['Almonds','Walnuts','Roasted peanuts','Pumpkin seeds','Chia seeds','Flax seeds','Sesame seeds']]
   ].map(([label,names])=>({label,foods:names.map(name=>lookup.get(name.toLowerCase()))}));
   function groupFor(source){
     return groups.find(group=>group.foods.some(food=>String(food.id)===String(source?.id)));
@@ -154,7 +234,70 @@ const foodPortions = (()=>{
     ['Fairlife 2%',2278099,'ml',[50,5,0,3.33,1.88,null,3.33,52,1.04,null],{cups:240,ml:1}],
     ['Original Cheerios',1630512,'g',[357,10.71,10.7,71.43,7.14,null,3.57,500,1.79,null],{cups:28}]
   ])lookup.set(name.toLowerCase(),{name,id,basis,units,source:'USDA Branded Foods',per100g:Object.fromEntries(keys.map((k,i)=>[k,amounts[i]]))});
-  return {ingredient,completeSource,enrich,groupFor,groups,search,keys,canonicalName:source=>byId.get(Number(source.id))?.name||source.name};
+  // Amounts are edible grams per recipe serving, in the preparation identified by each USDA record.
+  const recipeRows = [
+    ['Berry chia overnight oats','breakfastChoice',{'Rolled oats':45,'Greek yogurt':100,'2% milk':100,'Blueberries':65,'Chia seeds':10}],
+    ['Apple walnut breakfast oats','breakfastChoice',{'Rolled oats':45,'Milk':160,'Apple':90,'Walnuts':15,'Ground cinnamon':1}],
+    ['Black bean breakfast tacos','breakfastChoice',{'Corn tortillas':52,'Eggs':100,'Black beans':60,'Pico de gallo':40,'Avocado':35}],
+    ['Spinach feta egg pita','breakfastChoice',{'Whole wheat pita':60,'Eggs':100,'Spinach':25,'Feta cheese':20,'Tomato':50}],
+    ['Peach almond yogurt parfait','breakfastChoice',{'Greek yogurt':170,'Peach':100,'Almonds':18,'Rolled oats':20}],
+    ['Savory cottage cheese toast','breakfastChoice',{'Whole wheat bread':56,'Cottage cheese':110,'Cucumber':45,'Tomato':55,'Sesame seeds':5}],
+    ['Pumpkin spice overnight oats','breakfastChoice',{'Rolled oats':45,'Pumpkin puree':80,'Soy milk':130,'Maple syrup':8,'Pumpkin seeds':12,'Ground cinnamon':1}],
+    ['Hummus crunch pita','lunchChoice',{'Whole wheat pita':60,'Hummus':65,'Cucumber':60,'Red bell pepper':45,'Carrot':40,'Romaine lettuce':20}],
+    ['Lemon chickpea couscous salad','lunchChoice',{'Couscous':130,'Chickpeas':100,'Cucumber':60,'Tomato':70,'Lemon juice':15,'Olive oil':5}],
+    ['Turkey avocado sandwich','lunchChoice',{'Whole wheat bread':56,'Turkey breast':90,'Avocado':45,'Spinach':15,'Tomato':50}],
+    ['Chicken pesto pasta salad','lunchChoice',{'Whole grain pasta':145,'Chicken breast':95,'Tomato':65,'Pesto':18,'Spinach':20}],
+    ['Edamame sesame noodle salad','lunchChoice',{'Rice noodles':135,'Edamame':110,'Carrot':45,'Green cabbage':45,'Sesame seeds':6,'Reduced sodium soy sauce':8,'Lime juice':12}],
+    ['Tuna and white bean salad','lunchChoice',{'Tuna':90,'White beans':110,'Cucumber':60,'Tomato':60,'Lemon juice':12,'Olive oil':5}],
+    ['Roasted beet and barley bowl','lunchChoice',{'Pearl barley':140,'Cooked beets':100,'Spinach':35,'Feta cheese':25,'Walnuts':12,'Lemon juice':12}],
+    ['Chicken corn and avocado bowl','lunchChoice',{'Brown rice':135,'Chicken breast':105,'Sweet corn':65,'Avocado':40,'Pico de gallo':45}],
+    ['Tempeh peanut slaw wraps','lunchChoice',{'Flour tortillas':65,'Tempeh':85,'Green cabbage':50,'Carrot':35,'Peanut butter':12,'Lime juice':12}],
+    ['Shrimp and mango tacos','dinner',{'Corn tortillas':75,'Shrimp':120,'Mango':65,'Green cabbage':45,'Avocado':35,'Lime juice':12}],
+    ['Salmon with lemon wild rice','dinner',{'Salmon':125,'Wild rice':140,'Cooked asparagus':90,'Lemon juice':15,'Olive oil':4}],
+    ['Turkey marinara pasta','dinner',{'Whole grain pasta':150,'Cooked ground turkey':95,'Marinara sauce':105,'Grated Parmesan':10}],
+    ['Ginger tofu and broccoli bowl','dinner',{'Firm tofu':145,'Brown rice':140,'Broccoli':100,'Fresh ginger':4,'Sesame oil':5,'Reduced sodium soy sauce':10}],
+    ['Pinto bean sweet potato tacos','dinner',{'Corn tortillas':75,'Pinto beans':115,'Baked sweet potato':85,'Pico de gallo':45,'Lime juice':10}],
+    ['NY strip with garlic mash','dinner',{'New York strip':140,'Mashed potatoes':170,'Cooked green beans':95,'Garlic':3,'Butter':5}],
+    ['Lemon cod and couscous fish plate','dinner',{'Cod':140,'Couscous':145,'Cooked asparagus':90,'Lemon juice':12,'Olive oil':5}],
+    ['Lentil marinara over mashed potatoes','dinner',{'Lentils':150,'Mashed potatoes':140,'Marinara sauce':95,'Spinach':35,'Olive oil':4}],
+    ['Chicken and white bean pesto skillet','dinner',{'Chicken breast':120,'White beans':120,'Tomato':80,'Spinach':45,'Pesto':18}],
+    ['Sesame shrimp rice bowl','dinner',{'Shrimp':125,'White rice':150,'Edamame':65,'Carrot':45,'Sesame seeds':6,'Reduced sodium soy sauce':10}],
+    ['Apple almond crunch','am',{'Apple':135,'Almond butter':18,'Pumpkin seeds':8}],
+    ['Cottage cheese and pineapple bowl','am',{'Cottage cheese':150,'Pineapple':105,'Chia seeds':5}],
+    ['Peach and walnut snack plate','am',{'Peach':110,'Walnuts':15,'Greek yogurt':100}],
+    ['Hummus and vegetable dippers','pm',{'Hummus':55,'Carrot':75,'Cucumber':75,'Red bell pepper':45}],
+    ['Pear and feta snack plate','pm',{'Pear':130,'Feta cheese':28,'Almonds':15}],
+    ['Cherry cocoa yogurt cup','pm',{'Greek yogurt':150,'Cherries':80,'Unsweetened cocoa powder':5,'Honey':7}],
+    ['Mango pineapple soy smoothie','shakeChoice',{'Mango':100,'Pineapple':80,'Soy milk':200,'Plant protein':25}],
+    ['Chocolate banana peanut shake','shakeChoice',{'Banana':105,'2% milk':230,'Whey protein':25,'Peanut butter':15,'Unsweetened cocoa powder':5}],
+    ['Strawberry kiwi yogurt smoothie','shakeChoice',{'Strawberries':110,'Kiwi fruit':75,'Greek yogurt':115,'Milk':130}],
+    ['Blueberry almond oat smoothie','shakeChoice',{'Blueberries':100,'Banana':65,'Unsweetened almond milk':200,'Rolled oats':25,'Almond butter':18}],
+  ];
+  const recipes=recipeRows.map(([name,slot,amounts])=>{
+    const parts201=Object.entries(amounts).map(([name,amount])=>({name,amount,unit:'g'}));
+    const recipe={id:'recipe_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'_'),name,slot,parts201,
+      ingredients:parts201.map(p=>p.name).join(', '),
+      portion:parts201.map(p=>p.amount+' g '+p.name).join(', '),partialNutrients:[],estimatedNutrients:[]};
+    const items=parts201.map(part=>({amount:part.amount,per100g:lookup.get(part.name.toLowerCase()).per100g}));
+    for(const key of keys){
+      const known=items.filter(item=>Number.isFinite(item.per100g[key]));
+      const total=known.reduce((sum,item)=>sum+item.per100g[key]*item.amount/100,0);
+      recipe[key]=known.length ? Math.round(total*100)/100 : null;
+      if(known.length)recipe.estimatedNutrients.push(key);
+      if(known.length && known.length<items.length)recipe.partialNutrients.push(key);
+    }
+    return recipe;
+  });
+  function searchMeals(query=''){
+    const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    return recipes.filter(r=>{
+      const text=(r.name+' '+r.ingredients).toLowerCase();
+      return terms.every(term=>text.includes(term));
+    }).map(recipe=>({id:recipe.id,name:recipe.name,basis:'serving',source:'Recipe calculated from USDA FoodData Central',
+      perServing:Object.fromEntries(keys.map(k=>[k,recipe[k]])),portionLabel:recipe.portion,recipe,
+      estimatedNutrients:recipe.estimatedNutrients,partialNutrients:recipe.partialNutrients}));
+  }
+  return {recipes,searchMeals,ingredient,completeSource,enrich,groupFor,groups,search,keys,canonicalName:source=>byId.get(Number(source.id))?.name||source.name};
 })();
 
 const foodSearchNutrients={c:'Calories',p:'Protein',f:'Fiber',carb:'Carbs',fat:'Fat'};

@@ -12,7 +12,7 @@ from zipfile import ZipFile
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output",type=Path)
-parser.add_argument("--edition",choices=["personal","shared","shared2"],required=True)
+parser.add_argument("--edition",choices=["personal","shared","shared2","shared3"],required=True)
 parser.add_argument("--backup",type=Path)
 parser.add_argument("--update-only",action="store_true",help="Build a data-free update for an installed personal edition.")
 parser.add_argument("--sdk",type=Path,required=True)

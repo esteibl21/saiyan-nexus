@@ -159,7 +159,7 @@ window.ChamberCardio = (() => {
       if(start>0&&row)(S.liftingIntervals32??=[]).push(row);
     }
     function reset(){
-      if(!confirm('Reset cardio history, burned calories and step totals in Training Chamber? Your workouts, sets and food logs will be kept.'))return false;
+      if(!confirm('Reset cardio history, burned calories and daily steps in Training Chamber? Lifetime phone steps, workouts, sets and food logs will be kept.'))return false;
       const old=[S.cardioSessions,S.liftingIntervals32,S.cardioReset32,S.cardioRecording,S.cardioBurnEntries34];
       const rec=S.cardioRecording;
       S.cardioSessions=[];S.liftingIntervals32=[];S.cardioBurnEntries34=[];
@@ -315,11 +315,16 @@ window.ChamberCardio = (() => {
     function stepPanel(){
       const c=card('Phone steps',true),heading=el('h2','plate-title','Steps today'),value=el('strong','step-total'),info=el('p','rb-note');
       const action=btn('',()=>{const state=readings('phoneSteps');ChamberNative.setPhoneSteps(!state.enabled);});
-      c.append(heading,value,info,action);
+      const lifetime=el('strong','step-lifetime'),totals=el('div','phone-step-totals');
+      const todayGroup=el('div'),lifetimeGroup=el('div');
+      todayGroup.append(heading,value);
+      lifetimeGroup.append(el('h2','plate-title','Lifetime steps'),lifetime);
+      totals.append(todayGroup,lifetimeGroup);c.append(totals,info,action);
       if(window.ChamberNative?.phoneSteps)c.append(el('small','rb-note','Daily steps use this phone. Watch steps appear in the workout details.'));
       watchVisible(c,()=>{
         const st=readings('phoneSteps');
-        value.textContent=st.today==null?'—':number(stepsSinceReset(st.today,Date.now()));
+        value.textContent=Number.isFinite(st.today)&&(st.supported||st.today>0)?number(stepsSinceReset(st.today,Date.now())):'—';
+        lifetime.textContent=Number.isFinite(st.total)&&(st.supported||st.total>0)?number(st.total):'—';
         action.hidden=!st.supported;action.textContent=st.enabled?'Turn off':'Start tracking';
         info.textContent=st.enabled?(st.estimated?'Phone motion estimate · background counting uses extra battery':'Phone step sensor · tracking in the background'):
           st.supported?'Counting is off. Your saved steps are kept.':'Automatic step counting needs a motion sensor in the Android app.';
