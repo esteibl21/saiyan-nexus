@@ -106,7 +106,13 @@ class AndroidPackages(unittest.TestCase):
                 expect(page.locator("#rb-screen .zc-intake")).to_be_visible()
                 page.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
                 menu=page.locator("#rb-dialog")
-                menu.get_by_label("Color mode").select_option("dark")
+                mode=menu.get_by_label("Simplified mode")
+                expect(mode).to_have_value("full-light")
+                for value in ("dark","full-dark","light","full-light","full-dark"):
+                    mode.select_option(value)
+                    self.assertEqual(page.evaluate("S.clubCustomization"),not value.startswith("full-"))
+                    expect(page.locator("html")).to_have_attribute("data-club",value.split("-")[-1])
+
                 menu.get_by_label("Home nutrition").select_option("panel")
                 page.reload()
                 expect(page.locator("html")).to_have_attribute("data-club","dark")

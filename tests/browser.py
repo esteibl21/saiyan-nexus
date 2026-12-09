@@ -381,7 +381,7 @@ class MobileTests(unittest.TestCase):
         shortcuts=p.get_by_role("group",name="Account shortcuts")
         for width in (320,393,430):
             p.set_viewport_size({"width":width,"height":760})
-            for label in ("Profile","Settings"):
+            for label in ("Profile","Settings","Switch to Simplified"):
                 button=shortcuts.get_by_role("button",name=label,exact=True)
                 expect(button).to_be_in_viewport()
                 self.assertGreaterEqual(button.bounding_box()["height"],44)
@@ -758,7 +758,7 @@ class MobileTests(unittest.TestCase):
         expect(p.locator("html")).to_have_attribute("data-club","light")
         p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
         modal=p.locator("#rb-dialog")
-        modal.get_by_label("Color mode").select_option("dark")
+        modal.get_by_label("Simplified mode").select_option("dark")
         expect(p.locator("html")).to_have_attribute("data-club","dark")
         p.reload()
         expect(p.locator("html")).to_have_attribute("data-club","dark")
@@ -775,7 +775,7 @@ class MobileTests(unittest.TestCase):
         self.assertTrue(p.evaluate("Boolean(S.rbThemes.home.background.art)"))
         self.assertIn("data:image",p.locator("#rb-screen .environment").evaluate("e=>e.style.backgroundImage"))
         p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
-        modal.get_by_label("Color mode").select_option("light")
+        modal.get_by_label("Simplified mode").select_option("light")
         self.assertIn("data:image",p.locator("#rb-screen .environment").evaluate("e=>e.style.backgroundImage"))
         modal.get_by_label("App appearance").select_option("chamber")
         expect(p.locator("#rb-screen .scene")).to_be_visible()
@@ -786,7 +786,7 @@ class MobileTests(unittest.TestCase):
         expect(p.locator(".tiles")).to_have_count(1)
         p.get_by_role("button",name="Settings",exact=True).first.click()
         settings=p.locator(".hud-settings")
-        expect(settings.get_by_label("Color mode")).to_be_hidden()
+        expect(settings.get_by_label("Simplified mode")).to_be_hidden()
         settings.get_by_label("Home nutrition").select_option("panel")
         p.reload()
         panel=p.locator("#rb-screen .standalone-intake")
@@ -824,12 +824,101 @@ class MobileTests(unittest.TestCase):
         p.get_by_role("button",name="Switch to Simplified").click()
         expect(p.locator(".zc-intake .zc-macro").first).to_contain_text("25 /")
 
+    def test_simplified_artwork_text_contrast(self):
+        self.open()
+        p=self.page
+        p.evaluate("""() => {
+            S.clubAppearance='dark';S.clubCustomization=true;
+            window.setInkPhoto=color=>{
+                const canvas=document.createElement('canvas');canvas.width=canvas.height=12;
+                const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,12,12);
+                const art=canvas.toDataURL();
+                S.rbThemes={home:{background:{art},all:{fill:'art',picture:art,alpha:100}}};
+                render();
+            };
+            setInkPhoto('#ffffff');
+        }""")
+        h=p.locator("#rb-screen .zc-intake h2")
+        title=p.locator(".zc-page-title h1")
+        for bg,ink in [("#ffffff","rgb(0, 0, 0)"),("#000000","rgb(255, 255, 255)")]:
+            p.evaluate("color=>setInkPhoto(color)",bg)
+            expect(h).to_have_css("color",ink)
+            expect(title).to_have_css("color",ink)
+            expect(h).to_have_attribute("data-copy-backing","")
+        p.evaluate("S.rbThemes.home.all={fill:'solid',background:'#ffffff',alpha:100};render()")
+        expect(h).to_have_css("color","rgb(0, 0, 0)")
+        expect(h).not_to_have_attribute("data-copy-backing","")
+        p.evaluate("S.rbThemes.home.all.textColor='#fefefe';render()")
+        expect(h).to_have_css("color","rgb(254, 254, 254)")
+        expect(h).to_have_attribute("data-copy-backing","")
+
+    def test_full_simplified_presets_and_panel_text(self):
+        p=self.page
+        self.open()
+        p.evaluate("""() => {
+          S.rbThemes={home:{art:'vegeta.jpg',background:{art:'saiyan-highlands.webp'},
+            all:{fill:'art',picture:'capsule-lab.webp',rim:'charged'},
+            cards:{'Daily intake':{fill:'solid',background:'#010101',alpha:100}}}};
+          save();render();
+        }""")
+        shortcut=p.get_by_role("button",name="Switch to Simplified")
+        self.assertEqual(shortcut.locator("xpath=ancestor::header").count(),0)
+        box=shortcut.bounding_box();hero=p.locator("#rb-screen .scene").bounding_box()
+        self.assertGreaterEqual(box["y"],hero["y"]+hero["height"]-1)
+        shortcut.click()
+        panel=p.locator("#rb-screen .zc-intake")
+        heading=panel.get_by_role("heading",name="Daily nutrition")
+        mode_menu=p.locator("#rb-dialog")
+        def settings():
+            p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
+            return mode_menu.get_by_label("Simplified mode")
+        def close():
+            mode_menu.get_by_role("button",name="Close",exact=True).click()
+        def picker():
+            panel.get_by_role("button",name="Food diary").focus()
+            p.keyboard.press("Shift+F10")
+            return p.locator("dialog.quick-panel-picker")
+        for value,color in [("full-light","light"),("dark","dark"),("light","light"),("full-dark","dark")]:
+            select=settings()
+            self.assertEqual(select.locator("option").all_text_contents(),
+                ["Light","Dark","Full Simplified Light","Full Simplified Dark"])
+            select.select_option(value);close()
+            expect(p.locator("html")).to_have_attribute("data-club",color)
+            if value.startswith("full-"):
+                expect(p.locator("#rb-screen .environment,#rb-screen .surface-art,#rb-screen .ki-rim")).to_have_count(0)
+                expect(p.locator(".zc-hero .scene-art")).to_have_attribute("src",re.compile("battlefield.webp"))
+                expect(heading).not_to_have_attribute("data-panel-copy","true")
+            else:
+                expect(p.locator("#rb-screen .environment")).to_have_count(1)
+                expect(heading).to_have_css("color","rgb(255, 255, 255)")
+        q=picker();q.get_by_role("button",name="Text color",exact=True).click()
+        q.get_by_role("button",name="Gold",exact=True).click()
+        expect(heading).to_have_css("color","rgb(255, 208, 120)")
+        q.get_by_role("button",name="Cancel").click()
+        expect(heading).not_to_have_attribute("data-panel-copy","true")
+        self.assertFalse(p.evaluate("S.clubCustomization"))
+        q=picker();q.get_by_role("button",name="Text color",exact=True).click()
+        field=q.get_by_label("Custom text color")
+        field.fill("#82d4e1")
+        q.get_by_role("button",name="Apply & use Dark").click()
+        p.reload()
+        expect(heading).to_have_css("color","rgb(130, 212, 225)")
+        select=settings();expect(select).to_have_value("dark")
+        select.select_option("full-light")
+        mode_menu.get_by_role("button",name="Simplified customization",exact=True).click()
+        p.locator(".studio").get_by_role("button",name="Close Theme Studio").click()
+        expect(p.locator("#rb-screen .surface-art")).to_have_count(0)
+        select=settings();mode_menu.get_by_role("button",name="Switch to Training Chamber").click()
+        expect(p.locator("#rb-screen .surface-art").first).to_be_visible()
+        shortcut.click()
+        expect(settings()).to_have_value("full-light")
+
     def test_simplified_dark_shortcut_surfaces(self):
         p=self.page
         self.open()
         p.get_by_role("button",name="Switch to Simplified").click()
         p.locator(".zc-mobile-head").get_by_role("button",name="Settings").click()
-        p.locator("#rb-dialog").get_by_label("Color mode").select_option("dark")
+        p.locator("#rb-dialog").get_by_label("Simplified mode").select_option("dark")
         p.reload()
         for tab,selectors in [
             ("Overview",".zc-shortcuts,.zc-action-row,.zc-mobile-head button,.zc-week-day,#rb-dock"),

@@ -400,3 +400,23 @@ html[data-club=dark] #rb-screen :is(.zc-week-row,.zc-action-row,.zc-week-list,.z
 html[data-club=dark] #rb-screen .zc-page-title .zc-date {--club-deep:#bec5bd}
 html[data-club=dark] #rb-screen .zc-week-day[aria-pressed=true] {background:#66391f;color:white}
 html[data-club] #rb-screen .zc-week-row {color:var(--club-ink)}
+
+@layer club-priority {
+ body.rb-mode :is(#rb-screen,.mini-page) [data-panel-copy] {
+   color:var(--readable-ink)!important;
+   -webkit-text-fill-color:var(--readable-ink)!important;
+   text-shadow:none!important;
+ }
+ body.rb-mode :is(#rb-screen,.mini-page) [data-copy-backing]:not([data-ink-surface]) {
+   background-color:var(--readable-backing)!important;
+   background-image:none!important;
+   -webkit-box-decoration-break:clone;
+   box-decoration-break:clone;
+ }
+}
+
+@layer club-priority {
+ body.rb-mode :is(#rb-screen,.mini-page) [data-ink-surface][data-copy-backing] {
+   text-shadow:-1px -1px 2px var(--readable-backing),1px 1px 2px var(--readable-backing)!important;
+ }
+}

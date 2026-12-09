@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.43
+
+- Full Simplified Light and Full Simplified Dark use plain backgrounds, stock workout artwork and plain panels. Light and Dark use your saved theme.
+- Customizable Simplified modes adjust text contrast over saved colors and artwork. The long-press editor adds a per-panel text color with swatches and a custom picker.
+- The Simplified shortcut sits beside Profile and Settings on Home. It remembers your last mode.
+- Open Simplified customization in Settings or hold a panel to edit. Applying a theme from Full Simplified switches to the matching customizable mode.
+
 ## Android 1.4.42
 
 - Switch to Simplified in one tap from Home, or switch back at the top of Settings. The dashboard uses Training Chamber branding and offers light and dark color modes, including matching shortcut buttons and tabs.

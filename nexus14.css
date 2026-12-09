@@ -1151,7 +1151,8 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .rb-panel.cardio-home-panel{padding:0 .65rem}.console button.cardio-home-button{width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .cardio-home-button::after{content:'';width:.42rem;height:.42rem;border:solid #ffda83;border-width:2px 2px 0 0;transform:rotate(45deg)}
 
-.quick-panel-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.quick-panel-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+@media(max-width:480px){.quick-panel-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .quick-panel-tabs button{min-width:0;padding-inline:2px}
 .quick-color-sample,.quick-custom-color input{display:block;width:100%;height:clamp(36px,6.1dvh,56px)}
 .quick-color-sample{background:linear-gradient(125deg,#162438,#0b1627)}
@@ -1248,4 +1249,6 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .club-setting select { width:auto;max-width:65%;font:inherit;padding:.45rem }
 .console .feature-meal .home-log-meal{position:relative;z-index:3;min-height:40px;margin-top:6px;padding:4px 14px}
 
-.console[data-page=home] .scene .scene-shortcut.home-simplified {left:auto;right:10px;min-height:40px}
+.console > .account-shortcuts {grid-template-columns:repeat(3,minmax(0,1fr))}
+.console > .account-shortcuts button {padding-inline:4px;min-height:44px;min-width:0}
+.appearance-controls .simplified-customization[hidden] {display:none!important}
