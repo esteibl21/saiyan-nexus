@@ -2441,7 +2441,7 @@ function nutrition(){tabs(['Today','Plan','Consumed']);shell.querySelector('.rb-
   row.append(visual||el('span','rb-foodglyph','🍽'),text,el('span','',actual?'✓':'›'));timeline.push({time:time??Infinity,row});
  }
  for(const x of snap.l.customFoods||[])if(snap.l['custom_'+x.id]&&!shownFood.has(x.id)){
-  if(x.scannerSource){
+  if(!x.quickNutrient && x.id!=='nexus_quick_intake'){
    const row=btn('',()=>scannedMealDetails(x,dayKey),'rb-foodrow'),description=el('div');
    const clock=mealClockParts(x.time),when=clock?mealClockLabel(x.time)+' · Logged':'Logged';
    description.append(el('strong','',x.name),el('small','',when),el('small','meal-portion',mealPortion201(x,library)||x.portion));

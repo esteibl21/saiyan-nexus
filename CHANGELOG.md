@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.49
+
+- Codi, Kyle and Danielle each get an in-app Install prompt when a newer signed release is published for their edition.
+- Meals Today shows a checkmark for consumed custom and library meals, including meals logged before this update.
+
 ## Android 1.4.48
 
 - Take or choose an optional photo when saving food to your library. The picture appears on the saved food and its meal entries. Nutrition label scans have a separate food photo option.

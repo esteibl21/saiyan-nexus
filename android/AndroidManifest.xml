@@ -1,6 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14048" android:versionName="1.4.48">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="PACKAGE_ID" android:versionCode="14049" android:versionName="1.4.49">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- RECIPIENT_INSTALL_PERMISSION -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
     <uses-permission android:name="android.permission.health.READ_HEART_RATE"/>
@@ -21,7 +22,7 @@
     <uses-permission android:name="android.permission.health.READ_STEPS"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
-    <application android:label="Saiyan Training Chamber" android:icon="@mipmap/chamber" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <application android:label="EDITION_LABEL" android:icon="@mipmap/chamber" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name="com.trainingchamber.app.ChamberActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|keyboardHidden|screenSize|screenLayout" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter android:label="Add friend · Training Chamber">
@@ -45,6 +46,7 @@
         <receiver android:name="com.trainingchamber.app.StepControl" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
         </receiver>
+        <!-- RECIPIENT_UPDATE_PROVIDER -->
         <provider android:name="com.trainingchamber.app.CaptureProvider" android:authorities="PACKAGE_ID.capture" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

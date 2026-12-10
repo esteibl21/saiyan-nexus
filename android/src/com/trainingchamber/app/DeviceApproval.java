@@ -72,6 +72,18 @@ final class DeviceApproval {
         signer.update(message.getBytes(StandardCharsets.US_ASCII));
         return Base64.encodeToString(signer.sign(), Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING);
     }
+    String updateProof(String path) throws Exception {
+        if(!allowed())throw new IllegalStateException("This phone needs approval.");
+        String id=device(),stamp=Long.toString(System.currentTimeMillis()/1000);
+        KeyStore keys=store();
+        org.json.JSONObject proof=new org.json.JSONObject();
+        proof.put("request",id);
+        proof.put("pub",Base64.encodeToString(keys.getCertificate(DEVICE).getPublicKey().getEncoded(),Base64.NO_WRAP));
+        proof.put("grant",prefs.getString("grant","").substring(4));
+        proof.put("time",stamp);
+        proof.put("signature",signed(keys,DEVICE,"TrainingChamber/update/1/"+id+"/"+stamp+path));
+        return proof.toString();
+    }
     String friendsProof(String token, boolean personal) throws Exception {
         if(token==null || !token.matches("[a-f0-9]{64}"))throw new IllegalArgumentException();
         if(personal && !canApprove())return "KEY_REQUIRED";

@@ -65,6 +65,7 @@ public final class ChamberActivity extends Activity {
     private View currentScreen;
     private boolean launchSequenceDone, destinationDrawn, appInterfaceReady, entrySent, resumed;
     private DeviceApproval approval;
+    private RecipientUpdates updates;
     private boolean personal,requestCapture,waitingToOpen,imeOpen;
     private int cutoutTop;
     private PermissionRequest videoRequest;
@@ -88,6 +89,7 @@ public final class ChamberActivity extends Activity {
         hideSystemBars();
         personal=getPackageName().endsWith(".personal");
         approval=new DeviceApproval(this);
+        if(!personal)updates=new RecipientUpdates(this,approval);
         root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
@@ -164,6 +166,7 @@ public final class ChamberActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         resumed=true;
+        if(updates!=null)updates.resume();
         if(web!=null && appInterfaceReady)web.evaluateJavascript("window.dispatchEvent(new Event('chamberresume'))",null);
         hideSystemBars();
         enterApp();
@@ -171,6 +174,7 @@ public final class ChamberActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed=false;
+        if(updates!=null)updates.pause();
         if(launchScreen!=null)launchScreen.finish();
         super.onPause();
     }
@@ -245,7 +249,7 @@ public final class ChamberActivity extends Activity {
             column.addView(button("Share device request",v->share(id)));column.addView(button("Copy device request",v->copy(id)));
             EditText code=new EditText(this);code.setHint("Approval code");code.setSingleLine(true);column.addView(code);
             column.addView(button("Activate",v->{
-                try{if(approval.activate(code.getText().toString().trim()))prepareApp();else code.setError("This code does not match this phone.");}
+                try{if(approval.activate(code.getText().toString().trim())){prepareApp();if(updates!=null)updates.resume();}else code.setError("This code does not match this phone.");}
                 catch(Exception e){code.setError("Enter the full approval code for this phone.");}
             }));
         }catch(Exception e){column.addView(label("Device key unavailable. Restart the app and try again.",16));}
@@ -420,6 +424,7 @@ public final class ChamberActivity extends Activity {
     private void finishChooser(Uri[] values){if(chooser!=null){chooser.onReceiveValue(values);chooser=null;}}
     @Override public void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(updates!=null && updates.returned(code))return;
         if(code==PICK)finishChooser(WebChromeClient.FileChooserParams.parseResult(result,data));
         if(code==CAPTURE){
             revokeUriPermission(photoUri(),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -565,5 +570,5 @@ public final class ChamberActivity extends Activity {
             if(!"true".equals(handled)){if(web.canGoBack())web.goBack();else super.onBackPressed();}
         });
     }
-    @Override protected void onDestroy(){if(heart!=null)heart.close();finishChooser(null);discardExport();if(web!=null){web.removeJavascriptInterface("ChamberNative");web.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){if(updates!=null)updates.close();if(heart!=null)heart.close();finishChooser(null);discardExport();if(web!=null){web.removeJavascriptInterface("ChamberNative");web.destroy();}super.onDestroy();}
 }

@@ -38,6 +38,10 @@ class AndroidPackages(unittest.TestCase):
             badge = subprocess.check_output([sdk/"aapt", "dump", "badging", apk], text=True)
             self.assertIn("package: name='com.trainingchamber."+edition+"'", badge)
             self.assertIn("launchable-activity: name='com.trainingchamber.app.ChamberActivity'", badge)
+            names = {"shared": "Codi", "shared2": "Kyle", "shared3": "Danielle"}
+            self.assertEqual("android.permission.REQUEST_INSTALL_PACKAGES" in badge, edition in names)
+            if edition in names:
+                self.assertIn("application-label:'Saiyan Training Chamber · "+names[edition]+"'", badge)
             with ZipFile(apk) as z:
                 names = z.namelist()
                 self.assertIn("classes.dex", names)

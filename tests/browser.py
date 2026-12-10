@@ -3672,6 +3672,31 @@ class MobileTests(unittest.TestCase):
         p.clock.fast_forward(3*3600000)
         expect(card).to_contain_text("Lunch")
 
+    def test_existing_custom_food_shows_as_eaten_once(self):
+        self.open("nutrition")
+        p = self.page
+        before = p.evaluate("total201().totals[0]")
+        p.evaluate("""const today=log();
+            today.customFoods=[...(today.customFoods||[]), {id:'pepperoni',name:'Triple pepperoni',
+                c:370,p:17,f:2,carb:33,fat:22,portion:'1 × 1'}];
+            today.custom_pepperoni=true;save();""")
+        p.reload()
+        meals = p.locator('#rb-screen [data-card="Meals today"]')
+        row = meals.get_by_role("button").filter(has_text="Triple pepperoni")
+        expect(row).to_have_count(1)
+        expect(row).to_contain_text("Logged")
+        expect(row).to_contain_text("✓")
+        self.assertEqual(p.evaluate("total201().totals[0]"), before + 370)
+        row.click()
+        dialog = p.get_by_role("dialog", name="Triple pepperoni")
+        dialog.get_by_role("button", name="Update food log").click()
+        expect(row).to_have_count(1)
+        self.assertEqual(p.evaluate("total201().totals[0]"), before + 370)
+        row.click()
+        dialog.get_by_role("button", name="Remove from food log").click()
+        expect(row).to_have_count(0)
+        self.assertEqual(p.evaluate("total201().totals[0]"), before)
+
     def test_custom_meals_plan_macros_and_fasting(self):
         self.open("nutrition")
         p=self.page

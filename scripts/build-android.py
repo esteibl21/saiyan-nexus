@@ -55,7 +55,14 @@ with TemporaryDirectory(prefix="chamber-apk-") as temp:
     shutil.copyfile(root/"android/native-ui.js",www/"native-ui.js")
     index=www/"index.html";index.write_text(index.read_text().replace('data-scanner="browser"','data-scanner="browser" data-android',1).replace('<script src="chamber-profile.js">','<script src="native-ui.js"></script><script src="chamber-profile.js">',1))
     shutil.copyfile(args.approval_cert,assets/"approval.cer")
-    manifest=stage/"AndroidManifest.xml";manifest.write_text((root/"android/AndroidManifest.xml").read_text().replace("PACKAGE_ID",app_id))
+    names={"shared":"Codi","shared2":"Kyle","shared3":"Danielle"}
+    recipient=names.get(args.edition)
+    label="Saiyan Training Chamber"+(" · "+recipient if recipient else "")
+    xml=(root/"android/AndroidManifest.xml").read_text().replace("PACKAGE_ID",app_id).replace("EDITION_LABEL",label)
+    if recipient:
+        xml=xml.replace("<!-- RECIPIENT_INSTALL_PERMISSION -->",'<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>')
+        xml=xml.replace("<!-- RECIPIENT_UPDATE_PROVIDER -->",f'<provider android:name="com.trainingchamber.app.UpdateFile" android:authorities="{app_id}.updates" android:exported="false" android:grantUriPermissions="true"/>')
+    manifest=stage/"AndroidManifest.xml";manifest.write_text(xml)
     res=stage/"res/mipmap-xxxhdpi";res.mkdir(parents=True)
     shutil.copyfile(root/"icon-192.png",res/"chamber.png")
     run(bin/"aapt2","compile","--dir",res.parent,"-o",stage/"resources.zip")
