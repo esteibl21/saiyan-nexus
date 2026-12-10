@@ -1763,6 +1763,7 @@ function customWorkoutPlan(editActive=false) {
  const scope=el('select');
  for(const [v,label] of [['period','From this week forward'],['day','One day'],['week','One week'],['default','Default plan'],['library','Save without scheduling']])scope.add(new Option(label,v));
  const mode=el('select');mode.add(new Option('Create another plan','new'));mode.add(new Option('Edit current plan','edit'));
+ let original;
  function loadMode(){
    editActive=mode.value==='edit';week.min=1;week.value=editActive?S.week:first;
    const update=scope.querySelector('[value="update"]');
@@ -1770,7 +1771,9 @@ function customWorkoutPlan(editActive=false) {
    if(editActive && active!=='program')scope.add(new Option('Update saved plan everywhere it is assigned','update'));
    scope.value=editActive?(active==='program'?(config.days[key()]?'day':'week'):'update'):'period';day.value=editActive?S.day:0;
    title.value=editActive?(config.plans[active]?.name||'My workout plan'):'';
-   days.forEach((_,i)=>{preferences[i]=editActive?{...config.plans[active]?.preferences?.[i]}:{};rows[i]=editActive?structuredClone(config.plans[active]?.r[i]??dayRoutine(i)):[];names[i]=editActive?(config.plans[active]?.n[i]??dayName(i)):'';});drawDay();
+   days.forEach((_,i)=>{preferences[i]=editActive?{...config.plans[active]?.preferences?.[i]}:{};rows[i]=editActive?structuredClone(config.plans[active]?.r[i]??dayRoutine(i)):[];names[i]=editActive?(config.plans[active]?.n[i]??dayName(i)):'';});
+   original={name:title.value,names:[...names],exercises:JSON.stringify(rows),preferences:JSON.stringify(preferences)};
+   drawDay();
  }
  mode.value=editActive?'edit':'new';mode.onchange=loadMode;
  const focus=el('select'),equipment=el('select'),picks=el('div','today-choices'),library=window.nexusExerciseCatalog();
@@ -1803,6 +1806,17 @@ function customWorkoutPlan(editActive=false) {
    for(const routine of clean)for(const row of routine)if(/^\d+(?:\.\d+)?$/.test(row[2]))row[2]+=' '+loadUnit.value;
    const titles=names.map((n,i)=>n.trim()||(clean[i].length?'Training':'Rest'));
    const next=trainingConfig(),update=editActive&&scope.value==='update';
+   const renamed=names.map((name,i)=>name.trim()!==original.names[i].trim()?i:-1).filter(i=>i>=0);
+   const scopedDays=scope.value==='day'?renamed.filter(i=>i===+day.value):renamed;
+   // A name edit scoped to the current week/day belongs to the existing logged slot.
+   if(editActive&&start===S.week&&['day','week'].includes(scope.value)&&scopedDays.length
+     &&planName===original.name&&JSON.stringify(rows)===original.exercises
+     &&JSON.stringify(preferences)===original.preferences){
+     next.labels={...next.labels};
+     for(const i of scopedDays)next.labels[start+'-'+i]=titles[i];
+     if(!saveTrainingConfig(next,start,0,scope.value==='day'?+day.value:S.day)){status.textContent='Could not save the workout name.';return}
+     d.remove();openSection('Week');return;
+   }
    const id=update?active:(crypto.randomUUID?.()||'plan-'+Date.now());
    let savedName=planName;
    if(!update && Object.values(next.plans).some(p=>p.name===planName)){

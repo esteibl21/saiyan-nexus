@@ -1941,12 +1941,16 @@ class MobileTests(unittest.TestCase):
         dialog.get_by_role("button",name="Edit current plan").click()
         form=p.locator(".custom-plan-form")
         expect(form.get_by_label("Exercise name")).to_have_value("Cable row")
+        p.evaluate("Object.assign(log(),{done0:true,sets19_0:[{w:50,r:8}]});save()")
+        original_plan=p.evaluate("scheduledPlanId(1,0)")
         form.get_by_label("Day name",exact=True).fill("Heavy pull")
         form.locator(".plan-scheduling summary").click()
         form.get_by_label("Apply plan to").select_option("week")
         form.get_by_role("button",name="Save and use plan").click()
         self.assertEqual(p.evaluate("[dayName(0,1),dayName(0,2)]"),["Heavy pull","Pull"])
         p.reload();self.assertEqual(p.evaluate("dayRoutine(0,1)[0][2]"),"40 lb")
+        self.assertEqual(p.evaluate("scheduledPlanId(1,0)"),original_plan)
+        self.assertEqual(p.evaluate("[S.logs['1-0'].done0,S.logs['1-0'].sets19_0[0].w,lifetimeRewards().xp]"),[True,50,100])
 
     def test_remove_quick_amount_and_undo(self):
         self.open()
