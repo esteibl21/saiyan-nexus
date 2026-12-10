@@ -105,7 +105,7 @@ window.ChamberCardio = (() => {
     if(row.meters!=null) result.push(number(row.meters/metersPer(distanceUnit()),2)+' '+distanceUnit());
     return result.join(' · ');
   }
-  function ui({el,btn,card,checkedWorkouts,weightLb,refresh,watchUpdated,watchLink}) {
+  function ui({el,btn,card,checkedWorkoutHistory,weightLb,refresh,watchUpdated,watchLink}) {
     function field(label,control) {
       const wrap=el('label','cardio-field');
       control.setAttribute('aria-label',label);
@@ -176,7 +176,12 @@ window.ChamberCardio = (() => {
       return start.getTime()===boundary.getTime()?Math.max(0,steps-S.cardioReset32.steps):steps;
     }
     function activityRows(now){
-      const rows=[...all(),...(S.liftingIntervals32||[])];
+      const rows=[...all(),...(S.liftingIntervals32||[])].map(row=>{
+        if(Number.isFinite(row.calories))return row;
+        const activity=activities.find(a=>a[0]===row.name)||activities.find(a=>a[1]===row.type);
+        const calories=estimatedCalories(activity?.[0],row.effort||'Moderate',row.minutes,false);
+        return calories==null?row:{...row,calories,estimated:true};
+      });
       for(const session of Object.values(S.nxSessions||{})){
         if(session.status!=='active'||!session.started)continue;
         const row=liftingInterval(session.started,now,session.energyId,session.energyLink);if(row)rows.push(row);
@@ -197,6 +202,9 @@ window.ChamberCardio = (() => {
       rows.sort((a,b)=>(rank[a.source]??3)-(rank[b.source]??3));
       const bounds=[...new Set(rows.flatMap(r=>[Math.max(since,r.start),Math.min(now,endOf(r))]))].sort((a,b)=>a-b);
       let calories=0,steps=0,heartSum=0,heartTime=0,hasCalories=false,hasSteps=false,estimated=false;
+      let coveredSteps=0,meters=0;
+      const height=Number(S.profile14?.height);
+      const stepLength=height>=120&&height<=230?height*.00415:.75;
       for(let i=1;i<bounds.length;i++){
         const from=bounds[i-1],to=bounds[i],minutes=(to-from)/60000;
         const active=rows.filter(r=>r.start<to && endOf(r)>from);
@@ -214,10 +222,22 @@ window.ChamberCardio = (() => {
         if(heart){heartSum+=heart.avgHr*minutes;heartTime+=minutes;}
         const step=active.find(r=>Number.isFinite(r.steps));
         if(step){steps+=step.steps*minutes/step.minutes;hasSteps=true;}
+        const distance=active.find(r=>Number.isFinite(r.meters));
+        if(distance)meters+=distance.meters*minutes/distance.minutes;
+        if(calorie){
+          if(step)coveredSteps+=step.steps*minutes/step.minutes;
+          else if(/walk|run|jog|hik|treadmill|stair|elliptical/i.test(calorie.name||''))
+            coveredSteps+=calorie.meters>0?calorie.meters*minutes/calorie.minutes/stepLength:100*minutes;
+        }
       }
+      const totalSteps=phoneSteps??(hasSteps?steps:0);
+      const walkingSteps=Math.max(0,totalSteps-coveredSteps),kg=walkingSteps>0?Number(weightLb())*.45359237:0;
+      // Level walking uses approximately 0.5 active kcal per kg per kilometre.
+      const stepCalories=walkingSteps>0&&kg>0?walkingSteps*stepLength/1000*kg*.5:0;
+      if(stepCalories){calories+=stepCalories;hasCalories=true;estimated=true;}
       return {steps:phoneSteps??(hasSteps?steps:null),workoutSteps:phoneSteps==null&&hasSteps,
         calories:hasCalories?calories:rows.length?null:0,estimated,hr:heartTime?heartSum/heartTime:null,
-        minutes:uniqueMinutes(rows,since,now),heartSum,heartTime};
+        minutes:uniqueMinutes(rows,since,now),stepCalories,meters,heartSum,heartTime};
     }
     function programDayStart(week,day){
       const now=new Date(),today=chamberProgramDate(now);
@@ -229,17 +249,16 @@ window.ChamberCardio = (() => {
     }
     // Checkmarks have a date and prescription but no measured start time. Credit only
     // the estimated minutes beyond the timed coverage for the same workout.
-    function workoutCoverage(source,week,day,since,until){
-      const groups=checkedWorkouts(week,day,since,S.cardioReset32?.at||0);
+    function workoutCoverage(source,since,until,groups){
       const inRange=source.filter(r=>endOf(r)>since&&r.start<until);
       const owners=new Map();
       for(const row of inRange){
-        if(row.link && (row.link.week!==week||row.link.day!==day))continue;
-        let owner=groups.find(g=>row.workoutId && row.workoutId===g.energyId);
+        const candidates=row.link?groups.filter(g=>row.link.week===g.week&&row.link.day===g.day):groups;
+        let owner=candidates.find(g=>row.workoutId && row.workoutId===g.energyId);
         if(!owner && isStrength(row)){
-          if(row.link?.planId)owner=groups.find(g=>g.id===row.link.planId);
-          else if(groups.length===1)owner=groups[0];
-          else owner=groups.find(g=>g.name===row.link?.dayName?.split(' · ').at(-1));
+          if(row.link?.planId)owner=candidates.find(g=>g.id===row.link.planId);
+          else if(candidates.length===1)owner=candidates[0];
+          else owner=candidates.find(g=>g.name===row.link?.dayName?.split(' · ').at(-1));
         }
         if(owner)owners.set(row,owner);
       }
@@ -249,9 +268,9 @@ window.ChamberCardio = (() => {
         return {...group,rows,timed,extra,extraCalories:extra?estimatedCalories('Weight lifting','Moderate',extra,false):0};
       });
     }
-    function dayActivity(source,since,until,phone){
+    function dayActivity(source,since,until,phone,groups=checkedWorkoutHistory().get(since)||[],burns=S.cardioBurnEntries34||[]){
       const stats=activityInRange(source,since,until,phone);
-      const {week,day}=chamberProgramDate(since),workouts=workoutCoverage(source,week,day,since,until);
+      const workouts=workoutCoverage(source,since,until,groups);
       for(const workout of workouts){
         if(!workout.extra)continue;
 
@@ -259,12 +278,15 @@ window.ChamberCardio = (() => {
         else if(!stats.calories)stats.calories=null;
       }
       const nextDay=new Date(since);nextDay.setDate(nextDay.getDate()+1);
-      for(const entry of S.cardioBurnEntries34||[]){
+      for(const entry of burns){
         if(entry.at>=since&&entry.at<=until&&entry.at<nextDay.getTime()&&Number.isFinite(entry.calories))
           stats.calories=(stats.calories??0)+entry.calories;
       }
       stats.checkedMinutes=workouts.reduce((sum,w)=>sum+w.extra,0);
       stats.extraWorkouts=workouts.filter(w=>(w.minutes||w.timed)&&!w.rows.some(r=>r.source!=='lifting')).length;
+      stats.exercises=groups.flatMap(group=>group.exercises);
+      stats.workouts=groups.filter(group=>group.exercises.length===group.planned).length;
+      stats.sets=groups.reduce((sum,group)=>sum+group.sets,0);
       return stats;
     }
     function currentPhoneSteps(){
@@ -276,13 +298,13 @@ window.ChamberCardio = (() => {
       return dayActivity(activityRows(now),midnight.getTime(),now,currentPhoneSteps());
     }
     function dailySeries(count){
-      const now=Date.now(),today=new Date(now),rows=activityRows(now),history=readings('phoneStepHistory',count),phone=currentPhoneSteps();
+      const now=Date.now(),today=new Date(now),rows=activityRows(now),history=readings('phoneStepHistory',count),phone=currentPhoneSteps(),checks=checkedWorkoutHistory();
       return Array.from({length:count},(_,i)=>{
         const date=new Date(today.getFullYear(),today.getMonth(),today.getDate()+1-count+i);
         const end=new Date(date);end.setDate(end.getDate()+1);
         const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
         const steps=i===count-1?phone:stepsSinceReset(history[key],date);
-        return {date,...dayActivity(rows,date.getTime(),Math.min(now,end.getTime()),Number.isFinite(steps)?steps:null)};
+        return {date,...dayActivity(rows,date.getTime(),Math.min(now,end.getTime()),Number.isFinite(steps)?steps:null,checks.get(+date)||[])};
       });
     }
     function activityStrip(host,heading,subheading,onUpdate){
@@ -299,7 +321,7 @@ window.ChamberCardio = (() => {
         step.caption.textContent=stats.workoutSteps?'workout steps':'steps today';
         step.value.textContent=stats.steps==null?'—':number(stats.steps);
         energy.value.textContent=stats.calories==null?'—':(stats.estimated?'~':'')+number(stats.calories);
-        energy.cell.title=stats.estimated?'Active calories estimated from timed or checked exercise and body weight':'Calories burned during today’s workouts';
+        energy.cell.title=stats.estimated?'Active calories include estimates from exercise or walking steps':'Recorded active calories today';
         pulse.value.textContent=stats.hr==null?'—':number(stats.hr)+' bpm';
         onUpdate?.(stats);
         pulse.cell.title=stats.hr==null?'No workout heart rate recorded today':'Average workout heart rate today, weighted by time';
@@ -402,7 +424,7 @@ window.ChamberCardio = (() => {
       const estimate=el('p','cardio-estimate');
       const linked=el('input');linked.type='checkbox';linked.checked=Boolean(link);
       const selectedLink=row?.link||link;
-      extras.append(field('Started',instant),field('Recorded active calories',recorded),field('Average heart rate (bpm)',hr),field('Distance ('+distanceUnit()+')',dist));
+      extras.append(field('Recorded active calories',recorded),field('Average heart rate (bpm)',hr),field('Distance ('+distanceUnit()+')',dist));
       const weight=+weightLb()*.45359237;
       function activeCalories() {
         return duration.checkValidity()?estimatedCalories(activity.value,effort,duration.valueAsNumber):null;
@@ -421,7 +443,7 @@ window.ChamberCardio = (() => {
       const form=el('form','cardio-form');
       const submit=el('button','nx-gold','Save activity');submit.type='submit';
       form.append(field('Activity',activity));
-      if(!recording)form.append(field('Minutes',duration),presets);
+      if(!recording)form.append(field('Started',instant),field('Minutes',duration),presets);
       form.append(intensity);
       if(!recording)form.append(estimate,extras);
       else submit.textContent='Start session';
@@ -539,7 +561,7 @@ window.ChamberCardio = (() => {
         if(S.cardioRecording)return 'Recording';
         const source=activityRows(Date.now()),since=programDayStart(link.week,link.day);
         const end=new Date(since);end.setDate(end.getDate()+1);
-        const workouts=workoutCoverage(source,link.week,link.day,since,Math.min(Date.now(),end.getTime()));
+        const workouts=workoutCoverage(source,since,Math.min(Date.now(),end.getTime()),checkedWorkoutHistory().get(since)||[]);
         const workout=workouts.find(w=>w.id===link.planId);
         const linked=new Set([...linkedRows(link),...(workout?.rows||[])]);
         return number(uniqueMinutes([...linked],0,Infinity)+(workout?.extra||0),1)+' min';
@@ -602,15 +624,17 @@ window.ChamberCardio = (() => {
     }
     function addBurnedCalories(){
       const {d,area}=modal('Add burned calories'),form=el('form','cardio-form'),amount=el('input');
+      const date=el('input');Object.assign(date,{type:'date',required:true,value:chamberDateKey(Date.now()),max:chamberDateKey(Date.now())});
       Object.assign(amount,{type:'number',min:'.1',max:'30000',step:'any',required:true,placeholder:'0'});
       const total=el('p'),status=el('small'),history=el('div','cardio-burn-history');
       status.setAttribute('role','status');
       function draw(){
-        const day=dailyActivity();
-        total.textContent='Burned today · '+(day.calories==null?'—':(day.estimated?'~':'')+number(day.calories,1)+' cal');
+        const now=Date.now(),start=new Date(date.value+'T00:00:00'),end=new Date(start);end.setDate(end.getDate()+1);
+        const isToday=date.value===chamberDateKey(now),phoneHistory=isToday?{}:readings('phoneStepHistory',0);
+        const day=isToday?dailyActivity():dayActivity(activityRows(now),+start,Math.min(+end,now),stepsSinceReset(phoneHistory[date.value],+start));
+        total.textContent=(isToday?'Burned today':date.value)+' · '+(day.calories==null?'—':(day.estimated?'~':'')+number(day.calories,1)+' cal');
         history.replaceChildren();
-        const today=new Date().toDateString();
-        for(const entry of (S.cardioBurnEntries34||[]).filter(e=>new Date(e.at).toDateString()===today).slice().reverse()){
+        for(const entry of (S.cardioBurnEntries34||[]).filter(e=>chamberDateKey(e.at)===date.value).slice().reverse()){
           const row=el('div','rb-row rb-between');
           row.append(el('span','',localDate(entry.at)+' · +'+number(entry.calories,1)+' cal'),btn('Remove',()=>{
             update((S.cardioBurnEntries34||[]).filter(e=>e.id!==entry.id),'Removed '+number(entry.calories,1)+' cal');
@@ -623,10 +647,11 @@ window.ChamberCardio = (() => {
         status.textContent=message;draw();refresh();return true;
       }
       const add=el('button','nx-gold','Add calories');add.type='submit';
-      form.append(field('Calories to add',amount),add,status);
+      date.onchange=()=>{if(date.validity.valid)draw()};
+      form.append(field('Date',date),field('Calories to add',amount),add,status);
       form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;
-        const calories=amount.valueAsNumber;
-        if(update([...(S.cardioBurnEntries34||[]),{id:crypto.randomUUID(),at:Date.now(),calories}],'Added '+number(calories,1)+' cal')){
+        const calories=amount.valueAsNumber,at=date.value===chamberDateKey(Date.now())?Date.now():new Date(date.value+'T12:00:00').getTime();
+        if(update([...(S.cardioBurnEntries34||[]),{id:crypto.randomUUID(),at,calories}],'Added '+number(calories,1)+' cal')){
           amount.value='';amount.focus();
         }
       };
@@ -635,12 +660,8 @@ window.ChamberCardio = (() => {
     function page(shell){
       const c=card('Cardio & sports',true);
       c.append(el('h2','plate-title','Cardio & sports'));
-      const today=el('div','exercise-cardio-summary'),weekly=el('p','cardio-week');
-      const dates=dailySeries(7),since=dates[0].date.getTime();
-      const week=all().filter(r=>endOf(r)>since&&r.start<=Date.now());
-      const count=week.length+dates.reduce((sum,d)=>sum+d.extraWorkouts,0);
-      weekly.textContent=number(dates.reduce((sum,d)=>sum+d.minutes+d.checkedMinutes,0),1)+' min · '+count+' '+(count===1?'session':'sessions')+' in the last 7 days';
-      activityStrip(today,'Today','');c.append(today,weekly);
+      const today=el('div','exercise-cardio-summary');
+      activityStrip(today,'Today','');c.append(today);
       const actions=el('div','cardio-actions');
       actions.append(btn('Log activity',()=>edit(null),'nx-gold'),btn('Add burned calories',addBurnedCalories));
       if(nativeStatus()!=='unavailable')actions.append(btn(nativeStatus()==='connected'?'Import watch workout':'Connect watch or phone',()=>chooseWatch(null)));
@@ -649,11 +670,102 @@ window.ChamberCardio = (() => {
       if(nativeStatus()==='available')c.append(el('small','','Connect once to automatically sync workouts shared by your watch.'));
       if(nativeStatus()==='unavailable')c.append(el('p','rb-note','Watch import uses Health Connect in the Android app on Android 14 or later.'));
       shell.append(c,stepPanel());
-      const history=card('Cardio history',true);
-      history.append(el('h2','plate-title','Activity history'));
-      const rows=all().slice().sort((a,b)=>b.start-a.start);
-      if(!rows.length)history.append(el('p','','Your logged cardio, sports, and watch workouts appear here.'));
-      for(const row of rows){
+      shell.append(historyPanel());
+    }
+    function midnight(time){
+      const date=new Date(time);date.setHours(0,0,0,0);return +date;
+    }
+    function addDays(time,days){
+      const date=new Date(time);date.setDate(date.getDate()+days);return +date;
+    }
+    const weekOf=time=>addDays(midnight(time),-((new Date(time).getDay()+6)%7));
+    const shortDate=time=>new Date(time).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    function activityText(days){
+      let minutes=0,calories=0,stepCalories=0,steps=0,meters=0,exercises=0,sessions=0,estimated=false,hasSteps=false,hasCalories=false;
+      for(const day of days){
+        minutes+=day.minutes+day.checkedMinutes;calories+=day.calories||0;steps+=day.steps||0;
+        hasSteps||=day.steps!=null;hasCalories||=day.calories!=null;estimated||=day.estimated;
+        meters+=day.meters;stepCalories+=day.stepCalories;exercises+=day.exercises.length;sessions+=day.sessions;
+      }
+      const parts=[number(minutes,1)+' active min', (hasCalories?(estimated?'~':'')+number(calories):'—')+' kcal',
+        (hasSteps?number(steps):'—')+' steps',sessions+' cardio '+(sessions===1?'session':'sessions'),
+        exercises+' completed '+(exercises===1?'exercise':'exercises')];
+      if(meters)parts.push(number(meters/metersPer(distanceUnit()),2)+' '+distanceUnit());
+      if(stepCalories>=.5)parts.push('~'+number(stepCalories)+' kcal from steps');
+      return parts.join(' · ');
+    }
+    let historyWeek=null;
+    function historyPanel(){
+      const panel=card('Cardio history',true),now=Date.now(),today=midnight(now),thisWeek=weekOf(today);
+      const weeks=new Set([thisWeek]),dates=new Map(),checks=checkedWorkoutHistory();
+      function bucket(date){
+        if(!dates.has(date))dates.set(date,{rows:[],burns:[],phone:null});
+        weeks.add(weekOf(date));return dates.get(date);
+      }
+      for(const row of activityRows(now)){
+        if(!Number.isFinite(row.start)||!Number.isFinite(row.minutes)||row.minutes<=0)continue;
+        const end=Math.min(endOf(row),now);
+        for(let date=midnight(row.start);date<end;date=addDays(date,1))bucket(date).rows.push(row);
+      }
+      for(const entry of S.cardioBurnEntries34||[])if(Number.isFinite(entry.at)&&entry.at<=now)bucket(midnight(entry.at)).burns.push(entry);
+      for(const date of checks.keys())if(date<=today)bucket(date);
+      for(const [key,n] of Object.entries(readings('phoneStepHistory',0))){
+        const date=+new Date(key+'T00:00:00'),steps=stepsSinceReset(n,date);
+        if(Number.isFinite(date)&&date<=today&&Number.isFinite(steps))bucket(date).phone=steps;
+      }
+      bucket(today);
+      function stats(date,rows,at,phone){
+        const items=dates.get(date),end=Math.min(at,addDays(date,1));
+        const data=dayActivity(rows,date,end,phone,checks.get(date)||[],items?.burns||[]);
+        data.sessions=rows.filter(row=>row.source!=='lifting'&&row.start>=date&&row.start<end).length;
+        return data;
+      }
+      const days=new Map();
+      for(const [date,entry] of dates)days.set(date,stats(date,entry.rows,now,entry.phone));
+      const select=el('select'),weekStats=el('p','cardio-week-total'),lifetime=el('p','cardio-lifetime-total');
+      const dayList=el('div','cardio-days'),sessions=el('div','cardio-sessions');
+      const stepNote=el('small','rb-note');
+      panel.append(el('h2','plate-title','Cardio history'),field('History week',select),weekStats,
+        el('h3','','Lifetime activity'),lifetime,stepNote,dayList,sessions);
+      stepNote.textContent=weightLb()>0?'~ marks estimates. Step calories use body weight and exclude steps already credited to workouts.':'Add your body weight in Profile to estimate calories from steps.';
+      for(const monday of [...weeks].sort((a,b)=>b-a)){
+        const label=shortDate(monday)+' – '+shortDate(addDays(monday,6))+', '+new Date(addDays(monday,6)).getFullYear();
+        select.add(new Option((monday===thisWeek?'This week · ':'')+label,String(monday)));
+      }
+      if(!weeks.has(historyWeek))historyWeek=null;
+      select.value=String(historyWeek??thisWeek);
+      let dailyLines=[];
+      function drawWeek(){
+        const monday=Number(select.value),next=addDays(monday,7);
+        dayList.replaceChildren();sessions.replaceChildren();dailyLines=[];
+        for(let date=monday;date<next;date=addDays(date,1)){
+          const line=el('div','cardio-day'),label=el('strong','',new Date(date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})),value=el('span');
+          line.append(label,value);dayList.append(line);dailyLines.push([date,value]);
+          const names=days.get(date)?.exercises;
+          if(names?.length)line.append(el('small','',names.join(' · ')));
+        }
+        for(const row of all().filter(r=>r.start<next&&endOf(r)>monday).sort((a,b)=>b.start-a.start))
+          sessions.append(sessionDetails(row));
+        update();
+      }
+      function update(){
+        const time=Date.now(),rows=activityRows(time).filter(r=>r.start<time&&endOf(r)>today);
+        days.set(today,stats(today,rows,time,currentPhoneSteps()));
+        const selected=[];
+        for(const [date,label] of dailyLines){
+          const day=days.get(date);
+          if(day)selected.push(day);
+          const value=day?activityText([day]):date>today?'Upcoming':'No activity recorded';
+          if(label.textContent!==value)label.textContent=value;
+        }
+        const total=activityText(selected),allTime=activityText(days.values());
+        if(weekStats.textContent!==total)weekStats.textContent=total;
+        if(lifetime.textContent!==allTime)lifetime.textContent=allTime;
+      }
+      select.onchange=()=>{historyWeek=Number(select.value)===thisWeek?null:Number(select.value);drawWeek()};
+      drawWeek();watchVisible(panel,update);return panel;
+    }
+    function sessionDetails(row){
         const item=el('details','cardio-history');
         const head=el('summary');head.append(sessionLine(row));item.append(head);
         item.append(el('p','',localDate(row.start)+' · '+(row.source==='health'?row.sourceLabel+' via Health Connect':row.source==='recording'?'Recorded in Training Chamber':'Manual log')+(row.link?' · '+contextText(row.link):'')));
@@ -667,14 +779,12 @@ window.ChamberCardio = (() => {
           try{persist(all().filter(x=>x.id!==row.id));refresh();}
           catch(error){S.cardioIgnored=previous;alert(error.message);}
         }));
-        history.append(item);
-      }
-      shell.append(history);
+      return item;
     }
     function liftingCalories(session,link){
       const now=Date.now(),sources=activityRows(now);
       const since=programDayStart(link.week,link.day),end=new Date(since);end.setDate(end.getDate()+1);
-      const checked=workoutCoverage(sources,link.week,link.day,since,Math.min(end.getTime(),now)).find(w=>w.id===link.planId);
+      const checked=workoutCoverage(sources,since,Math.min(end.getTime(),now),checkedWorkoutHistory().get(since)||[]).find(w=>w.id===link.planId&&w.week===link.week&&w.day===link.day);
       const intervals=new Set(sources.filter(row=>row.source==='lifting'&&session?.energyId&&row.workoutId===session.energyId));
       for(const row of checked?.rows||[])intervals.add(row);
       let total=0,estimated=false,lastEnd=0;

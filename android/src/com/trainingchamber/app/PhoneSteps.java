@@ -46,6 +46,13 @@ public final class PhoneSteps extends Service implements SensorEventListener {
         LocalDate today = LocalDate.now();
         JSONObject result = new JSONObject();
         try {
+            if (count == 0) {
+                for (java.util.Map.Entry<String, ?> entry : saved.getAll().entrySet()) {
+                    if (entry.getKey().startsWith("day/") && entry.getValue() instanceof Long)
+                        result.put(entry.getKey().substring(4), entry.getValue());
+                }
+                return result.toString();
+            }
             for (int i = 0; i < Math.min(count, 56); i++) {
                 String date = today.minusDays(i).toString();
                 String key = "day/" + date;

@@ -1077,6 +1077,9 @@ body.rb-mode .food-scanner form > button[type=submit] {background:#ffd075!import
 .linked-cardio .cardio-line {margin-top:.4rem}
 .cardio-history summary .cardio-line {display:inline-grid;vertical-align:middle;max-width:91%}
 .cardio-history button {margin:.25rem}
+.cardio-day {display:grid;gap:.2rem;padding:.55rem 0;border-top:1px solid currentColor;border-color:color-mix(in srgb,currentColor 24%,transparent)}
+.cardio-days {margin-top:.65rem}
+.cardio-day span,.cardio-week-total,.cardio-lifetime-total {font-variant-numeric:tabular-nums;overflow-wrap:break-word;line-height:1.45}
 .workout-cardio,.cardio-recorder {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
 .workout-cardio .linked-cardio {flex-basis:100%}
 .cardio-recorder:has(>b) {width:100%;padding:.5rem 0}

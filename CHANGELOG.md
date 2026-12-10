@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.45
+
+- The selected program week stays in place when Today opens, the app restarts, or the weekday changes.
+- Training → Cardio has Monday–Sunday activity logs and lifetime totals. Existing cardio entries, workout timers, completed exercises and dated calorie entries contribute to the day they belong to.
+- Tracked steps outside workout calorie coverage now contribute estimated active calories using body weight. You can enter an earlier date when logging cardio or adding burned calories.
+
 ## Android 1.4.44
 
 - Exercise and food rows use the Light panel surface in Simplified. The quick panel editor also follows Light mode.
