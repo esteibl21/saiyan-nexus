@@ -507,7 +507,7 @@ function backdrop(){
  applyBackdropCrop(layer,t);shell.append(layer)
 }
 function scoreInfo(rows=allStats()){
- const xp=rows.reduce((n,r)=>n+(r.complete?100:0)+(inGoals(r.t,r.w)?50:0),0);
+ const {xp}=lifetimeRewards(rows);
  return {xp,rank:ChamberFriends.rank(xp).name}
 }
 const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
@@ -646,10 +646,10 @@ function clubRank(){
  r.classList.add('zc-rank');const heading=el('div','zc-section-label');heading.append(clubIcon('bolt'),document.createTextNode('Power level'));
  const emblem=el('img','zc-rank-emblem');emblem.src='power-emblem.jpg';emblem.alt='';
  const vv=el('div','zc-rank-main');vv.append(el('span','zc-level','Level '+level),el('strong','',rank));
- const row=el('div','zc-rank-nums');row.append(el('b','',fmt(xp%500)+' XP'),el('span','','500 XP'));
+ const row=el('div','zc-rank-nums');row.append(el('b','',fmt(xp)+' lifetime XP'),el('span','',fmt(xp%500)+' / 500'));
  const open=btn('',()=>{
    if(page!=='progress'){clubOpen('progress');return}
-   const {a}=dialog('Power level');a.append(el('h3','',rank+' · Level '+level),el('p','',fmt(500-xp%500)+' XP to the next level.'),el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
+   const {a}=dialog('Power level');a.append(el('h3','',fmt(xp)+' lifetime XP · '+rank+' · Level '+level),el('p','',fmt(500-xp%500)+' XP to the next level.'),el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
  },'zc-hit');open.setAttribute('aria-label',page==='progress'?'View rank details':'View power level and progress');
  r.append(heading,emblem,vv,bar(xp%500,500),row,open);return r;
 }
@@ -1562,7 +1562,7 @@ function removeToday(index,row){
 }
 
 const workoutField32 = key => /^(?:done|lift|sets19_|checkedAt33_|checkedDate45_)\d+$/.test(key) ||
- ['workout14','workoutName32','removedExercises14'].includes(key);
+ ['workout14','workoutName32','removedExercises14','workoutXpEarned50'].includes(key);
 function trainingConfig(){
  const config=structuredClone(S.trainingPlans32||{plans:{},days:{},weeks:{},periods:[]});
  // Older exports stored alternating day names and exercise text in the routine editor.
@@ -1619,6 +1619,7 @@ function saveTrainingConfig(config,week,editDay,selectedDay=S.day){
      if(restored?.session)sessions[key]=restored.session;else delete sessions[key];
    }else{
      // Move index-based records with their exercise when editing a logged workout.
+     if(record.workoutXpEarned50)clean.workoutXpEarned50=true;
      const next=config.plans[after].r[d],used=new Set(),removed=[...(record.removedExercises14||[])];
      const drafts={};let focus=0;
      oldRows.forEach((row,i)=>{
@@ -1641,6 +1642,23 @@ function saveTrainingConfig(config,week,editDay,selectedDay=S.day){
  rememberProgramWeek(week);
  if(save())return true;
  [S.trainingPlans32,S.logs,S.nxSessions,S.week,S.day,S.browsingDay40,S.programWeeks45]=previous;return false;
+}
+function renameWorkoutDay(week,day){
+ const slot=week+'-'+day,{a,d}=dialog('Rename '+days[day]+' workout');
+ const form=el('form','tracker-form'),label=el('label','','Workout name'),name=el('input');
+ name.value=dayName(day,week);name.maxLength=40;name.required=true;label.append(name);
+ const status=el('p','rb-note');status.setAttribute('role','status');
+ const submit=el('button','nx-gold','Save name');submit.type='submit';
+ form.append(el('p','','Week '+week+' · '+days[day]),label,status,submit);a.append(form);
+ form.onsubmit=event=>{
+   event.preventDefault();
+   if(!name.value.trim()){status.textContent='Enter a workout name.';name.focus();return}
+   const previous=S.trainingPlans32,config=trainingConfig();
+   config.labels={...config.labels,[slot]:name.value.trim()};
+   S.trainingPlans32=config;
+   if(!save()){S.trainingPlans32=previous;status.textContent='Could not save the workout name.';return}
+   d.remove();render();
+ };
 }
 function planSwitcher(){
  const id=scheduledPlanId(S.week,S.day),name=S.trainingPlans32?.plans?.[id]?.name||'Original program';
@@ -1834,7 +1852,7 @@ function prepareRepeatedWorkout(){
  const archived={fields,session,planId,plans:record.savedWorkouts32};
  const next={...record,pastTrainingDays45:{...record.pastTrainingDays45,[last]:archived},workoutCalendar45:selectedDate};
  for(const k of Object.keys(next))if(/^(?:done|lift|sets19_|checkedAt33_|checkedDate45_)\d+$/.test(k))delete next[k];
- delete next.savedWorkouts32;
+ delete next.savedWorkouts32;delete next.workoutXpEarned50;
  S.logs[slot]=next;if(session)delete S.nxSessions[slot];
  if(!save()){S.logs[slot]=record;if(session)S.nxSessions[slot]=session}
 }
@@ -1847,14 +1865,8 @@ function checkedWorkoutHistory(){
  const byDate=new Map(),anchor=new Date(S.startDate+'T00:00:00');
  for(const [key,record] of Object.entries(S.logs||{})){
    if(!/^\d+-[0-6]$/.test(key)||!record)continue;
-   const [week,day]=key.split('-').map(Number),active=scheduledPlanId(week,day);
-   const plans=[[active,record,S.nxSessions?.[key]],...Object.entries(record.savedWorkouts32||{})
-     .filter(([id,old])=>id!==active&&old?.fields).map(([id,old])=>[id,old.fields,old.session])];
-   for(const past of Object.values(record.pastTrainingDays45||{})){
-     plans.push([past.planId,past.fields,past.session]);
-     for(const [id,old] of Object.entries(past.plans||{}))if(id!==past.planId&&old?.fields)plans.push([id,old.fields,old.session]);
-   }
-   for(const [id,fields,session] of plans){
+   const [week,day]=key.split('-').map(Number);
+   for(const {id,fields,session} of savedWorkoutRecords(week,day,record)){
      const dates=new Map();
      const indices=new Set();
      for(const [field,value] of Object.entries(fields)){
@@ -1920,10 +1932,58 @@ function clubSchedule(){
  schedule.addEventListener('workoutchange',refresh);
  refresh();schedule.append(daysRow,line,meter);return schedule;
 }
+function finishedWorkouts(){
+ const workouts=[];
+ const slots=new Set([...Object.keys(S.logs||{}),...Object.keys(S.nxSessions||{})]);
+ for(const slot of slots){
+   if(!/^\d+-[0-6]$/.test(slot))continue;
+   const [week,day]=slot.split('-').map(Number);
+   for(const entry of savedWorkoutRecords(week,day,S.logs[slot]||{})){
+     const {fields,session,id,current}=entry,plan=S.trainingPlans32?.plans?.[id];
+     const rows=fields.workout14??(current?dayRoutine(day,week):session?.names?.map(name=>[name])??plan?.r?.[day]??[]);
+     const complete=rows.length>0&&rows.every((_,i)=>fields['done'+i]);
+     if(!complete&&!fields.workoutXpEarned50&&session?.status!=='finished')continue;
+     const name=(current?dayName(day,week):fields.workoutName32||plan?.n?.[day])||'Workout';
+     const date=entry.date||fields.workoutCalendar45||rows.map((_,i)=>fields['checkedDate45_'+i]).filter(Boolean).sort().at(-1)||session?.finishedDate50;
+     workouts.push({week,day,name,date,fields,session,rows,plan:plan?.name||(id==='program'?'Original program':'')});
+   }
+ }
+ return workouts.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.week-a.week||b.day-a.day);
+}
+function workoutHistory(){
+ const {a}=dialog('Finished workouts'),list=el('div','finished-workouts'),unit=preferredLiftUnit();
+ for(const entry of finishedWorkouts()){
+   const {week,day,name,date,fields,session,rows,plan}=entry;
+   const item=el('details'),title=el('summary'),detail=el('div','finished-workout-detail');
+   title.append(el('strong','',name),el('small','','Week '+week+' · '+days[day]+(date?' · '+date:'')));
+   if(plan)detail.append(el('small','',plan));
+   const done=rows.filter((_,i)=>fields['done'+i]).length;
+   const seconds=Math.floor(Number(session?.elapsed)||0);
+   detail.append(el('p','',done+' / '+rows.length+' exercises complete'+(seconds?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' elapsed':'')));
+   function appendExercise(row,checked,sets,lift){
+     if(!row?.[0])return;
+     const line=el('div');line.append(el('b','',(checked?'✓ ':'')+row[0]));
+     const logged=Array.isArray(sets)?sets.filter(s=>s&&s.r>0):[];
+     if(logged.length){
+       line.append(el('small','',logged.map(s=>(s.w==null?'':fmt(Number(s.w)*(unit==='kg'?.45359237:1))+' '+unit+' × ')+s.r+' reps').join(' · ')));
+     }else if(lift)line.append(el('small','','Logged weight / reps: '+lift));
+     else if(row[1])line.append(el('small','','Planned: '+row[1]));
+     detail.append(line);
+   }
+   rows.forEach((r,i)=>appendExercise(r,fields['done'+i],fields['sets19_'+i],fields['lift'+i]));
+   for(const removed of fields.removedExercises14||[]){
+     const old=removed.fields;
+     if(old?.done||old?.lift||old?.sets19_?.length)appendExercise(removed.row,old.done,old.sets19_,old.lift);
+   }
+   item.append(title,detail);list.append(item);
+ }
+ if(!list.children.length)list.append(el('p','','No finished workouts in this device’s saved training log.'));
+ a.append(list);
+}
 function training(){
  const sections=['Today','Week','Cardio','Exercises'];if(clubMode()||sub.training!=='Today')tabs(sections);
  if(sub.training==='Cardio'){cardioUI.page(shell);return}
- if(sub.training==='Week'){shell.append(planSwitcher());weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{if(navigateTrainingDay(S.week,i,false)){sub.training='Today';go('training')}},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
+ if(sub.training==='Week'){shell.append(planSwitcher(),btn('Finished workouts',workoutHistory));weekControl();const c=card('Weekly plan',true);days.forEach((d,i)=>c.append(btn(d+' · '+dayName(i),()=>{if(navigateTrainingDay(S.week,i,false)){sub.training='Today';go('training')}},'week-line')));shell.append(c,btn('Create workout plan',customWorkoutPlan,'nx-gold'),btn('Edit weekly routine',()=>legacy('weekly')));return}
  if(sub.training==='Exercises'){shell.append(btn('Exercise library',()=>showLibrary17('exercise')),btn('Demonstrations & form guide',()=>legacy('training')),btn('Customize routines',()=>legacy('weekly')),btn('Training recommendations',()=>legacy('daily')),exerciseTracker());return}
  const routine=dayRoutine(S.day);
  let mission,meter,schedule;
@@ -1968,6 +2028,7 @@ function training(){
  cb.onchange=()=>{set('done'+i,cb.checked);updateWorkout();};
  const remove=btn('×',()=>removeToday(i,r),'remove-today');remove.setAttribute('aria-label','Remove '+r[0]);line.append(visual,name,sets,cb,remove);c.append(line)});
  if(!routine.length)c.append(el('p','','Recovery day'));
+ c.append(btn('Finished workouts',workoutHistory),btn('Rename '+days[S.day]+' workout',()=>renameWorkoutDay(S.week,S.day),'rb-toolslink'));
  const archived=log().removedExercises14?.at(-1);
  if(archived)c.append(btn('Restore '+archived.row[0],()=>{if(!editToday('restore'))alert('Unable to save the change.')},'restore-today'));
  shell.append(c);if(clubMode())shell.append(clubIntake());shell.append(cardio,planSwitcher());if(!clubMode())tabs(sections);shell.append(btn('Create workout plan',customWorkoutPlan,'rb-toolslink'),btn('Workout details & recommendations',()=>legacy('daily'),'rb-toolslink'))
@@ -2896,7 +2957,7 @@ let panel=el('div','nx-active-set');panel.append(el('h3','',r[0]+' · '+(j>=requ
  };
  restRow.append(restSelect,btn('Skip rest',()=>{st.restEnd=st.restLeft=0;ChamberLaunch.setRestDeadline(0);save();updateClock()}));
  body.append(restRow,ChamberLaunch.restToggle());
- let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();if(st.status==='active')cardioUI.recordLifting(st.started,Date.now(),st.energyId,st.energyLink||workoutCardioLink());st.elapsed=sec();st.restLeft=0;st.status='finished';st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();onLeave()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
+ let nav=el('div','nx-session-actions');nav.append(btn('‹ Previous',()=>{st.index=(i+routine.length-1)%routine.length;save();drawSession()}),btn('Next exercise ›',()=>{st.index=nextIncomplete(i);save();drawSession()}),btn('Save and close',leave),btn('Finish workout',()=>{let remain=routine.filter((_,j)=>!record['done'+j]).length;if(remain&&!confirm(remain+' exercises remain. Finish this session anyway? Your logged sets will be kept.'))return;ChamberLaunch.setRestDeadline(0);ChamberLaunch.stopWorkoutSound();if(st.status==='active')cardioUI.recordLifting(st.started,Date.now(),st.energyId,st.energyLink||workoutCardioLink());st.elapsed=sec();st.restLeft=0;st.status='finished';st.finishedDate50=chamberDateKey(Date.now());st.started=0;st.restEnd=0;save();window.ascAchievement?.('workout',a);clearInterval(timer);d.remove();onLeave()},'nx-gold'));nav.lastElementChild.disabled=st.status==='ready'||st.status==='finished';
  body.append(nav,cardioUI.exerciseTracker(workoutCardioLink()));updateClock()}
 drawSession();
 }
@@ -3770,13 +3831,28 @@ function studio() {
  }
  rebuild();
 }
+{
+ const pending=[];
+ lifetimeRewards(allStats(),pending);
+ if(pending.length)save();
+}
 ChamberFriends.init({
  openFriends,openTrainingGoals,characters, defaultIcon:()=>pageTheme('home').art||'goku.jpg',
- summary:()=>{const rows=allStats(),completed=rows.filter(r=>r.complete);return {xp:scoreInfo(rows).xp,week:S.week,
-   workouts:completed.length,thisWeek:completed.filter(r=>r.w===S.week).length};}
+ summary:()=>{const {xp,workouts,thisWeek}=lifetimeRewards();return {xp,week:S.week,workouts,thisWeek};},
+ earnedXp:()=>lifetimeRewards().earned,
+ recoverXp:(previous,baseline)=>{
+   if(!Number.isSafeInteger(previous)||previous<=0||previous>100000000)return;
+   const needed=previous-baseline;
+   if(needed<=0)return;
+   const prior=S.recoveredXp50;
+   if(needed<=(prior||0))return;
+   S.recoveredXp50=needed;
+   if(!save()){S.recoveredXp50=prior;throw Error('Unable to save recovered XP.');}
+   queueMicrotask(()=>render());
+ }
 });
 window.openStudio201=studio;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#rb-dialog,#rb-screen')&&/^(open )?theme studio$/i.test(b.textContent.trim())){e.preventDefault();e.stopImmediatePropagation();document.querySelector('.asc11-dialog')?.remove();const oldSettings=q('.hud-settings');if(oldSettings)oldSettings.hidden=true;document.body.style.overflow='';studio()}},true);
-render=function(){if(rendering)return;rendering=true;try{if(tools||(!clubMode()&&page!=='friends'))prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
+render=function(){if(rendering)return;rendering=true;try{if(tools||(!clubMode()&&page!=='friends'&&page!=='training'))prior();draw()}finally{rendering=false}};tab = v => v==='home'?go('home'):legacy(v);
 let deviceDate=new Date().toDateString(),dayTimer;
 function checkDeviceDay(){
  clearTimeout(dayTimer);

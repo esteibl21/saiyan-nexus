@@ -675,7 +675,9 @@ class MobileTests(unittest.TestCase):
         p.reload()
         self.assertEqual(p.evaluate("[S.week,S.day]"),[1,0])
         expect(box).not_to_be_checked()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),100)
         box.check()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),200)
         p.locator(".rb-tabs").get_by_role("button",name="Cardio",exact=True).click()
         expect(p.locator(".cardio-lifetime-total")).to_contain_text("2 completed exercises")
         expect(p.locator(".cardio-week-total")).to_contain_text("1 completed exercise")
@@ -1639,6 +1641,113 @@ class MobileTests(unittest.TestCase):
         studio.get_by_label("Close Theme Studio").click()
         expect(screen.locator(".feature-directory")).to_be_visible()
         self.capture("19-plan-and-settings")
+
+    def test_recipient_training_shortcut_and_rename_on_completed_tuesday(self):
+        p=self.page
+        p.clock.install(time="2026-12-08T12:00:00")
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        p.evaluate("""S.week=1;S.day=1;S.startDate='2026-12-07';
+            S.library11=[{id:'tue',name:'Tuesday lunch',slot:'lunchChoice',portion:'1 bowl',c:400,p:30,f:4}];
+            const choices=trackerSlots().find(s=>s[1]==='lunchChoice')[3];
+            Object.assign(log(),{workout14:[['Cable row','1 × 8','']],done0:true,sets19_0:[{w:30,r:8}],
+                lunch:true,lunchChoice:choices.findIndex(r=>r[0]==='Tuesday lunch')});save();render()""")
+        before=p.evaluate("JSON.stringify(log())")
+        self.main_tab("Training")
+        expect(p.get_by_label("Complete Cable row")).to_be_checked()
+        p.get_by_role("button",name="Rename Tuesday workout").click()
+        dialog=p.get_by_role("dialog",name="Rename Tuesday workout")
+        dialog.get_by_label("Workout name").fill("Tuesday pull")
+        dialog.get_by_role("button",name="Save name").click()
+        for mode in ["regular","simplified"]:
+            if mode=="simplified":
+                p.evaluate("S.clubAppearance='dark';save()")
+            p.reload()
+            expect(p.get_by_label("Complete Cable row")).to_be_checked()
+            self.assertEqual(p.evaluate("dayName(1,1)"),"Tuesday pull")
+            self.assertNotEqual(p.evaluate("dayName(1,2)"),"Tuesday pull")
+            self.assertEqual(p.evaluate("JSON.stringify(log())"),before)
+            p.locator(".rb-tabs").get_by_role("button",name="Week",exact=True).click()
+            p.get_by_role("button",name="Tuesday · Tuesday pull",exact=True).click()
+        p.evaluate("delete S.clubAppearance;save();render()")
+        p.get_by_role("button",name="Workout details & recommendations").click()
+        expect(p.locator("#main .exercise").first).to_be_visible()
+
+    def test_finished_workout_history_includes_previous_plans_and_dates(self):
+        p=self.page
+        self.open("training/week")
+        p.evaluate("""S.week=1;S.day=1;S.logs={'1-1':{workout14:[['Press','1 × 8','']],
+          savedWorkouts32:{garage:{fields:{workoutName32:'Garage pull',workout14:[['Row','1 × 8','']],
+            done0:true,checkedDate45_0:'2026-12-08',sets19_0:[{w:40,r:8}]}}},
+          pastTrainingDays45:{'2026-12-01':{planId:'program',fields:{workoutName32:'Tuesday strength',
+            workout14:[['Curl','1 × 6','']],done0:true,sets19_0:[{w:15,r:6}]},
+            plans:{program:{fields:{workout14:[['Duplicate','1 × 1','']],done0:true}}}}}},
+          '2-2':{workout14:[['Squat','2 × 8','']],sets19_0:[{w:85,r:7}]}};
+          S.nxSessions={'2-2':{status:'finished',elapsed:68}};save();render()""")
+        original=p.evaluate("JSON.stringify([S.week,S.day,S.logs,S.nxSessions])")
+        p.get_by_role("button",name="Finished workouts",exact=True).click()
+        hist=p.get_by_role("dialog",name="Finished workouts")
+        expect(hist.locator("summary")).to_have_count(3)
+        for name,details in [("Tuesday strength",["2026-12-01","Curl","15 lb × 6 reps"]),
+                             ("Garage pull",["2026-12-08","Row","40 lb × 8 reps"]),
+                             ("Week 2",["0 / 1 exercises complete","1:08 elapsed","85 lb × 7 reps"])]:
+            entry=hist.locator("details").filter(has_text=name)
+            entry.locator("summary").click()
+            for value in details:expect(entry).to_contain_text(value)
+        hist.get_by_role("button",name="Close",exact=True).click()
+        self.assertEqual(p.evaluate("JSON.stringify([S.week,S.day,S.logs,S.nxSessions])"),original)
+        self.assertEqual(p.evaluate("lifetimeRewards().workouts"),2)
+
+    def test_lifetime_xp_survives_plan_and_goal_changes(self):
+        self.open("training")
+        p = self.page
+        p.evaluate("""S.week=1; S.day=0;
+            S.templates11=[{name:'Garage',values:['Pull','Cable row | 3 × 8 | 40 lb']}];
+            Object.assign(log(),{workout14:[['Bench press','1 × 5','']], done0:true,
+                customFoods:[{id:'meal',c:2450,p:130,f:27}],custom_meal:true});save();render()""")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),150)
+        p.get_by_role("button",name=re.compile("^Workout plan ·")).click()
+        dialog=p.get_by_role("dialog",name="Workout plans")
+        dialog.get_by_label("Workout plan",exact=True).select_option(label="Garage")
+        dialog.get_by_label("Apply to").select_option("day")
+        dialog.get_by_role("button",name="Apply plan").click()
+        p.evaluate("S.goalHistory=[{week:1,value:[2800,3100,130,160,30,45,3,2]}];save();render()")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),150)
+        p.get_by_label("Complete Cable row",exact=True).check()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),250)
+        p.reload()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),250)
+        self.assertEqual(p.evaluate("lifetimeRewards().workouts"),2)
+
+    def test_migrate_profile_xp_from_own_history_and_friends(self):
+        self.open()
+        p = self.page
+        p.evaluate("""S.logs={'1-0':{pastTrainingDays45:{'2026-12-01':{
+              planId:'program',fields:{workout14:[['Squat','3 × 8','']],done0:true}}}}};
+            chamberStorage.setItem('saiyanNexusFitnessV1',JSON.stringify(S));
+            chamberStorage.setItem('friends-v1',JSON.stringify({enabled:true,name:'Me',icon:'goku.jpg',token:'fixture',
+              lastSent:{xp:500},roster:{self:{id:'self',xp:500},friends:[{id:'other',xp:9900}],incoming:[],outgoing:[]}}));""")
+        api="https://training-chamber-friends.opalhake16384.chatgpt.site/v1/**"
+        self.context.route(api,lambda r:r.abort())
+        p.reload()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),500)
+        p.evaluate("Object.assign(S.logs['2-1']={}, {workout14:[['Curl','1 × 5','']],done0:true});save();render()")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),600)
+        calls=[]
+        def friends(route):
+            action=route.request.url.rsplit('/',1)[1]
+            profile=route.request.post_data_json.get('profile',{'xp':750,'week':1,'workouts':7,'thisWeek':0})
+            calls.append((action,profile['xp']))
+            route.fulfill(json={'self':dict(profile,id='self',name='Me',icon='goku.jpg'),'friends':[],'incoming':[],'outgoing':[]})
+        self.context.unroute(api);self.context.route(api,friends)
+        p.evaluate("dispatchEvent(new Event('online'))")
+        p.wait_for_function("JSON.parse(chamberStorage.getItem('friends-v1')).lastSent.xp===850")
+        self.assertEqual(calls[:2],[('list',750),('sync',850)])
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),850)
+        expect(p.locator('.power-values>b').first).to_have_text('850')
+        expect(p.locator('.power-values .rank').first).to_contain_text('Lv 2')
+        p.reload()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),850)
 
     def test_friends_profile_and_ranks(self):
         self.context.add_init_script("window.ChamberNative={friendsProof:()=>JSON.stringify({fake:true}),shareFriendInvite:code=>window.sharedInvite=code}")

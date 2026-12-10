@@ -1,5 +1,14 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.50
+
+- Open Finished workouts from Training to review saved exercises, weights and reps across weeks and workout plans.
+
+- Training opens on completed days with custom meal choices. Rename the selected day directly from its exercise list, including Week 1 Tuesday.
+
+- Lifetime XP and profile rank include completed workouts from earlier plans and repeated weeks. Earned workout and nutrition awards survive changes to routines and goals.
+- Existing installations can recover a higher XP total from their own saved or synced Friends profile. Simplified shows lifetime XP alongside progress to the next level.
+
 ## Android 1.4.49
 
 - Codi, Kyle and Danielle each get an in-app Install prompt when a newer signed release is published for their edition.

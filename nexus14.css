@@ -1279,3 +1279,9 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .cardio-step-goal progress::-webkit-progress-bar{background:#646d76}
 .cardio-step-goal progress::-webkit-progress-value{background:#f5b64a}
 .cardio-home-button::after,.exercise-cardio-summary.cardio-glance::after{grid-column:5;grid-row:1}
+
+.finished-workouts details{border-bottom:1px solid currentColor;padding:6px 0}
+.finished-workouts summary{cursor:pointer;padding:8px 0}
+.finished-workouts small{display:block;margin-top:3px}
+.finished-workout-detail{padding:4px 12px 10px}
+.finished-workout-detail>div{margin-top:8px}

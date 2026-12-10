@@ -75,11 +75,25 @@ window.ChamberFriends = (() => {
     }
     if(!proof)throw Error('Open the updated, activated Android app to enable Friends.');
     const roster=await api('enroll',{profile:profile(settings),proof:JSON.parse(proof)},secret);
-    store({...local,...settings,enabled:true});return roster;
+    store({...local,...settings,enabled:true,xpChecked50:true});return roster;
+  }
+  function recoverCachedXp(){
+    if(!Number.isSafeInteger(local.xpBaseline50))store({...local,xpBaseline50:options.earnedXp()});
+    for(const previous of [local.roster?.self?.xp,local.lastSent?.xp])options.recoverXp(previous,local.xpBaseline50);
+  }
+  async function sendProfile(settings=local){
+    // Read the last authenticated profile before the first upgraded client can overwrite it.
+    if(!local.xpChecked50){
+      recoverCachedXp();
+      const roster=await api('list',{});
+      options.recoverXp(roster.self?.xp,local.xpBaseline50);
+      store({...local,xpChecked50:true});
+    }
+    return api('sync',{profile:profile(settings)});
   }
   async function sync(){
     if(!local.enabled)return;
-    try{record(await api('sync',{profile:profile()}));}
+    try{record(await sendProfile());}
     catch(e){if(e.status===401)record(await enroll(local));else throw e;}
   }
   function schedule(force=false){
@@ -279,7 +293,7 @@ window.ChamberFriends = (() => {
       e.preventDefault();if(!name.value.trim())return name.focus();submit.disabled=true;
       const settings={name:name.value.trim(),icon:selected,crop};
       try{await enqueue(async()=>{
-        const roster=local.enabled?await api('sync',{profile:profile(settings)}):await enroll(settings);
+        const roster=local.enabled?await sendProfile(settings):await enroll(settings);
         store({...local,...settings});edit=false;record(roster);render();
       });}catch(err){setStatus(err.message);}finally{submit.disabled=false;}
     };
@@ -426,7 +440,11 @@ window.ChamberFriends = (() => {
     host?.scrollIntoView({block:'start'});
   }
   function mount(element,{preview=false}={}){host=element;edit=false;details='';render();if(!preview)schedule(true);}
-  function init(config){options=config;setInterval(()=>{if(local.enabled&&!document.hidden)schedule(true);},60000);
+  function init(config){options=config;
+    if(local.enabled && !local.xpChecked50){
+      try{recoverCachedXp();}catch{setStatus('Unable to save recovered XP.');}
+    }
+    setInterval(()=>{if(local.enabled&&!document.hidden)schedule(true);},60000);
     window.addEventListener('chamberfriendinvite',receiveInvite);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}
