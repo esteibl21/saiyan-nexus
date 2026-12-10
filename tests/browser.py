@@ -495,9 +495,9 @@ class MobileTests(unittest.TestCase):
         expect(rows.filter(has_text="Quick protein · 7.5 g")).to_have_count(1)
 
     def test_dashboard_and_navigation(self):
-        self.open()
         p = self.page
-        p.evaluate("S.day=0;save();render()")
+        p.clock.set_system_time("2026-12-07T12:00:00")
+        self.open()
         values = [("calories", 100), ("protein", 12), ("fiber", 2), ("carbs", 30), ("fat", 4)]
         for name, value in values:
             p.get_by_role("button", name="Track " + name, exact=True).click()
