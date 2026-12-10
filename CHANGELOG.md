@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.52
+
+- Review, edit or permanently delete individual logged workouts from Training or your profile. Changes update workout counts, XP, rank and lifting history across current and archived plans.
+
 ## Android 1.4.51
 
 - Delete a saved workout plan or an individual copy from Training → Workout plan. Scheduled days fall back to the remaining plan. Logged sets, completed workouts, and lifetime XP stay in your history.

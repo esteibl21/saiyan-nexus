@@ -1673,6 +1673,91 @@ class MobileTests(unittest.TestCase):
         p.get_by_role("button",name="Workout details & recommendations").click()
         expect(p.locator("#main .exercise").first).to_be_visible()
 
+    def test_history_edits_and_deletes_only_the_selected_record(self):
+        p=self.page
+        p.clock.set_system_time("2026-12-08T12:00:00")
+        self.open("training/week")
+        p.evaluate("""S.startDate='2026-11-30';S.week=2;S.day=1;S.recoveredXp50=150;
+            const fields=(name,w)=>({workoutName32:name,workout14:[['Row','1 × 8','']],done0:true,sets19_0:[{w,r:8}]});
+            S.logs={'2-1':{...fields('Today pull',40),water:1.5,workoutCalendar45:'2026-12-08',
+              savedWorkouts32:{home:{fields:fields('Home pull',30)}},
+              pastTrainingDays45:{'2026-12-01':{planId:'program',fields:fields('Earlier pull',55),session:{energyId:'old'},
+                plans:{gym:{fields:fields('Gym pull',25)}}}}}};
+            S.nxSessions={'2-1':{status:'finished',energyId:'today'}};
+            S.liftingIntervals32=['old','today','another'].map(workoutId=>({workoutId,link:{week:2,day:1,planId:'program'},start:Date.now(),minutes:5,calories:20,source:'lifting'}));
+            S.cardioSessions=[{name:'Walk',minutes:10,source:'manual',start:Date.now()}];save();render()""")
+        p.get_by_role("button",name="Workout history",exact=True).click()
+        hist=p.get_by_role("dialog",name="Workout history")
+        def detail(name):
+            item=hist.locator("details").filter(has=p.locator("summary strong",has_text=name))
+            item.locator("summary").click()
+            return item
+        expect(hist).to_contain_text("550 XP · Kaioken")
+        detail("Earlier pull").get_by_role("button",name="Edit workout").click()
+        editor=p.get_by_role("dialog",name="Edit workout")
+        editor.get_by_label("Workout name").fill("Corrected pull")
+        editor.get_by_label("Weight (lb)",exact=True).fill("65")
+        editor.get_by_label("Reps",exact=True).fill("10")
+        editor.get_by_role("button",name="Add set").click()
+        editor.get_by_label("Reps",exact=True).nth(1).fill("6")
+        editor.get_by_label("Exercise completed").uncheck()
+        editor.get_by_role("button",name="Save changes").click()
+        expect(hist).to_contain_text("3 completed workouts")
+        expect(hist).to_contain_text("450 XP · Base Saiyan")
+        item=detail("Corrected pull")
+        expect(item).to_contain_text("65 lb × 10 reps · 6 reps")
+        item.get_by_role("button",name="Edit workout").click()
+        editor.get_by_role("button",name="Remove set 2 for Row").click()
+        editor.get_by_label("Exercise completed").check()
+        editor.get_by_role("button",name="Save changes").click()
+        expect(hist).to_contain_text("550 XP · Kaioken")
+        for name,remaining in [('Corrected pull',3),('Today pull',2),('Home pull',1),('Gym pull',0)]:
+            item=detail(name)
+            p.once('dialog',lambda d:d.dismiss())
+            item.get_by_role("button",name="Delete workout").click()
+            expect(item).to_be_visible()
+            p.once('dialog',lambda d:d.accept())
+            item.get_by_role("button",name="Delete workout").click()
+            expect(hist.locator("details")).to_have_count(remaining)
+            expect(hist).to_contain_text(str(remaining)+" completed workouts")
+        p.reload()
+        self.assertEqual(p.evaluate("[lifetimeRewards().xp,S.logs['2-1'].water,dayRoutine(1,2)[0][0],S.cardioSessions[0].name]"),[150,1.5,'Row','Walk'])
+        self.assertEqual(p.evaluate("S.liftingIntervals32.map(r=>r.workoutId)"),['another'])
+        self.assertEqual(p.evaluate("Object.keys(S.nxSessions)"),[])
+        self.assertEqual(p.evaluate("Object.keys(S.logs['2-1'].pastTrainingDays45)"),[])
+
+    def test_own_profile_history_updates_stats_and_rolls_back_failed_save(self):
+        p=self.page
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.context.route("**/v1/**",lambda route:route.abort())
+        self.open()
+        p.evaluate("""S.week=1;S.day=1;S.recoveredXp50=400;
+            S.logs={'1-1':{workoutName32:'Profile pull',workout14:[['Pull','1 × 5','']],done0:true}};
+            save();chamberStorage.setItem('friends-v1',JSON.stringify({enabled:true,name:'Test',icon:'goku.jpg',
+                xpChecked50:true,token:'fixture',roster:{self:{xp:500},friends:[],incoming:[],outgoing:[]}}))""")
+        p.goto(self.url+"#friends")
+        p.reload()
+        p.get_by_role("button",name="View my stats").click()
+        mine=p.locator(".friend-profile")
+        expect(mine).to_contain_text("Kaioken")
+        mine.get_by_role("button",name="Workout history").click()
+        hist=p.get_by_role("dialog",name="Workout history")
+        hist.locator("summary").click()
+        hist.get_by_role("button",name="Edit workout").click()
+        editor=p.get_by_role("dialog",name="Edit workout")
+        editor.get_by_label("Exercise completed").uncheck()
+        p.evaluate("window.realHistorySave=save;save=()=>false")
+        p.once("dialog",lambda d:d.accept())
+        editor.get_by_role("button",name="Save changes").click()
+        expect(editor).to_be_visible()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),500)
+        p.evaluate("save=window.realHistorySave")
+        editor.get_by_role("button",name="Save changes").click()
+        hist.get_by_role("button",name="Close",exact=True).click()
+        expect(mine).to_contain_text("Base Saiyan")
+        expect(mine.locator(".friend-stats>div").filter(has_text="Completed workouts").locator("strong")).to_have_text("0")
+        expect(mine.locator(".friend-stats>div").filter(has_text="Total XP").locator("strong")).to_have_text("400")
+
     def test_finished_workout_history_includes_previous_plans_and_dates(self):
         p=self.page
         self.open("training/week")
@@ -1685,8 +1770,8 @@ class MobileTests(unittest.TestCase):
           '2-2':{workout14:[['Squat','2 × 8','']],sets19_0:[{w:85,r:7}]}};
           S.nxSessions={'2-2':{status:'finished',elapsed:68}};save();render()""")
         original=p.evaluate("JSON.stringify([S.week,S.day,S.logs,S.nxSessions])")
-        p.get_by_role("button",name="Finished workouts",exact=True).click()
-        hist=p.get_by_role("dialog",name="Finished workouts")
+        p.get_by_role("button",name="Workout history",exact=True).click()
+        hist=p.get_by_role("dialog",name="Workout history")
         expect(hist.locator("summary")).to_have_count(3)
         for name,details in [("Tuesday strength",["2026-12-01","Curl","15 lb × 6 reps"]),
                              ("Garage pull",["2026-12-08","Row","40 lb × 8 reps"]),
@@ -1960,8 +2045,8 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("Object.keys(S.trainingPlans32.plans)"),["first"])
         self.assertEqual(p.evaluate("S.trainingPlans32.labels"),{'2-5':'Legs'})
         self.assertEqual(p.evaluate("[lifetimeRewards().xp,S.logs['2-1'].water]"),[100,1.5])
-        p.get_by_role("button",name="Finished workouts").click()
-        hist=p.get_by_role("dialog",name="Finished workouts")
+        p.get_by_role("button",name="Workout history").click()
+        hist=p.get_by_role("dialog",name="Workout history")
         for label,reps in [("Week 1","70 lb × 8 reps"),("Partial workout","55 lb × 6 reps")]:
             entry=hist.locator("details").filter(has_text=label)
             entry.locator("summary").click()

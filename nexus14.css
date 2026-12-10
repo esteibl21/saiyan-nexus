@@ -1285,3 +1285,5 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .finished-workouts small{display:block;margin-top:3px}
 .finished-workout-detail{padding:4px 12px 10px}
 .finished-workout-detail>div{margin-top:8px}
+
+.workout-history-editor fieldset{min-width:0;margin:8px 0;padding:10px}.history-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.history-set input{width:100%;box-sizing:border-box}.history-set button{grid-column:1/-1;justify-self:start}.finished-workout-detail>button{margin:8px 6px 0 0}

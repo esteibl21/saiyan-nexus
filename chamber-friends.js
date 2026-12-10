@@ -288,7 +288,7 @@ window.ChamberFriends = (() => {
     const choose=button('Choose owner key',()=>window.ChamberNative?.friendsOwnerKey(),'friends-key');
     choose.hidden=true;box.append(choose);
     if(local.enabled)box.append(button('Cancel',()=>{edit=false;render();}));
-    box.append(button('Training goals',options.openTrainingGoals));
+    box.append(button('Training goals',options.openTrainingGoals),button('Workout history',options.workoutHistory));
     box.onsubmit=async e=>{
       e.preventDefault();if(!name.value.trim())return name.focus();submit.disabled=true;
       const settings={name:name.value.trim(),icon:selected,crop};
@@ -320,6 +320,7 @@ window.ChamberFriends = (() => {
       }
       const meter=node('progress');meter.max=500;meter.value=p.xp%500;meter.setAttribute('aria-label','XP toward next level');
       summary.append(grid,meter,node('small','',(500-p.xp%500)+' XP to level '+(form.level+1)));
+      if(mine)summary.append(button('Workout history',options.workoutHistory));
       if(!mine)summary.append(
         node('small','friend-note','Progress updated '+new Date(p.updated).toLocaleString()),
         button('Remove friend',e=>{if(confirm('Remove '+p.name+' and stop sharing progress?'))remove(p.id)(e);}));
@@ -448,5 +449,5 @@ window.ChamberFriends = (() => {
     window.addEventListener('chamberfriendinvite',receiveInvite);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(true);});
     window.addEventListener('online',()=>schedule(true));}
-  return {rank,badge,init,mount,editSelf,trainChanged,characterFamilies,viewArt};
+  return {rank,badge,init,mount,editSelf,trainChanged,refreshProfile:render,characterFamilies,viewArt};
 })();
