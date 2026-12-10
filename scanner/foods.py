@@ -248,8 +248,10 @@ def recognize(content, label_only=False):
                     if confidence < .55:
                         continue
                     xs, ys = zip(*bounds)
+                    dx = bounds[1][0] - bounds[0][0]
+                    slope = float((bounds[1][1]-bounds[0][1])/dx) if dx else 0
                     blocks.append({"text": value, "x": float(sum(xs)/4), "y": float(sum(ys)/4),
-                                   "h": float(max(ys)-min(ys))})
+                                   "h": float(abs(ys[3]-ys[0])), "w": float(max(xs)-min(xs)), "slope": slope})
                 return {"blocks": blocks}
             lines = [line[1] for line in text or [] if line[2]>=.55]
             match, options, branded = products().match_text(lines) if lines else (None, [], False)

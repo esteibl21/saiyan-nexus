@@ -2226,6 +2226,69 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate('dailyExtraNutrients().map(x=>[x.c,x.p,x.f,x.sodium,x.sugar,x.caffeine])'),
                          [[90,2,1.5,40,4,None]])
 
+    def test_nutrient_breakdown_includes_only_foods_with_amounts(self):
+        self.open('nutrition')
+        p=self.page
+        p.evaluate("""() => {
+          S.trackedNutrients=Object.keys(extraNutrients);
+          const record=log(),rows=[
+            {id:'label',name:'Smart food white chedar 1⅞ z bag',portion:'1 serving · 1package',sodium:370},
+            {id:'drink',name:'House drink',caffeine:12,sugar:4,satFat:0},
+            {id:'food',name:'Other food'},
+            {id:'later',name:'Planned snack',alcohol:9}];
+          record.customFoods=rows;rows.slice(0,3).forEach(row=>record['custom_'+row.id]=true);
+          save();render();
+        }""")
+        p.reload()
+        card=p.locator('[data-card="Nutrient trackers"]')
+        expect(card).not_to_contain_text('unreported',ignore_case=True)
+        expected={'Caffeine':('~12 mg',2),'Total sugar':('4 g',1),'Sodium':('370 mg',1),
+                  'Saturated fat':('0 g',1),'Alcohol':('~0 g',1)}
+        for label,(total,count) in expected.items():
+            group=card.locator('details').filter(has=p.get_by_text(label,exact=True))
+            expect(group.locator('summary strong')).to_have_text(total)
+            expect(group.locator('p')).to_have_count(count)
+        explicit=p.evaluate("""() => foodPortions.completeSource({name:'White cheddar popcorn',
+          basis:'serving',perServing:{caffeine:8,alcohol:0,sodium:370}}).perServing""")
+        self.assertEqual(explicit,{'caffeine':8,'alcohol':0,'sodium':370})
+        self.assertIsNone(p.evaluate("""foodPortions.enrich({name:'White cheddar popcorn with espresso'}).caffeine"""))
+
+    def test_two_column_label_selects_declared_package_and_preserves_missing_cells(self):
+        self.open('nutrition')
+        p=self.page
+        # Cup first, package second. Every row slopes down to the right.
+        blocks=[]
+        for y,cells in enumerate([
+            [(65,'Serving size'),(290,'1 package (53 g)')],
+            [(155,'Per cup'),(310,'Per package')],
+            [(60,'Calories'),(150,'70'),(300,'300')],
+            [(60,'Total Carb.'),(150,'6g 2%'),(300,'28g 10%')],
+            [(60,'Dietary Fiber'),(150,'<1g 2%'),(300,'3g 11%')],
+            [(60,'Sodium'),(300,'370mg 16%')],
+            [(60,'Protein'),(150,'1g'),(300,'5g')]]):
+            for x,t in cells:
+                blocks.append({'x':x,'y':y*30+x*.075,'text':t,'h':12,'w':max(22,len(t)*6),'slope':.075})
+        p.route("**/api/nutrition-label",lambda r:r.fulfill(json={'blocks':blocks}))
+        p.evaluate("scan19({mode:'label'})")
+        from PIL import Image
+        image=io.BytesIO()
+        Image.new('RGB',(90,180),'white').save(image,'PNG')
+        d=p.locator('.food-scanner')
+        d.get_by_label('Upload label photo').set_input_files({'name':'two.png','mimeType':'image/png','buffer':image.getvalue()})
+        expect(d.locator('[name=c]')).to_have_value('300')
+        expect(d.locator('[name=carb]')).to_have_value('28')
+        expect(d.get_by_label('Serving size on label')).to_have_value('1 package (53 g)')
+        select=d.get_by_label('Amount column')
+        select.select_option(label='Per cup')
+        expect(d.locator('[name=c]')).to_have_value('70')
+        expect(d.locator('[name=sodium]')).to_have_value('')
+        expect(d.locator('[name=f]')).to_have_value('')
+        expect(d.locator('[data-status]')).to_contain_text('Fiber <1 g')
+        expect(d.get_by_label('Serving size on label')).to_have_value('1 cup')
+        select.select_option(label='Per package')
+        expect(d.locator('[name=sodium]')).to_have_value('370')
+        expect(d.locator('[name=f]')).to_have_value('3')
+
     def test_legacy_packaged_nutrients_and_saved_per_serving_label(self):
         self.open('nutrition')
         result=self.page.evaluate("""() => {

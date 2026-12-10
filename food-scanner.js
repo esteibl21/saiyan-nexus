@@ -92,8 +92,9 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       </div>
 
       <label>Food name on label<input name="name" required></label>
+      <label data-facts-columns hidden>Amount column<select data-facts-column></select></label>
       <label data-facts-serving hidden>Serving size on label<input data-serving-text maxlength="120" placeholder="e.g. 1 bar (40 g)"></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
-        `<label>${name}<input name="${key}" type="number" min="0" step="any" placeholder="Unreported"></label>`).join('')}</div></details>
+        `<label>${name}<input name="${key}" type="number" min="0" step="any" placeholder="—"></label>`).join('')}</div></details>
       <label data-attach-label hidden>Attach food photo<input type="file" accept="image/*" data-label-photo></label>
       <button type="button" data-use-label hidden>Use this serving</button>
       <button type="button" data-save-product hidden>Save product to library</button>
@@ -178,12 +179,14 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     }
     const values=find('[data-tracker-values]');values.replaceChildren();
     for(const [key,[label,unit]] of Object.entries(extraNutrients)){
+      if(fields[key].value==='')continue;
       const term=document.createElement('dt'),amount=document.createElement('dd');
       term.textContent=label;
       const prefix=selected.partialNutrients?.includes(key)?'≥ ':'';
-      amount.textContent=fields[key].value===''?'Unreported':prefix+fields[key].value+' '+unit;
+      amount.textContent=prefix+fields[key].value+' '+unit;
       values.append(term,amount);
     }
+    values.closest('details').hidden=!values.childElementCount;
   }
   const productButton=find('[data-save-product]');
   const savedProduct=barcode=>(S.library11||[]).find(f=>barcode && f.barcode && f.barcode.padStart(14,'0')===barcode.padStart(14,'0') && f.scanProduct);
@@ -197,7 +200,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     fields.library.closest('label').hidden=!!selected?.barcode||!!selected?.labelScan;
   }
   function clearMatch() {
-    productButton.hidden=true;find('[data-facts-serving]').hidden=true;
+    productButton.hidden=true;find('[data-facts-serving]').hidden=true;find('[data-facts-columns]').hidden=true;
     find('[data-scan-picture]').removeAttribute('data-food');
     submit.disabled=false;addToMeal.hidden=true;find('[data-log-time]').hidden=true;
     form.hidden=true;manual.hidden=false;changeFood.hidden=true;picker.hidden=true;useLabel.hidden=true;find('[data-attach-label]').hidden=true;
@@ -322,7 +325,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-draft]').hidden=true;
     submit.textContent=adding?(editing>=0?'Save ingredient':mode==='ingredients'?'Add ingredient':'Add to meal'):options.onChoose?'Use this portion in meal':food.plateIngredients?'Log plate':'Log portion';find('[data-save-status]').textContent='';
     portionControls('full');displayPortion();portion();results.replaceChildren();
-    find('[data-facts-serving]').hidden=true;
+    find('[data-facts-serving]').hidden=true;find('[data-facts-columns]').hidden=true;
     const needsLabel=food.brand && Object.values(food.basis==='serving'?food.perServing:food.per100g).every(value=>value==null);
     status.textContent=needsLabel?'Nutrition values are unavailable for this item. Enter the values from the restaurant to log it.':'';
     find('.scan-edit').open=!!needsLabel;
@@ -715,12 +718,30 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       const jpg=await compactPhoto201(file,1600),blob=await (await fetch(jpg)).blob();
       const {blocks}=await api('nutrition-label',signal,{method:'POST',body:blob});
       const {readNutritionPanel}=await import('./nutrition-label.mjs');
-      const {values,serving,ambiguous}=readNutritionPanel(blocks);
+      const panel=readNutritionPanel(blocks);
       return ()=>{
-        for(const [key,value] of Object.entries(values))fields[key].value=value;
-        find('[data-serving-text]').value=serving;
-        status.textContent=ambiguous?'This label has multiple columns. Check the amounts for one serving.':
-          Object.keys(values).length?'Review the serving and nutrients, then save the food.':'No nutrient amounts could be read. Try another photo or enter the label values.';
+        const select=find('[data-facts-column]');
+        select.replaceChildren();
+        if(panel.selected<0)select.add(new Option('Choose a column',''));
+        panel.columns.forEach((col,i)=>select.add(new Option(col.label,String(i))));
+        find('[data-facts-columns]').hidden=panel.columns.length===1;
+        select.value=panel.selected<0?'':String(panel.selected);
+        function applyColumn(){
+          const col=select.value===''?null:panel.columns[Number(select.value)];
+          for(const key of Object.keys(nutrients))fields[key].value=col?.values[key]??'';
+          const unit=col?.label.replace(/^Per /i,'');
+          const sameServing=Number(select.value)===panel.selected || /^serving$/i.test(unit);
+          find('[data-serving-text]').value=sameServing?panel.serving:unit&&!col.label.startsWith('Column')?(/^\d/.test(unit)?unit:'1 '+unit):'';
+          let message='Choose the column for the portion you ate.';
+          if(col){
+            message=Object.keys(col.values).length?'Review the serving and nutrients, then save the food.':'No nutrient amounts could be read. Try another photo or enter the label values.';
+            const limits=Object.entries(col.limits).map(([key,n])=>nutrients[key].replace(/ (?:g|mg)$/,'')+' <'+n+' '+(extraNutrients[key]?.[1]||'g'));
+            if(limits.length)message+=' Label limits (no exact amount): '+limits.join(' · ')+'.';
+          }
+          status.textContent=message;
+        }
+        select.onchange=applyColumn;
+        applyColumn();
       };
     });
   };

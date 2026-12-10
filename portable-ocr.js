@@ -10,7 +10,7 @@ function inputTensor(ctx,ort) {
     channels[channel*n+i]=pixels[i*4+(2-channel)]/127.5-1;
   return new ort.Tensor('float32',channels,[1,3,height,width]);
 }
-function textBoxes(probs,width,height,limit) {
+function textBoxes(probs,width,height,limit,label=false) {
   const seen=new Uint8Array(probs.length),queue=new Int32Array(probs.length),boxes=[];
   for(let i=0;i<probs.length;i++){
     if(seen[i]||probs[i]<.3)continue;
@@ -35,7 +35,17 @@ function textBoxes(probs,width,height,limit) {
     const w=right-left+1,h=bottom-top+1;
     if(Math.min(w,h)<3)continue;
     const grow=1.6*w*h/(2*(w+h)),dx=(right+left)/2,dy=(bottom+top)/2;
-    boxes.push({x:cx+dx*u-dy*v,y:cy+dx*v+dy*u,w:w+2*grow,h:h+2*grow,angle,size});
+    const box={x:cx+dx*u-dy*v,y:cy+dx*v+dy*u,w:w+2*grow,h:h+2*grow,angle,size};
+    if(label && w<2.8*h){
+      // The shape of an isolated digit or unit is a poor guide to the text baseline.
+      let xmin=width,xmax=0,ymin=height,ymax=0;
+      for(let j=0;j<size;j++){
+        const x=queue[j]%width,y=Math.floor(queue[j]/width);
+        xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+      }
+      Object.assign(box,{x:(xmin+xmax)/2,y:(ymin+ymax)/2,w:xmax-xmin+1+2*grow,h:ymax-ymin+1+2*grow,angle:0});
+    }
+    boxes.push(box);
   }
   return boxes.sort((a,b)=>b.size-a.size).slice(0,limit);
 }
@@ -56,7 +66,7 @@ export function createPackageReader(ort,engine){
     const width=Math.max(32,Math.round(bitmap.width*scale/32)*32),height=Math.max(32,Math.round(bitmap.height*scale/32)*32);
     const ctx=canvas(width,height);ctx.drawImage(bitmap,0,0,width,height);signal.throwIfAborted();
     const input=inputTensor(ctx,ort),out=await det.run({[det.inputNames[0]]:input});input.dispose();
-    const probability=out[det.outputNames[0]],boxes=textBoxes(probability.data,width,height,layout?96:32);probability.dispose();
+    const probability=out[det.outputNames[0]],boxes=textBoxes(probability.data,width,height,layout?128:32,layout);probability.dispose();
     const lines=[];
     for(const box of boxes){
       signal.throwIfAborted();
@@ -73,7 +83,7 @@ export function createPackageReader(ort,engine){
         if(best!==0&&best!==last){line+=alphabet[best]||'';confidence+=scores[offset+best];letters++;}
         last=best;
       }
-      output.dispose();if(letters&&confidence/letters>=.55)lines.push(layout?{text:line,x:box.x,y:box.y,h:box.h}:line);
+      output.dispose();if(letters&&confidence/letters>=.55)lines.push(layout?{text:line,x:box.x,y:box.y,w:box.w,h:box.h,slope:Math.tan(box.angle)}:line);
     }
     return layout?lines:lines.join(' ');
   };

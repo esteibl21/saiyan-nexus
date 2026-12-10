@@ -2170,12 +2170,13 @@ function optionalTotals(){
  block.append(el('h2','plate-title','Daily nutrients'));
  for(const key of activeNutrients()){
   const line=el('div','rb-row rb-between');line.append(el('span','',extraNutrients[key][0]),el('strong','',nutrientTotal(rows,key)));
-  if(!rows.length){block.append(line);continue}
+  const reported=rows.filter(row=>hasNutrientAmount(row,key));
+  if(!reported.length){block.append(line);continue}
   const details=el('details','consumed-nutrient'),summary=el('summary');
   summary.append(line);details.append(summary);
-  for(const row of rows){
-    const value=row[key],reported=value!=null&&value!==''&&Number.isFinite(+value);
-    details.append(el('p','',[row.name,row.portion,reported?(row.partialNutrients?.includes(key)?'≥ ':'')+(row.estimatedNutrients?.includes(key)?'~':'')+round201(+value)+' '+extraNutrients[key][1]:'Unreported'].filter(Boolean).join(' · ')));
+  for(const row of reported){
+    const value=row[key];
+    details.append(el('p','',[row.name,row.portion,(row.partialNutrients?.includes(key)?'≥ ':'')+(row.estimatedNutrients?.includes(key)?'~':'')+round201(+value)+' '+extraNutrients[key][1]].filter(Boolean).join(' · ')));
   }
   block.append(details);
  }
@@ -2372,11 +2373,11 @@ function scannedMealDetails(food,dayKey){
  a.append(el('p','',food.portion),clock.group);
  for(const [i,key] of nutrientKeys201.entries()){
   const value=food[key],label=nutrientNames201[i];
-  a.append(el('p','',label+' · '+(value==null?'Unreported':(food.partialNutrients?.includes(key)?'≥ ':'')+fmt(value)+(i?' g':' calories'))));
+  if(hasNutrientAmount(food,key))a.append(el('p','',label+' · '+(food.partialNutrients?.includes(key)?'≥ ':'')+fmt(value)+(i?' g':' calories')));
  }
  const details=el('details');details.append(el('summary','','Nutrients'));
- for(const [key,[name]] of Object.entries(extraNutrients))details.append(el('p','',name+' · '+nutrientTotal([food],key)));
- a.append(details);
+ for(const [key,[name]] of Object.entries(extraNutrients))if(hasNutrientAmount(food,key))details.append(el('p','',name+' · '+nutrientTotal([food],key)));
+ if(details.childElementCount>1)a.append(details);
  const status=el('p');status.setAttribute('role','status');
  function commit(remove){
   const previous=S.logs[dayKey];

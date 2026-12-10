@@ -142,6 +142,7 @@ const foodPortions = (()=>{
     ["Almond butter",[2707533,"Almond butter",641,20.7,9.6,21.1,52.7,0.0,4.4,232.0,4.225,0.0],{}],
     ["Cherries",[2709231,"Cherries, raw",71.0,1.04,2.1,16.2,0.19,0.0,13.87,0.0,0.038,0.0],{}],
     ["Cantaloupe",[2709226,"Cantaloupe, raw",38.0,0.82,0.8,8.16,0.18,0.0,7.88,30.0,0.051,0.0],{}],
+    ["White cheddar popcorn|Cheese popcorn",[2708236,"Popcorn, ready-to-eat, cheese flavored",526,9.3,9.9,51.6,33.2,0,0.79,889,6.41,0],{}],
     ["Cooked green beans",[2709852,"Green beans, fresh, cooked, no added fat",42.0,2.05,3.1,7.7,0.29,0.0,2.42,121.0,0.052,0.0],{}],
     ["Lemon",[2709168,"Lemon, raw",29.0,1.1,2.8,9.32,0.3,0.0,2.5,2.0,0.039,0.0],{}],
     ["Miso|Miso paste",[2707439,"Miso",198,12.8,5.4,25.4,6.01,0.0,6.2,3728.0,1.025,0.0],{}],
@@ -184,9 +185,26 @@ const foodPortions = (()=>{
     if(!term)return [];
     return [...new Set([...lookup].filter(([alias])=>alias.includes(term)).map(([,food])=>food))];
   }
+  function referenceFood(food){
+    const name=String(food.name||'').normalize('NFKC').toLowerCase().trim();
+    const exact=byId.get(Number(food.scannerSource?.id??food.id))||lookup.get(name);
+    if(exact)return exact;
+    const unpacked=name.replace(/\s+[\d.,/⁄\s]+(?:oz|z|ounces?|g)\b(?:\s+bag)?$/,'').trim();
+    if(/^smart\s*food\s+white\s+ched{1,2}ar(?:\s+cheese)?(?:\s+popcorn)?$/.test(unpacked))return byId.get(2708236);
+    return lookup.get(unpacked);
+  }
   function completeSource(source){
-    const ref=productLibrary.match(source)||byId.get(Number(source.id))||lookup.get(String(source.name).trim().toLowerCase());
-    if(!ref||(source.basis||'g')!==ref.basis)return source;
+    const ref=productLibrary.match(source)||referenceFood(source);
+    if(!ref)return source;
+    if(source.basis==='serving' && ref.per100g){
+      // A reference zero applies to any serving, including an unweighed package.
+      const perServing={...source.perServing},estimated=new Set(source.estimatedNutrients||[]);
+      for(const key of keys){
+        if(perServing[key]==null && ref.per100g[key]===0){perServing[key]=0;estimated.add(key);}
+      }
+      return {...source,perServing,estimatedNutrients:[...estimated]};
+    }
+    if((source.basis||'g')!==ref.basis)return source;
     const per100g={...source.per100g},estimated=new Set(source.estimatedNutrients||[]);
     for(const key of keys){
       if(per100g[key]==null && ref.per100g[key]!=null){per100g[key]=ref.per100g[key];estimated.add(key);}
@@ -216,7 +234,7 @@ const foodPortions = (()=>{
     const tracked=saved||product?keys:keys.slice(5);
     const missing=tracked.filter(k=>food[k]==null || (parts?.length && food.partialNutrients?.includes(k)));
     if(!missing.length)return food;
-    const basic=byId.get(Number(food.scannerSource?.id))||lookup.get(String(food.name).trim().toLowerCase());
+    const basic=referenceFood(food);
     const ref=saved||product||basic;
     const source=food.scannerSource;
     const loggedUnit=ref?.basis==='ml'?'ml':ref?.basis==='serving'?'servings':'grams';
@@ -241,7 +259,13 @@ const foodPortions = (()=>{
       // Older single-food logs sometimes retain calories but no portion weight.
       // Estimate missing tracked nutrients from the same food's energy density.
       if(!saved&&basic?.per100g.c>0&&food.c>0)items=[{source:basic,amount:food.c/count*100/basic.per100g.c}];
-      else return food;
+      else if(ref && !parts?.length){
+        const known=ref.basis==='serving'?ref.perServing:ref.per100g;
+        const zeros=missing.filter(key=>known?.[key]===0);
+        if(!zeros.length)return food;
+        return {...food,...Object.fromEntries(zeros.map(key=>[key,0])),
+          estimatedNutrients:[...new Set([...(food.estimatedNutrients||[]),...zeros])]};
+      }else return food;
     }
     const result={...food,estimatedNutrients:[...(food.estimatedNutrients||[])],partialNutrients:[...(food.partialNutrients||[])]};
     for(const key of missing){

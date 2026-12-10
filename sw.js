@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-55078638569c';
+const release = prefix + '1.4-c1d3041d0cd7';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",

@@ -397,13 +397,13 @@ class ScannerTests(TestCase):
         d.get_by_label("Serving milliliters").fill("250")
         d.get_by_text("Nutrients per portion",exact=True).click()
         expect(d.locator("[data-tracker-values]")).to_contain_text("87.5 mg")
-        expect(d.locator("[data-tracker-values]")).to_contain_text("Unreported")
+        expect(d.locator("[data-tracker-values]").get_by_text("Alcohol",exact=True)).to_have_count(0)
         self.capture("scanner-tracked-nutrients")
         d.get_by_role("button",name="Log portion").click()
         self.page.reload()
         got=self.page.evaluate("""() => {S.trackedNutrients=Object.keys(extraNutrients);
           const foods=dailyExtraNutrients();return Object.fromEntries(S.trackedNutrients.map(k=>[k,nutrientTotal(foods,k)]));}""")
-        self.assertEqual(got,{"caffeine":"87.5 mg","sugar":"0 g","sodium":"6.25 mg","satFat":"0 g","alcohol":"— · 1 unreported"})
+        self.assertEqual(got,{"caffeine":"87.5 mg","sugar":"0 g","sodium":"6.25 mg","satFat":"0 g","alcohol":"—"})
 
     def test_packaged_seltzer_pour_and_label_abv(self):
         api=self.page.request

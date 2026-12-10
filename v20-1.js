@@ -27,15 +27,17 @@ function dailyExtraNutrients() {
   }
   return rows;
 }
+function hasNutrientAmount(row,key) {
+  const value=row[key];
+  return value!=null && value!=='' && Number.isFinite(Number(value));
+}
 function nutrientTotal(rows,key) {
-  let known=0,total=0;
-  for(const row of rows){
-    if(row[key]==null || row[key]==='' || !Number.isFinite(Number(row[key])))continue;
-    total+=Number(row[key]);known++;
-  }
-  const missing=rows.length-known,partial=rows.filter(r=>r[key]!=null&&r.partialNutrients?.includes(key)).length;
-  return (known || !missing ? (partial?'≥ ':'')+(rows.some(r=>r.estimatedNutrients?.includes(key))?'~':'')+round201(total)+' '+extraNutrients[key][1] : '—')+
-    (missing?' · '+missing+' unreported':'')+(partial?' · '+partial+' partial':'');
+  const reported=rows.filter(row=>hasNutrientAmount(row,key));
+  if(rows.length && !reported.length)return '—';
+  const total=reported.reduce((sum,row)=>sum+Number(row[key]),0);
+  const partial=reported.filter(row=>row.partialNutrients?.includes(key)).length;
+  const estimated=reported.some(row=>row.estimatedNutrients?.includes(key));
+  return (partial?'≥ ':'')+(estimated?'~':'')+round201(total)+' '+extraNutrients[key][1]+(partial?' · '+partial+' partial':'');
 }
 const nutrientNames201 = ['Calories','Protein','Fiber','Carbohydrate','Fat'];
 const category201 = () => ['shop','meals','groceries','rotation'].includes(view) ? 'groceries' :

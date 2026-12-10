@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.47
+
+- Nutrition label scans fill in amounts from the column that matches the printed serving size. Choose a different column to review another portion, such as one cup.
+- Daily nutrients and consumed meal details show available amounts across all trackers, including recorded zeros. This also applies to earlier food logs. White cheddar popcorn can use the cheese popcorn reference for caffeine and alcohol.
+
 ## Android 1.4.46
 
 - The cardio bar shows today’s step progress toward a target based on your height, body weight and fitness goal. Change step goal lets you set a higher or lower daily target and return to the calculated goal.
