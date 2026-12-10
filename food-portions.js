@@ -150,6 +150,8 @@ const foodPortions = (()=>{
     ["Cooked ground turkey|Ground turkey",[171506,"Turkey, Ground, cooked",203.0,27.37,0.0,0.0,10.4,0.0,0.0,78.0,2.669,0.0],{}],
     ["Plain low-fat yogurt|Plain yogurt",[170886,"Yogurt, plain, low fat",63.0,5.25,0.0,7.04,1.55,0.0,7.04,70.0,1.0,0.0],{}],
   ];
+  // USDA FNDDS 2708638, pepperoni pizza from a restaurant, unspecified crust.
+  data.push(['Pepperoni pizza|Triple pepperoni|Triple pepperoni pizza',[2708638,'Pizza with pepperoni, from restaurant or fast food, NS as to type of crust',282,11.7,2.3,32,11.9,0,3.26,620,5.092,0],{}]);
   const keys=['c','p','f','carb','fat','caffeine','sugar','sodium','satFat','alcohol'];
   const lookup=new Map(),byId=new Map();
   for(const [names,row,units] of data){
@@ -183,13 +185,13 @@ const foodPortions = (()=>{
     return [...new Set([...lookup].filter(([alias])=>alias.includes(term)).map(([,food])=>food))];
   }
   function completeSource(source){
-    const ref=productLibrary.match(source);
+    const ref=productLibrary.match(source)||byId.get(Number(source.id))||lookup.get(String(source.name).trim().toLowerCase());
     if(!ref||(source.basis||'g')!==ref.basis)return source;
     const per100g={...source.per100g},estimated=new Set(source.estimatedNutrients||[]);
     for(const key of keys){
       if(per100g[key]==null && ref.per100g[key]!=null){per100g[key]=ref.per100g[key];estimated.add(key);}
     }
-    return {...source,group:ref.group,per100g,abv:source.abv??ref.abv,estimatedNutrients:[...estimated]};
+    return {...source,group:ref.group??source.group,per100g,abv:source.abv??ref.abv,estimatedNutrients:[...estimated]};
   }
   function ingredient(part){
     if(part.source&&part.amount>0)return {source:completeSource(part.source),amount:part.amount,unit:part.unit};
@@ -198,18 +200,48 @@ const foodPortions = (()=>{
     if(!source||!factor||!(part.amount>0))return null;
     return {source,amount:part.amount*factor,unit:source.basis==='ml'?'ml':part.unit==='oz'?'oz':'g'};
   }
+  function savedLabel(food){
+    const source=food.scannerSource,code=String(food.barcode||'').padStart(14,'0');
+    const library=S.library11||[];
+    const exact=library.find(row=>row.scanProduct&&((source?.id!=null&&String(row.scanProduct.id)===String(source.id))||
+      (food.barcode&&row.barcode&&String(row.barcode).padStart(14,'0')===code)));
+    if(exact)return completeSource(exact.scanProduct);
+    const name=food.name?.trim().toLowerCase();
+    const labels=library.filter(row=>row.scanProduct?.labelScan&&row.name?.trim().toLowerCase()===name);
+    return labels.length===1?completeSource(labels[0].scanProduct):null;
+  }
   function enrich(food,parts,count=1){
-    const tracked=productLibrary.match(food)?keys:keys.slice(5);
+    if(keys.every(k=>food[k]!=null)&&!food.partialNutrients?.length)return food;
+    const saved=savedLabel(food),product=productLibrary.match(food);
+    const tracked=saved||product?keys:keys.slice(5);
     const missing=tracked.filter(k=>food[k]==null || (parts?.length && food.partialNutrients?.includes(k)));
     if(!missing.length)return food;
-    const ref=productLibrary.match(food)||byId.get(Number(food.scannerSource?.id));
-    const amount=ref?.basis==='ml'?food.scannerSource?.ml:food.scannerSource?.grams;
-    let items=ref && amount>0 ? [{source:ref,amount}] : parts?.map(ingredient)||[];
+    const basic=byId.get(Number(food.scannerSource?.id))||lookup.get(String(food.name).trim().toLowerCase());
+    const ref=saved||product||basic;
+    const source=food.scannerSource;
+    const loggedUnit=ref?.basis==='ml'?'ml':ref?.basis==='serving'?'servings':'grams';
+    let amount=source?.[loggedUnit];
+    const portionText=String(food.portionPerServing||food.portion||'').trim();
+    const measured=portionText.match(/^(?:1 (?:serving|package) · )?(\d+(?:\.\d+)?)\s*(?:US\s+)?(fl oz|ml|g|oz|cups?)\b/i);
+    if(ref&&!(amount>0)){
+      if(measured){
+        const unit=measured[2].toLowerCase().replace(/^cup$/,'cups');
+        const factors=ref.basis==='ml'?{ml:1,'fl oz':29.5735295625}:ref.basis==='serving'?{}:{g:1,oz:28.349523125};
+        const factor=ref.units?.[unit]||factors[unit];
+        if(factor)amount=Number(measured[1])*factor;
+      }
+      if(!(amount>0)&&saved){
+        const servings=/^(\d+(?:\.\d+)?)\s*(?:servings?\b|[×x]\s*1$)/i.exec(portionText);
+        const size=saved.basis==='serving'?1:saved.servingMl||saved.servingGrams;
+        if(size && (servings||portionText===saved.portionLabel))amount=size*(servings?Number(servings[1]):1);
+      }
+    }
+    let items=ref&&amount>0?[{source:ref,amount}]:parts?.map(ingredient)||[];
     if(!items.some(Boolean)){
-      const portion=String(food.portionPerServing||food.portion||'').match(/^(?:1 (?:serving|package) · )?(\d+(?:\.\d+)?)\s*(?:US\s+)?(fl oz|ml|g|oz|cups?)\b/i);
-      const single=portion&&ingredient({name:food.name,amount:Number(portion[1]),unit:portion[2].toLowerCase().replace(/^cup$/,'cups')});
-      if(!single)return food;
-      items=[single];
+      // Older single-food logs sometimes retain calories but no portion weight.
+      // Estimate missing tracked nutrients from the same food's energy density.
+      if(!saved&&basic?.per100g.c>0&&food.c>0)items=[{source:basic,amount:food.c/count*100/basic.per100g.c}];
+      else return food;
     }
     const result={...food,estimatedNutrients:[...(food.estimatedNutrients||[])],partialNutrients:[...(food.partialNutrients||[])]};
     for(const key of missing){
@@ -225,7 +257,7 @@ const foodPortions = (()=>{
       if(food[key]!=null && incomplete)continue;
       result.partialNutrients=result.partialNutrients.filter(k=>k!==key);
       result[key]=Math.round(known.reduce((sum,value)=>sum+value,0)*count*100)/100;
-      if(!result.estimatedNutrients.includes(key))result.estimatedNutrients.push(key);
+      if((!saved||items[0]?.source!==saved||saved.estimatedNutrients?.includes(key))&&!result.estimatedNutrients.includes(key))result.estimatedNutrients.push(key);
       if(incomplete)result.partialNutrients.push(key);
     }
     return result;

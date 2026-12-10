@@ -6,6 +6,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     <div class="scan-modes" aria-label="Scan method">
       <button type="button" data-mode="photo">Food photo</button>
       <button type="button" data-mode="ingredients">Build a plate</button>
+      <button type="button" data-mode="label">Nutrition label</button>
       <button type="button" data-mode="barcode">Barcode</button>
       <button type="button" data-mode="search">Food search</button>
       <button type="button" data-mode="restaurants">Restaurants</button>
@@ -29,6 +30,12 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <label><span data-correct-label>Identify food by name</span><input type="search" data-correct-query placeholder="e.g. turkey breast" maxlength="100"></label>
       <button type="button" data-correct-search>Find food</button>
       <button type="button" data-browse-sauces>Sauces &amp; condiments</button>
+    </div>
+    <div data-pane="label" hidden>
+      <div class="scan-files"><label>Take label photo<input data-label-camera type="file" accept="image/*" capture="environment"></label>
+      <label>Upload label photo<input data-label-upload type="file" accept="image/*"></label></div>
+      <small>Photograph the Nutrition Facts panel. Review the amounts for one serving.</small>
+      <img data-facts-preview hidden alt="Your nutrition label">
     </div>
     <div data-pane="barcode" hidden>
       <div class="barcode-view" hidden><video data-barcode-video playsinline muted aria-label="Live barcode camera"></video><span aria-hidden="true"></span></div>
@@ -84,7 +91,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
         </details>
       </div>
 
-      <label>Food name on label<input name="name" required></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
+      <label>Food name on label<input name="name" required></label>
+      <label data-facts-serving hidden>Serving size on label<input data-serving-text maxlength="120" placeholder="e.g. 1 bar (40 g)"></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
         `<label>${name}<input name="${key}" type="number" min="0" step="any" placeholder="Unreported"></label>`).join('')}</div></details>
       <label data-attach-label hidden>Attach food photo<input type="file" accept="image/*" data-label-photo></label>
       <button type="button" data-use-label hidden>Use this serving</button>
@@ -179,14 +187,17 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   }
   const productButton=find('[data-save-product]');
   const savedProduct=barcode=>(S.library11||[]).find(f=>barcode && f.barcode && f.barcode.padStart(14,'0')===barcode.padStart(14,'0') && f.scanProduct);
+  function storedProduct(food){
+    return food?.barcode?savedProduct(food.barcode):food?.labelScan?(S.library11||[]).find(row=>row.scanProduct?.labelScan&&row.scanProduct.id===food.id):null;
+  }
   function showProductAction(){
-    productButton.hidden=!selected?.barcode;
-    productButton.disabled=!!savedProduct(selected?.barcode)&&!productEdited;
-    productButton.textContent=productButton.disabled?'Saved in food library':savedProduct(selected?.barcode)?'Update saved product':'Save product to library';
-    fields.library.closest('label').hidden=!!selected?.barcode;
+    productButton.hidden=!selected?.barcode&&!selected?.labelScan;
+    productButton.disabled=!!storedProduct(selected)&&!productEdited;
+    productButton.textContent=productButton.disabled?'Saved in food library':storedProduct(selected)?'Update saved product':selected?.labelScan?'Save food to library':'Save product to library';
+    fields.library.closest('label').hidden=!!selected?.barcode||!!selected?.labelScan;
   }
   function clearMatch() {
-    productButton.hidden=true;
+    productButton.hidden=true;find('[data-facts-serving]').hidden=true;
     find('[data-scan-picture]').removeAttribute('data-food');
     submit.disabled=false;addToMeal.hidden=true;find('[data-log-time]').hidden=true;
     form.hidden=true;manual.hidden=false;changeFood.hidden=true;picker.hidden=true;useLabel.hidden=true;find('[data-attach-label]').hidden=true;
@@ -200,7 +211,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     previewURL=null; photo=null;
     find('[data-attach-label]').querySelector('img')?.remove();
     find('[data-label-photo]').value='';
-    const img=find('[data-photo]');img.removeAttribute('src');img.hidden=true;
+    for(const img of dialog.querySelectorAll('[data-photo],[data-facts-preview]')){img.removeAttribute('src');img.hidden=true;}
   }
 
   function cancel() { request?.abort(); request = null; }
@@ -220,6 +231,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if(mode==='ingredients')drawPlate();
     if(mode==='barcode')camera.start();
     if(mode==='restaurants')browseMenu();
+    if(mode==='label')openLabelDraft();
   }
   for (const tab of dialog.querySelectorAll('[data-mode]')) tab.onclick = () => method(tab.dataset.mode);
 
@@ -310,6 +322,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-draft]').hidden=true;
     submit.textContent=adding?(editing>=0?'Save ingredient':mode==='ingredients'?'Add ingredient':'Add to meal'):options.onChoose?'Use this portion in meal':food.plateIngredients?'Log plate':'Log portion';find('[data-save-status]').textContent='';
     portionControls('full');displayPortion();portion();results.replaceChildren();
+    find('[data-facts-serving]').hidden=true;
     const needsLabel=food.brand && Object.values(food.basis==='serving'?food.perServing:food.per100g).every(value=>value==null);
     status.textContent=needsLabel?'Nutrition values are unavailable for this item. Enter the values from the restaurant to log it.':'';
     find('.scan-edit').open=!!needsLabel;
@@ -344,6 +357,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-attach-label]').querySelector('img')?.remove();find('[data-attach-label]').append(preview);
   }
   useLabel.onclick=()=>{
+    if(mode==='label'){if(!form.dataset.busy)useScannedLabel();return;}
     const name=fields.name.value.trim();
     if(!name){fields.name.focus();return;}
     if(!(servingAmount>0)||!form.reportValidity())return;
@@ -357,7 +371,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   grams.oninput=()=>{servingAmount=grams.valueAsNumber*multiplier();portion();};
   massUnit.onchange=()=>{const units=S.units16??={water:'L',length:'in',weight:'lb'};
     if(volumeUnit(massUnit.value))units.drinkPortion=massUnit.value;else if(massUnit.value!=='servings')units.portion=massUnit.value;save();displayPortion();portion();};
-  function labelEdited(){if(selected?.barcode){productEdited=true;showProductAction();}}
+  function labelEdited(){if(selected?.barcode||selected?.labelScan){productEdited=true;showProductAction();}}
   fields.name.oninput=()=>{if(selected){labelEdited();summary();}};
   for(const key of Object.keys(nutrients))fields[key].oninput=()=>{
     if(selected&&servingAmount>0){
@@ -423,7 +437,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       let local=category?catalog.browseDrinks(category,rules):drinks?catalog.searchDrinks(query):catalog.searchMenu(query,'','','',hasNeeds?300:12);
       const saved=(S.library11||[]).filter(f=>f.scanProduct && (!drinks||(f.scanProduct.basis==='ml'&&f.scanProduct.group!=='condiment')) && (category?fitsCategory(f.scanProduct):f.name.toLowerCase().includes(query.toLowerCase()))).map(f=>f.scanProduct);
       const products=category?productLibrary.drinks().filter(fitsCategory):productLibrary.search(query,drinks);
-      const featured=[...saved,...products].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.servingMl||f.servingGrams||100)));
+      const featured=[...saved,...products].filter(f=>!hasNeeds||macroFilter.matches(scannerValues14(f,f.basis==='serving'?1:f.servingMl||f.servingGrams||100)));
       if(mode==='ingredients')local=[...foodPortions.search(query),...local];
       if(mode==='search'&&(query||hasNeeds))local=[...(query?foodPortions.search(query):[]),...foodPortions.searchMeals(query),...local];
       if(hasNeeds)local=local.filter(f=>macroFilter.matches(scannerValues14(f,f.basis==='serving'?1:f.servingGrams||f.servingMl||100))).slice(0,12);
@@ -605,15 +619,15 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if(mode==='search'){query.focus();query.select();}
   };
   async function storeProduct(){
-    const prior=savedProduct(selected.barcode);
+    const prior=storedProduct(selected);
     if(prior&&!productEdited)return prior;
     const product={...selected,name:fields.name.value.trim()};
-    if(!Object.values(product.per100g||{}).some(Number.isFinite))throw Error('Enter at least one nutrition value from the package.');
+    if(!Object.values((product.basis==='serving'?product.perServing:product.per100g)||{}).some(Number.isFinite))throw Error('Enter at least one nutrition value from the package.');
     const size=product.servingMl||product.servingGrams||fullAmount;
     const entry={...prior,id:prior?.id||uid(),name:product.name,barcode:product.barcode,scanProduct:product,slot:'any',
       ...scannerValues14(product,size),estimatedNutrients:product.estimatedNutrients,
-      scannerSource:{id:product.id,name:product.source,[product.basis==='ml'?'ml':'grams']:size},
-      portion:size+(product.basis==='ml'?' mL':' g'),imageUrl:product.imageUrl};
+      scannerSource:{id:product.id,name:product.source,[product.basis==='serving'?'servings':product.basis==='ml'?'ml':'grams']:size},
+      portion:product.portionLabel||size+(product.basis==='ml'?' mL':' g'),imageUrl:product.imageUrl};
     if(photo&&!prior?.foodPhoto201){await saveFoodPhoto201(entry.id,photo);product.foodPhoto201=entry.foodPhoto201=entry.id;}
     const previous=S.library11;
     S.library11=prior?previous.map(row=>row===prior?entry:row):[...(previous||[]),entry];
@@ -624,8 +638,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     }
     productEdited=false;return entry;
   }
-  async function rememberBarcode(){
-    if(!selected?.barcode)return true;
+  async function rememberProduct(){
     dialog.inert=true;form.dataset.busy='1';
     try{
       const saved=await storeProduct();
@@ -636,7 +649,11 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   }
   productButton.onclick=async()=>{
     if(!form.reportValidity()||!fields.name.value.trim()||form.dataset.busy)return;
-    if(await rememberBarcode())find('[data-save-status]').textContent='Saved to your food library.';
+    form.dataset.busy='1';
+    try{
+      if(mode==='label'&&!selected && !await useScannedLabel())return;
+      if(await rememberProduct())find('[data-save-status]').textContent='Saved to your food library.';
+    }finally{delete form.dataset.busy;}
   };
   function lookup(value, signal) {
     if (!validBarcode201(value)) throw Error('Enter a valid barcode or scan the package.');
@@ -672,6 +689,41 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   code.onkeydown = event => {if(event.key==='Enter')readBarcode();};
   code.oninput=()=>{camera.stop();releasePhoto();changed();};
 
+  function openLabelDraft(){
+    clearMatch();results.replaceChildren();form.hidden=false;manual.hidden=true;
+    find('[data-amount-controls]').hidden=true;find('[data-destination]').hidden=true;
+    find('[data-serving-text]').value='';find('[data-facts-serving]').hidden=false;
+    grams.value='1';useLabel.hidden=false;submit.hidden=true;
+    productButton.hidden=false;productButton.disabled=false;productButton.textContent='Save food to library';
+  }
+  async function useScannedLabel(){
+    cancel();
+    const name=fields.name.value.trim(),portion=find('[data-serving-text]').value.trim();
+    if(!name||!form.reportValidity()){fields.name.focus();return false;}
+    const values=Object.fromEntries(Object.keys(nutrients).map(k=>[k,fields[k].value===''?null:fields[k].valueAsNumber]));
+    if(!Object.values(values).some(Number.isFinite)){find('[data-save-status]').textContent='Enter at least one nutrient amount from the label.';return false;}
+    const {labelSource}=await import('./nutrition-label.mjs');
+    if(!dialog.isConnected||mode!=='label')return false;
+    choose(labelSource(uid(),name,portion||'1 serving',values));return true;
+  }
+  for(const input of dialog.querySelectorAll('[data-label-camera],[data-label-upload]'))input.onchange=()=>{
+    const file=input.files[0];input.value='';if(!file)return;
+    const name=fields.name.value;
+    releasePhoto();openLabelDraft();fields.name.value=name;photo=file;
+    const preview=find('[data-facts-preview]');preview.src=previewURL=URL.createObjectURL(file);preview.hidden=false;
+    run('Reading the nutrition label…',async signal=>{
+      const jpg=await compactPhoto201(file,1600),blob=await (await fetch(jpg)).blob();
+      const {blocks}=await api('nutrition-label',signal,{method:'POST',body:blob});
+      const {readNutritionPanel}=await import('./nutrition-label.mjs');
+      const {values,serving,ambiguous}=readNutritionPanel(blocks);
+      return ()=>{
+        for(const [key,value] of Object.entries(values))fields[key].value=value;
+        find('[data-serving-text]').value=serving;
+        status.textContent=ambiguous?'This label has multiple columns. Check the amounts for one serving.':
+          Object.keys(values).length?'Review the serving and nutrients, then save the food.':'No nutrient amounts could be read. Try another photo or enter the label values.';
+      };
+    });
+  };
   function analyze(file){
     run('Reading the food and its nutrition…', async signal => {
       let barcode;
@@ -713,7 +765,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-correct-food]').hidden=false;analyze(photo);
   };
   // Once the user starts correcting a result, a late response must not overwrite it.
-  form.addEventListener('input',event=>{if(selected&&event.target.name in nutrients)summary();if(request){cancel();status.textContent='Review your entry before logging.';}});
+  form.addEventListener('input',event=>{if(selected&&event.target.name in nutrients)summary();if(request&&!(mode==='label'&&event.target===fields.name)){cancel();status.textContent='Review your entry before logging.';}});
   function loadRecipe(recipe){
     find('[data-plate-name]').value=recipe.name;
     for(const part of recipeParts201(recipe)){
@@ -753,7 +805,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if (!Object.values(nutrientValues).some(v=>v!==null)) {saveStatus.textContent='Enter nutrition values first.';return;}
     if (selected && (!grams.value || !grams.validity.valid)) {grams.focus();return;}
     if(!fields.name.value.trim()){fields.name.focus();return;}
-    if(selected.barcode && !await rememberBarcode())return;
+    if(selected.barcode && !await rememberProduct())return;
     const id=uid(),slot=fields.time.value,now=new Date();
     const clock=slot==='now'?String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'):
       slot==='custom'?customClock.read():fields.time.selectedOptions[0].textContent;
@@ -785,7 +837,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     const day=slot==='now'?chamberProgramDate(now):{week:+fields.week.value,day:+fields.day.value};
     const destination=Math.max(1,day.week)+'-'+day.day;
     if(slot==='now')food.consumedAt=now.getTime();
-    const replace=!fields.replace.disabled&&fields.replace.checked, library=fields.library.checked&&!selected.barcode;
+    const replace=!fields.replace.disabled&&fields.replace.checked, library=fields.library.checked&&!selected.barcode&&!selected.labelScan;
     form.dataset.busy='1';submit.disabled=addToMeal.disabled=true;
     find('[data-close17]').disabled=true; cancel();
     try {

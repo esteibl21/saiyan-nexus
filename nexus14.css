@@ -616,7 +616,7 @@ body[data-hud-art=off] #rb-dialog .studio-head { background: linear-gradient(120
 }
 .console[data-page=training] > .framed-portrait .chamber-readouts { right: 4px; }
 .food-scanner [hidden] { display: none!important; }
-.food-scanner [data-photo] { display: block; max-width: 100%; max-height: 135px; margin: 8px auto; object-fit: contain; }
+.food-scanner :is([data-photo],[data-facts-preview]) { display: block; max-width: 100%; max-height: 135px; margin: 8px auto; object-fit: contain; }
 .food-scanner .scan-modes { display: flex; gap: 4px; margin: 10px 0; }
 .food-scanner .scan-modes button { flex: 1; }
 body.rb-mode .food-scanner .scan-modes button[aria-pressed=true] {
@@ -1269,3 +1269,10 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .console > .account-shortcuts {grid-template-columns:repeat(3,minmax(0,1fr))}
 .console > .account-shortcuts button {padding-inline:4px;min-height:44px;min-width:0}
 .appearance-controls .simplified-customization[hidden] {display:none!important}
+
+.cardio-step-goal{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:.65rem;padding:0 0 .35rem}
+.cardio-step-goal small{white-space:nowrap;margin:0}
+.cardio-step-goal progress{min-width:0;flex:1;height:6px;border:0;border-radius:8px;overflow:hidden;background:#646d76;accent-color:#f5b64a}
+.cardio-step-goal progress::-webkit-progress-bar{background:#646d76}
+.cardio-step-goal progress::-webkit-progress-value{background:#f5b64a}
+.cardio-home-button::after,.exercise-cardio-summary.cardio-glance::after{grid-column:5;grid-row:1}

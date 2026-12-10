@@ -66,7 +66,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                 if len(query)>100 or (not minimum and len(query)<2):
                     raise ScanError(400, "Enter a food name between 2 and 100 characters.")
                 return self.reply(200, {"foods": search(query, params.get("group",[None])[0],minimum,params.get("category",[None])[0]), "total":len(catalog())+len(products().rows)})
-            if path == "api/recognize" and self.command == "POST":
+            if path in ("api/recognize","api/nutrition-label") and self.command == "POST":
                 if self.headers.get_content_type() not in {"image/jpeg", "image/png", "image/webp"}:
                     raise ScanError(415, "Choose a JPEG, PNG or WebP photo.")
                 length = self.headers.get("Content-Length", "")
@@ -77,7 +77,7 @@ class AppHandler(SimpleHTTPRequestHandler):
                 try:
                     self.connection.settimeout(15)
                     content = self.rfile.read(int(length))
-                    return self.reply(200, recognize(content))
+                    return self.reply(200, recognize(content, label_only=path == "api/nutrition-label"))
                 finally:
                     photo_slots.release()
             raise ScanError(404, "Unknown scanner endpoint.")

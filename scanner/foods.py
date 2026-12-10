@@ -230,7 +230,7 @@ def text_reader():
     return RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
 
 
-def recognize(content):
+def recognize(content, label_only=False):
     import numpy as np
     from PIL import Image, ImageOps
     try:
@@ -242,6 +242,15 @@ def recognize(content):
             with _model_lock:
                 # RapidOCR's ndarray input expects OpenCV BGR channel order.
                 text, _ = text_reader()(np.asarray(image)[:,:,::-1].copy())
+            if label_only:
+                blocks = []
+                for bounds, value, confidence in text or []:
+                    if confidence < .55:
+                        continue
+                    xs, ys = zip(*bounds)
+                    blocks.append({"text": value, "x": float(sum(xs)/4), "y": float(sum(ys)/4),
+                                   "h": float(max(ys)-min(ys))})
+                return {"blocks": blocks}
             lines = [line[1] for line in text or [] if line[2]>=.55]
             match, options, branded = products().match_text(lines) if lines else (None, [], False)
             drink = re.search(r"\b(?:beer|lager|wine|whisk(?:e)?y|vodka|tequila|rum|cider|coffee|tea|cola|juice|lemonade|energy drink|sports drink|seltzer)\b", " ".join(lines), re.I)

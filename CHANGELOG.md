@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.46
+
+- The cardio bar shows today’s step progress toward a target based on your height, body weight and fitness goal. Change step goal lets you set a higher or lower daily target and return to the calculated goal.
+
+- Scan or upload a Nutrition Facts panel, name the food and review its serving, macros and tracked nutrients. Save it to the food library without a barcode or log a portion when eaten.
+- Daily nutrients can recover missing amounts from saved labels, matching product references and measured ingredients. Older consumed entries benefit too. Reference estimates are marked with ~.
+
 ## Android 1.4.45
 
 - The selected program week stays in place when Today opens, the app restarts, or the weekday changes.

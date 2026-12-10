@@ -194,6 +194,10 @@ window.ChamberCardio = (() => {
       }
       return rows;
     }
+    function walkingStepLength(){
+      const height=Number(S.profile14?.height);
+      return height>=120&&height<=230?height*.00415:.75;
+    }
     function activityInRange(source,since,now,phoneSteps){
       const rows=source.filter(r=>endOf(r)>since&&r.start<now&&r.minutes>0);
       // Partition overlapping intervals so a watch import and a live recording
@@ -203,8 +207,7 @@ window.ChamberCardio = (() => {
       const bounds=[...new Set(rows.flatMap(r=>[Math.max(since,r.start),Math.min(now,endOf(r))]))].sort((a,b)=>a-b);
       let calories=0,steps=0,heartSum=0,heartTime=0,hasCalories=false,hasSteps=false,estimated=false;
       let coveredSteps=0,meters=0;
-      const height=Number(S.profile14?.height);
-      const stepLength=height>=120&&height<=230?height*.00415:.75;
+      const stepLength=walkingStepLength();
       for(let i=1;i<bounds.length;i++){
         const from=bounds[i-1],to=bounds[i],minutes=(to-from)/60000;
         const active=rows.filter(r=>r.start<to && endOf(r)>from);
@@ -307,6 +310,38 @@ window.ChamberCardio = (() => {
         return {date,...dayActivity(rows,date.getTime(),Math.min(now,end.getTime()),Number.isFinite(steps)?steps:null,checks.get(+date)||[])};
       });
     }
+    function suggestedStepTarget(){
+      const profile=S.profile14||{};
+      const goal=Array.isArray(profile.goals)&&profile.goals.length?setupNutritionGoal(profile.goals):profile.goal;
+      const kcal={'Muscle gain':180,Strength:180,'Body recomposition':230,'Fat loss':250}[goal]||205;
+      const kg=Number(weightLb())*.45359237;
+      const steps=kcal*1000/(.5*(kg>0?kg:75)*walkingStepLength());
+      return Math.max(3000,Math.min(12000,Math.round(steps/250)*250));
+    }
+    function dailyStepTarget(){
+      return Number.isSafeInteger(S.dailyStepGoal)&&S.dailyStepGoal>0?S.dailyStepGoal:suggestedStepTarget();
+    }
+    function editStepGoal(onSaved){
+      const {d,area}=modal('Daily step goal');
+      const form=el('form','cardio-form'),input=el('input'),status=statusNode();
+      input.type='number';input.inputMode='numeric';input.min=1;input.step=1;input.required=true;input.value=dailyStepTarget();
+      function apply(value){
+        const previous=S.dailyStepGoal;
+        if(value==null)delete S.dailyStepGoal;else S.dailyStepGoal=value;
+        if(!save()){S.dailyStepGoal=previous;status.textContent='Could not save the daily step goal.';return;}
+        d.close();onSaved();
+      }
+      const submit=el('button','nx-gold','Save step goal');submit.type='submit';
+      form.onsubmit=e=>{
+        e.preventDefault();if(!form.reportValidity())return;
+        if(!Number.isSafeInteger(input.valueAsNumber)){status.textContent='Enter a whole number of steps.';return;}
+        apply(input.valueAsNumber);
+      };
+      const automatic=btn('Use calculated goal',()=>apply(null));automatic.type='button';
+      form.append(field('Daily steps',input),submit,automatic,status);
+      area.append(el('p','rb-note','Calculated goal · '+number(suggestedStepTarget())+' steps per day. Choose a higher or lower number, or use the calculated goal as your plan changes.'),form);
+      input.focus();input.select();
+    }
     function activityStrip(host,heading,subheading,onUpdate){
       host.classList.add('cardio-glance');
       const title=el('span','cardio-glance-title'),sub=el('small','',subheading);
@@ -316,8 +351,14 @@ window.ChamberCardio = (() => {
         cell.append(value,document.createTextNode(' '),caption);host.append(cell);return {cell,value,caption};
       }
       const step=metric('steps today'),energy=metric('Burned calories'),pulse=metric('Avg. heart rate');
+      const goalRow=el('span','cardio-step-goal'),goalLabel=el('small'),track=el('progress');
+      track.setAttribute('aria-label','Daily step goal');goalRow.append(goalLabel,track);host.append(goalRow);
       function update(){
-        const stats=dailyActivity();
+        const stats=dailyActivity(),goal=dailyStepTarget();
+        goalLabel.textContent='Daily step goal · '+number(goal);
+        track.max=goal;track.value=Math.min(goal,stats.steps??0);
+        track.setAttribute('aria-valuetext',stats.steps==null?'Steps unavailable, goal '+number(goal):number(stats.steps)+' of '+number(goal)+' steps');
+
         step.caption.textContent=stats.workoutSteps?'workout steps':'steps today';
         step.value.textContent=stats.steps==null?'—':number(stats.steps);
         energy.value.textContent=stats.calories==null?'—':(stats.estimated?'~':'')+number(stats.calories);
@@ -339,12 +380,17 @@ window.ChamberCardio = (() => {
       const action=btn('',()=>{const state=readings('phoneSteps');ChamberNative.setPhoneSteps(!state.enabled);});
       const lifetime=el('strong','step-lifetime'),totals=el('div','phone-step-totals');
       const todayGroup=el('div'),lifetimeGroup=el('div');
+      const goalText=el('p','rb-note');
       todayGroup.append(heading,value);
       lifetimeGroup.append(el('h2','plate-title','Lifetime steps'),lifetime);
-      totals.append(todayGroup,lifetimeGroup);c.append(totals,info,action);
+      totals.append(todayGroup,lifetimeGroup);c.append(totals,goalText,info,action);
       if(window.ChamberNative?.phoneSteps)c.append(el('small','rb-note','Daily steps use this phone. Watch steps appear in the workout details.'));
       watchVisible(c,()=>{
         const st=readings('phoneSteps');
+        const height=Number(S.profile14?.height),hasWeight=Number(weightLb())>0;
+        goalText.textContent=S.dailyStepGoal?'Custom goal · '+number(dailyStepTarget())+' steps per day.':'Daily goal · '+number(dailyStepTarget())+' steps. Your plan goal sets a walking calorie target. Weight and estimated step length convert it to steps.'+
+          (hasWeight?'':' Until you enter a weight, the estimate uses 75 kg.')+
+          (height>=120&&height<=230?'':' Until you enter a height, the estimate uses a 0.75 m step.');
         value.textContent=Number.isFinite(st.today)&&(st.supported||st.today>0)?number(stepsSinceReset(st.today,Date.now())):'—';
         lifetime.textContent=Number.isFinite(st.total)&&(st.supported||st.total>0)?number(st.total):'—';
         action.hidden=!st.supported;action.textContent=st.enabled?'Turn off':'Start tracking';
@@ -616,7 +662,7 @@ window.ChamberCardio = (() => {
           }catch(error){feedback.textContent=error.message;}
         }));
       }
-      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo,btn('Add burned calories',addBurnedCalories));
+      const footer=el('div','exercise-cardio-footer');footer.append(feedback,undo,btn('Add burned calories',addBurnedCalories),btn('Change step goal',()=>editStepGoal(glance.update)));
       if(openHistory)footer.append(btn('Cardio history',openHistory));
       controls.append(burn,quick,actions,entries,footer);details.append(summary,controls);panel.append(details);
       details.ontoggle=()=>{if(details.open)update();else actions.replaceChildren();};
@@ -661,9 +707,9 @@ window.ChamberCardio = (() => {
       const c=card('Cardio & sports',true);
       c.append(el('h2','plate-title','Cardio & sports'));
       const today=el('div','exercise-cardio-summary');
-      activityStrip(today,'Today','');c.append(today);
+      const glance=activityStrip(today,'Today','');c.append(today);
       const actions=el('div','cardio-actions');
-      actions.append(btn('Log activity',()=>edit(null),'nx-gold'),btn('Add burned calories',addBurnedCalories));
+      actions.append(btn('Log activity',()=>edit(null),'nx-gold'),btn('Add burned calories',addBurnedCalories),btn('Change step goal',()=>editStepGoal(glance.update)));
       if(nativeStatus()!=='unavailable')actions.append(btn(nativeStatus()==='connected'?'Import watch workout':'Connect watch or phone',()=>chooseWatch(null)));
       c.append(actions,recordingPanel(null,refresh));
       if(nativeStatus()==='connected')c.append(el('small','watch-sync-status',syncMessage||'Watch sync on · Health Connect'));

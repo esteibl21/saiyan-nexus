@@ -164,14 +164,18 @@ async function rankIngredients(ort,bitmap){
     }finally{output.dispose();}
   }finally{tensor.dispose();}
 }
+async function textEngine(){
+  const ort=await import(new URL('ort.wasm.min.mjs',engine));
+  ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=engine.href;
+  packageReader??=(await import('./portable-ocr.js')).createPackageReader(ort,engine);
+  return {ort,read:packageReader};
+}
 async function recognize(blob,data,signal){
   signal.throwIfAborted();
   const bitmap=await createImageBitmap(blob);
   try {
-    const ort=await import(new URL('ort.wasm.min.mjs',engine));
-    ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=engine.href;
-    packageReader??=(await import('./portable-ocr.js')).createPackageReader(ort,engine);
-    const text=await packageReader(bitmap,signal);
+    const {ort,read}=await textEngine();
+    const text=await read(bitmap,signal);
     signal.throwIfAborted();
     const branded=packageMatches(text,data);
     const drink=text.match(/\b(?:beer|lager|wine|whisk(?:e)?y|vodka|tequila|rum|cider|coffee|tea|cola|juice|lemonade|energy drink|sports drink|seltzer)\b/i);
@@ -205,6 +209,11 @@ async function recognize(blob,data,signal){
   } finally {bitmap.close();}
 }
 export async function scannerRequest(path,signal,body){
+  if(path==='nutrition-label'){
+    const bitmap=await createImageBitmap(body);
+    try{return {blocks:await (await textEngine()).read(bitmap,signal,true)};}
+    finally{bitmap.close();}
+  }
   const data=await catalog();signal.throwIfAborted();
   if(path.startsWith('barcode/'))return product(path.slice(8),data,signal);
   const q=new URLSearchParams(path.split('?')[1]);

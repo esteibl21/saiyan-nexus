@@ -90,6 +90,18 @@ const productLibrary=(()=>{
       source:'USDA Branded Foods · U.S. beverage reference',photo,aliases};
     index(drink);
   }
+  // U.S. label variants in the shipped USDA branded catalog. The standard
+  // Cool Blue and peanut butter bar have no caffeinated or alcoholic ingredients.
+  // Regular Mtn Dew lists 54 mg caffeine per 12 fl oz can.
+  for(const [id,barcode,name,alias,category,basis,size,values] of [
+    [1458977,'00052000324815','Gatorade Thirst Quencher Cool Blue Sports Drink 20 Fluid Ounce Plastic Bottle','Gatorade Thirst Quencher Cool Blue','Sports drink','ml',600,[23,0,0,5.98,0,0,5.68,44,0,0]],
+    [2507688,'722252120083','Clif Bar · Crunchy Peanut Butter Energy Bar','Clif Bar Crunchy Peanut Butter Energy Bars','Energy bar','g',68,[382,16.18,7.4,58.82,11.76,0,25,338,1.47,0]],
+    [1457705,'00012000000850','Mtn Dew Soda 12 Fluid Ounce Can','Mtn Dew Soda 12 Fluid Ounce Aluminum Can','Soda','ml',360,[47,0,0,12.78,0,54*100/360,12.78,17,0,0]]
+  ]){
+    index({id,barcode,name,aliases:[alias],category,basis,group:basis==='ml'?'drink':'food',
+      [basis==='ml'?'servingMl':'servingGrams']:size,source:'USDA Branded Foods · FDC '+id,
+      estimatedNutrients:['caffeine','alcohol'],per100g:Object.fromEntries(keys.map((k,i)=>[k,values[i]]))});
+  }
   const packageAbv={'White Claw Mango':5,'Heineken Original':5};
   const spoons={5:'1 tsp',15:'1 tbsp',30:'2 tbsp'};
   for(const [id,barcode,name,alias,category,group,photo,basis,size,values] of packaged){
@@ -106,12 +118,13 @@ const productLibrary=(()=>{
 
   function match(food){
     const barcode=food.barcode||food.scannerSource?.barcode;
-    if(barcode)return byCode.get(String(barcode).padStart(14,'0'));
+    const exact=barcode&&byCode.get(String(barcode).padStart(14,'0'));
+    if(exact)return exact;
     return byId.get(String(food.scannerSource?.id??food.id))||byName.get(normalize(food.name));
   }
   function search(query,drinksOnly=false){
     const q=normalize(query);
-    return q?products.filter(d=>(!drinksOnly||d.group!=='condiment')&&[d.name,d.category,...d.aliases].some(text=>normalize(text).includes(q))):[];
+    return q?products.filter(d=>(!drinksOnly||d.group==='drink'||d.group==='alcohol')&&[d.name,d.category,...d.aliases].some(text=>normalize(text).includes(q))):[];
   }
   const menuPhotos={
     'mcdonalds big mac':'big-mac','mcdonalds world famous fries':'mcd-fries','mcdonalds mcchicken':'mcchicken',
@@ -225,5 +238,5 @@ const productLibrary=(()=>{
     if(slug)return 'meal-art/product-'+slug+'.webp';
     return typeof food.imageUrl==='string'&&/^https:\/\/images\.openfoodfacts\.org\//.test(food.imageUrl)?food.imageUrl:null;
   }
-  return {match,search,picture,drinks:()=>products.filter(p=>p.group!=='condiment')};
+  return {match,search,picture,drinks:()=>products.filter(p=>p.group==='drink'||p.group==='alcohol')};
 })();

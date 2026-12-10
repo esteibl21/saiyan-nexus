@@ -2189,6 +2189,94 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("dailyExtraNutrients().map(f=>[f.caffeine,f.sodium,f.sugar,f.alcohol])"),[[35,12.5,6,0]])
         self.errors[:]=[e for e in self.errors if not e.startswith('404 '+self.url+'api/barcode/')]
 
+    def test_nutrition_label_save_search_and_consumed_portion(self):
+        self.open("nutrition")
+        p=self.page
+        lines=[('Serving size 1 bar (40g)',10),('Calories',30),('180',30),
+               ('Dietary Fiber 3g 11%',50),('Total Sugars 7g',70),('Sodium',90),('80 mg 3%',90),('Protein 4g',110)]
+        blocks=[{'text':t,'x':200 if t in ('180','80 mg 3%') else 50,'y':y,'h':13} for t,y in lines]
+        p.route("**/api/nutrition-label",lambda route:route.fulfill(json={'blocks':blocks}))
+        p.route("**/api/foods?*",lambda route:route.fulfill(json={'foods':[]}))
+        p.evaluate("scan19()")
+        d=p.locator('.food-scanner')
+        d.get_by_role('button',name='Nutrition label',exact=True).click()
+        from PIL import Image
+        image=io.BytesIO()
+        Image.new('RGB',(320,480),'white').save(image,'PNG')
+        d.get_by_label('Upload label photo').set_input_files({'name':'label.png','mimeType':'image/png','buffer':image.getvalue()})
+        expect(d.locator('[name=sodium]')).to_have_value('80')
+        expect(d.locator('[name=caffeine]')).to_have_value('')
+        expect(d.locator('[name=c]')).to_have_value('180')
+        expect(d.get_by_label('Serving size on label')).to_have_value('1 bar (40g)')
+        d.get_by_label('Food name on label').fill('My homemade oat bar')
+        d.locator('[name=sugar]').fill('8')
+        d.get_by_role('button',name='Save food to library').click()
+        expect(d.locator('[data-save-status]')).to_contain_text('Saved')
+        self.assertEqual(p.evaluate("[S.library11.filter(f=>f.name==='My homemade oat bar').length, dailyExtraNutrients().length]"),[1,0])
+        p.reload()
+        p.evaluate("scan19({mode:'search'})")
+        d.get_by_role('searchbox',name='Food name',exact=True).fill('My homemade oat')
+        d.get_by_role('button',name='Search foods',exact=True).click()
+        expect(d.locator('[data-food-title]')).to_have_text('My homemade oat bar')
+        d.get_by_role('button',name='Custom amount').click()
+        d.get_by_label('Serving unit').select_option('g')
+        d.locator('[data-grams19]').fill('20')
+        d.get_by_role('button',name='Log portion').click()
+        p.wait_for_selector('.food-scanner',state='detached')
+        self.assertEqual(p.evaluate('dailyExtraNutrients().map(x=>[x.c,x.p,x.f,x.sodium,x.sugar,x.caffeine])'),
+                         [[90,2,1.5,40,4,None]])
+
+    def test_legacy_packaged_nutrients_and_saved_per_serving_label(self):
+        self.open('nutrition')
+        result=self.page.evaluate("""() => {
+          const rows=[
+            {id:'a',name:'Gatorade Thirst Quencher Cool Blue Sports Drink 20 Fluid Ounce Plastic Bottle',scannerSource:{id:1458977,ml:600},sodium:264},
+            {id:'b',name:'Clif Bar · Crunchy Peanut Butter Energy Bar',scannerSource:{grams:68},sodium:229.84},
+            {id:'c',name:'Mtn Dew Soda 12 Fluid Ounce Can',barcode:'00012000000850',scannerSource:{ml:360},sodium:61.2},
+            {id:'d',name:'Triple pepperoni',portion:'1 × 1',c:282},
+            {id:'e',name:'House stew',portion:'2 servings'},
+            {id:'f',name:'Unknown item',portion:'1',c:300}];
+          S.library11=[{name:'House stew',scanProduct:{id:'stew',name:'House stew',labelScan:true,basis:'serving',perServing:{sodium:35,caffeine:0}}}];
+          const data=log();data.customFoods=rows;rows.forEach(row=>data['custom_'+row.id]=true);
+          return dailyExtraNutrients().map(x=>[x.caffeine,x.sodium,x.alcohol]);
+        }""")
+        self.assertEqual(result,[[0,264,0],[0,229.84,0],[54,61.2,0],[0,620,0],[0,70,None],[None,None,None]])
+
+    def test_step_goal_uses_size_goal_and_todays_steps(self):
+        p=self.page
+        p.add_init_script("window.ChamberNative={phoneSteps:()=>JSON.stringify({today:2100,total:40000,supported:true,enabled:true})}")
+        self.open()
+        def target(height,weight,goals):
+            p.evaluate("([height,weight,goals])=>{S.profile14={height,weight,goals};save();render()}",[height,weight,goals])
+            return p.get_by_role('progressbar',name='Daily step goal').evaluate('e=>[e.value,e.max]')
+        basic=target(175,165,['Maintenance'])
+        self.assertEqual(basic,[2100,7500])
+        self.assertGreater(target(175,165,['Fat loss'])[1],basic[1])
+        self.assertLess(target(195,165,['Maintenance'])[1],basic[1])
+        target_after_size=target(175,200,['Maintenance'])[1]
+        self.assertLess(target_after_size,basic[1])
+        self.main_tab('Training')
+        track=p.get_by_role('progressbar',name='Daily step goal')
+        self.assertEqual(track.evaluate('e=>e.value'),2100)
+        p.locator('.cardio-glance').first.click()
+        change=p.get_by_role('button',name='Change step goal')
+        change.click()
+        goal=p.get_by_role('dialog',name='Daily step goal')
+        for value in (14000,1500):
+            goal.get_by_label('Daily steps',exact=True).fill(str(value))
+            goal.get_by_role('button',name='Save step goal').click()
+            self.assertEqual(track.evaluate('e=>e.max'),value)
+            change.click()
+        goal.get_by_role('button',name='Close').click()
+        p.reload()
+        self.assertEqual(track.evaluate('e=>e.max'),1500)
+        self.main_tab('Home')
+        p.locator('.cardio-home-button').click()
+        change.click()
+        goal.get_by_role('button',name='Use calculated goal').click()
+        self.assertEqual(track.evaluate('e=>e.max'),target_after_size)
+
+
     def test_daily_nutrients_from_consumed_servings(self):
         self.open("nutrition")
         results=self.page.evaluate("""() => {
