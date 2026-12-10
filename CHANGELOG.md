@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.48
+
+- Take or choose an optional photo when saving food to your library. The picture appears on the saved food and its meal entries. Nutrition label scans have a separate food photo option.
+
 ## Android 1.4.47
 
 - Nutrition label scans fill in amounts from the column that matches the printed serving size. Choose a different column to review another portion, such as one cup.

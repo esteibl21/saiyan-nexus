@@ -2221,9 +2221,11 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
  const servings=el('input');servings.type='number';servings.min='0.01';servings.step='any';servings.value='1';servings.required=true;
  mealField(form,'Servings',servings);
  const clock=mealClockInput('Meal time');form.append(clock.group);
+ const photo=foodPhotoPicker14();form.append(photo.box);
  const remember=el('input');remember.type='checkbox';remember.checked=true;
  const rememberLabel=el('label','meal-remember');rememberLabel.append(remember,document.createTextNode(' Save to my meal library'));form.append(rememberLabel);
  library.onchange=()=>{
+  photo.clear();
   const selected=library.value===''?null:recipes[+library.value];
   name.value=selected?.name||'';portion.value=selected?.portion||'';mealType.value=selected?.slot||'any';if(!mealType.value)mealType.value='any';
   for(const key of Object.keys(inputs))inputs[key].value=selected?.[key]??'';
@@ -2236,8 +2238,8 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
  form.append(status,logButton);
  if(!planning){const planButton=el('button','','Add to plan');planButton.type='submit';planButton.value='plan';form.append(planButton)}
  a.append(form);
- form.onsubmit=e=>{
-  e.preventDefault();
+ form.onsubmit=async e=>{
+  e.preventDefault();if(d.inert)return;
   if(!name.value.trim()){name.focus();return}
   if(!Object.values(inputs).some(i=>i.value!=='')){status.textContent='Enter at least one nutrition value per serving.';return}
   const selected=library.value===''?null:recipes[+library.value];
@@ -2249,21 +2251,27 @@ function customMeal(mode='log',day=S.day,initialRecipe) {
    recipe[key]=value;
   }
   const count=servings.valueAsNumber, time=clock.read(), dest=S.week+'-'+day;
-  const previousLibrary=S.meals11, previousPlans=S.weekPlans201, previousLog=S.logs[dest];
-  if(remember.checked)S.meals11=[...(S.meals11||[]),recipe];
-  if((e.submitter?.value||mode)==='plan'){
-   const plan={...createPlan201(recipe,day,count),time};
-   S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
-  }else{
-   const food={id,name:recipe.name,parts201:recipe.parts201,partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,imageUrl:recipe.imageUrl,portion:count+' × '+recipe.portion,time};
-   for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
-   S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
-  }
-  if(!save()){
-   S.meals11=previousLibrary;S.weekPlans201=previousPlans;
-   if(previousLog)S.logs[dest]=previousLog;else delete S.logs[dest];
-   status.textContent='Unable to save on this device. Your meal is still here.';return;
-  }
+  const action=e.submitter?.value||mode;d.inert=true;
+  try{
+   await saveWithFoodPhoto14(recipe,photo.file,()=>{
+    const previousLibrary=S.meals11, previousPlans=S.weekPlans201, previousLog=S.logs[dest];
+    if(remember.checked)S.meals11=[...(S.meals11||[]),recipe];
+    if(action==='plan'){
+     const plan={...createPlan201(recipe,day,count),time};
+     S.weekPlans201={...S.weekPlans201,[S.week]:[...currentPlans201(),plan]};
+    }else{
+     const food={id,name:recipe.name,parts201:recipe.parts201,partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,servings:count,portionPerServing:recipe.portion,scannerSource:recipe.scannerSource,foodPhoto201:recipe.foodPhoto201,imageUrl:recipe.imageUrl,portion:count+' × '+recipe.portion,time};
+     for(const key of [...nutrientKeys201,...Object.keys(extraNutrients)])food[key]=recipe[key]==null?null:round201(recipe[key]*count);
+     S.logs[dest]={...previousLog,customFoods:[...(previousLog?.customFoods||[]),food],['custom_'+id]:true};
+    }
+    if(!save()){
+     S.meals11=previousLibrary;S.weekPlans201=previousPlans;
+     if(previousLog)S.logs[dest]=previousLog;else delete S.logs[dest];
+     throw Error('Unable to save on this device. Your meal is still here.');
+    }
+   });
+  }catch(error){status.textContent=error.message;return}
+  finally{d.inert=false}
   d.remove();render();
  };
 }

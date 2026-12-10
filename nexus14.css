@@ -623,13 +623,16 @@ body.rb-mode .food-scanner .scan-modes button[aria-pressed=true] {
   background: linear-gradient(#ffdc80,#f3a72d)!important; color: #211508!important;
   border-color: #ffe29c!important; font-weight: 700; text-shadow: none;
 }
-.food-scanner .scan-files { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.food-scanner .scan-files label {
+.library-photo-picker {clear:both;margin-block:.5rem;grid-column:1 / -1;}
+.library-photo-picker summary {cursor:pointer;font-weight:600;}
+.library-photo-picker > img {display:block;width:8rem;height:6rem;object-fit:contain;border-radius:.5rem;margin-block:.5rem;}
+:is(.food-scanner,.library-photo-picker) .scan-files { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+:is(.food-scanner,.library-photo-picker) .scan-files label {
   position: relative; display: grid; place-content: center; min-height: 42px; margin: 2px 0 8px;
   border: 1px solid #8593a7; border-radius: 6px; background: #1d3046; color: #f7f4e9; cursor: pointer;
 }
-.food-scanner .scan-files label:focus-within { outline: 2px solid #ffbe55; }
-.food-scanner .scan-files input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+:is(.food-scanner,.library-photo-picker) .scan-files label:focus-within { outline: 2px solid #ffbe55; }
+:is(.food-scanner,.library-photo-picker) .scan-files input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .food-scanner [data-pane] { padding: 8px 10px; border: 1px solid #53677b; border-radius: 8px; background: #101e31dd; }
 .food-scanner [data-pane] small,.food-scanner [data-source] { display: block; margin: 6px 0; color: #d1dce7; }
 .food-scanner .scan-files input { max-width: 100%; }

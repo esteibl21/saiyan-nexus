@@ -1,3 +1,88 @@
+// Photos stay in the existing food image store. Only a reference is saved with a meal.
+function foodPhotoPicker14(onChange){
+  const box=document.createElement('details');
+  box.className='library-photo-picker';
+  box.innerHTML='<summary>Food photo (optional)</summary><div class="scan-files"><label>Take photo<input type="file" accept="image/*" capture="environment" data-food-camera></label><label>Choose photo<input type="file" accept="image/*" data-label-photo></label></div>';
+  const remove=document.createElement('button'),status=document.createElement('small');
+  status.setAttribute('role','status');box.append(status);
+  remove.type='button';remove.textContent='Remove selected photo';
+  let file=null,preview;
+  function clear(){
+    file=null;preview?.remove();remove.remove();status.textContent='';
+  }
+  remove.onclick=()=>{clear();onChange?.();};
+  for(const input of box.querySelectorAll('input'))input.onchange=()=>{
+    const next=input.files[0];input.value='';if(!next)return;
+    clear();
+    // The Android camera can reuse its output file for the next capture.
+    const snapshot=next.size>25e6?Promise.reject(Error('Choose an image smaller than 25 MB.')):
+      next.arrayBuffer().then(bytes=>new Blob([bytes],{type:next.type}));
+    file=snapshot;box.append(remove);onChange?.();
+    snapshot.then(blob=>{
+      if(file!==snapshot)return;
+      preview=new Image();preview.alt='Selected food photo';
+      const url=URL.createObjectURL(blob);
+      preview.onload=preview.onerror=()=>URL.revokeObjectURL(url);
+      preview.src=url;remove.before(preview);
+    },error=>{if(file===snapshot)status.textContent=error.message;});
+  };
+  return {box,clear,get file(){return file;}};
+}
+
+async function saveWithFoodPhoto14(entry,file,commit){
+  let key;
+  if(file){
+    key='food-photo-'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
+    await saveFoodPhoto201(key,await file);
+    entry.foodPhoto201=key;
+  }
+  try{return commit(entry);}
+  catch(error){
+    if(key)await foodPhotoStore201('readwrite',store=>store.delete(key));
+    throw error;
+  }
+}
+
+function saveLibraryFood14(entry,file,collection='library11'){
+  return saveWithFoodPhoto14(entry,file,food=>{
+    if(food.scanProduct && food.foodPhoto201)food.scanProduct={...food.scanProduct,foodPhoto201:food.foodPhoto201};
+    const previous=S[collection];
+    S[collection]=[...(previous||[]),food];
+    if(!save()){S[collection]=previous;throw Error('Unable to save this food on the device.');}
+    return food;
+  });
+}
+
+function bindLibrarySave14(form,makeEntry,collection){
+  const button=form.querySelector('button'),picker=foodPhotoPicker14(),status=document.createElement('small');
+  status.setAttribute('role','status');button.before(picker.box,status);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(button.disabled)return;
+    const item=makeEntry(new FormData(form));if(!item)return;
+    button.disabled=true;
+    try{await saveLibraryFood14(item,picker.file,collection);render();}
+    catch(error){status.textContent=error.message;}
+    finally{button.disabled=false;}
+  };
+}
+
+function bindLibraryRowPhoto14(button,food,onSave){
+  const existing=(S.library11||[]).some(f=>f.id===food.id||f.libraryParent14===food.id||(food.barcode && f.barcode===food.barcode));
+  if(existing){button.textContent='Saved';button.disabled=true;return;}
+  const picker=foodPhotoPicker14(),status=document.createElement('small');
+  status.setAttribute('role','status');button.before(picker.box,status);
+  button.onclick=async()=>{
+    if(button.disabled)return;
+    button.disabled=true;
+    const entry={...food,id:'saved16_'+(crypto.randomUUID?.()||Date.now()),libraryParent14:food.id,parts201:recipeParts201(food)};
+    try{
+      await saveLibraryFood14(entry,picker.file);
+      onSave(entry);button.textContent='Saved';picker.box.remove();
+    }catch(error){button.disabled=false;status.textContent=error.message;}
+  };
+}
+
 /* Scanner dialog shared by the dashboard, nutrition page and legacy menu. */
 window.openFoodScanner14 = function (modal, uid, options={}) {
   const nutrients = {c:'Calories', p:'Protein g', f:'Fiber g', carb:'Carbs g', fat:'Fat g',
@@ -95,7 +180,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       <label data-facts-columns hidden>Amount column<select data-facts-column></select></label>
       <label data-facts-serving hidden>Serving size on label<input data-serving-text maxlength="120" placeholder="e.g. 1 bar (40 g)"></label><div class="grid">${Object.entries(nutrients).map(([key,name]) =>
         `<label>${name}<input name="${key}" type="number" min="0" step="any" placeholder="—"></label>`).join('')}</div></details>
-      <label data-attach-label hidden>Attach food photo<input type="file" accept="image/*" data-label-photo></label>
+      <div data-attach-label hidden></div>
       <button type="button" data-use-label hidden>Use this serving</button>
       <button type="button" data-save-product hidden>Save product to library</button>
       <div data-log-time><label>Log time<select name="time" aria-label="Log time"><option value="now" selected>Now · device time</option><option value="custom">Custom time</option>${trackerSlots().map(x=>`<option value="${esc(x[2])}">${esc(x[0])}</option>`).join('')}</select></label>
@@ -115,6 +200,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   const massUnit=find('[data-portion-unit]');
   massUnit.value=S.units16?.portion==='oz'?'oz':'g';
   const flOzMl=29.5735295625;
+  const coverPicker=foodPhotoPicker14(()=>{if(selected)labelEdited();});
+  find('[data-attach-label]').append(coverPicker.box);
   let productEdited=false;
   let selected, photo, previewURL, request, mode, servingAmount=100;
   const ingredients=[];
@@ -199,7 +286,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     productButton.textContent=productButton.disabled?'Saved in food library':storedProduct(selected)?'Update saved product':selected?.labelScan?'Save food to library':'Save product to library';
     fields.library.closest('label').hidden=!!selected?.barcode||!!selected?.labelScan;
   }
-  function clearMatch() {
+  function clearMatch(keepCover=false) {
+    if(!keepCover){coverPicker.clear();coverPicker.box.open=false;}
     productButton.hidden=true;find('[data-facts-serving]').hidden=true;find('[data-facts-columns]').hidden=true;
     find('[data-scan-picture]').removeAttribute('data-food');
     submit.disabled=false;addToMeal.hidden=true;find('[data-log-time]').hidden=true;
@@ -212,8 +300,6 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   function releasePhoto(){
     if(previewURL)URL.revokeObjectURL(previewURL);
     previewURL=null; photo=null;
-    find('[data-attach-label]').querySelector('img')?.remove();
-    find('[data-label-photo]').value='';
     for(const img of dialog.querySelectorAll('[data-photo],[data-facts-preview]')){img.removeAttribute('src');img.hidden=true;}
   }
 
@@ -317,7 +403,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     if(!whole.hidden)find('[data-package-size]').textContent=portionText(food.packageAmount);
     find('[data-attach-label]').hidden=true;form.hidden=false;manual.hidden=true;changeFood.hidden=false;picker.hidden=false;useLabel.hidden=true;submit.hidden=false;
     showProductAction();
-    find('[data-attach-label]').hidden=!food.barcode||!!savedProduct(food.barcode);
+    find('[data-attach-label]').hidden=!!options.onChoose&&!food.barcode&&!food.labelScan;
     changeFood.textContent=food.plateIngredients?'Edit plate':'Change match';
     const adding=!food.plateIngredients&&(mode==='ingredients'||scanningIntoMeal||ingredients.length>0);
     addToMeal.hidden=adding||!!food.plateIngredients;
@@ -349,16 +435,6 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     find('[data-source]').textContent='Enter the serving size and nutrients printed on the label.';
     find('.scan-edit').open=true;fields.name.focus();
   };
-  find('[data-label-photo]').onchange=e=>{
-    const file=e.target.files[0];if(!file)return;
-    releasePhoto();photo=file;previewURL=URL.createObjectURL(file);
-    renderLabelPhoto();
-  };
-  function renderLabelPhoto(){
-    if(!photo||!previewURL)return;
-    const preview=document.createElement('img');preview.className='nx-mealpic';preview.src=previewURL;preview.alt='Selected package photo';
-    find('[data-attach-label]').querySelector('img')?.remove();find('[data-attach-label]').append(preview);
-  }
   useLabel.onclick=()=>{
     if(mode==='label'){if(!form.dataset.busy)useScannedLabel();return;}
     const name=fields.name.value.trim();
@@ -631,21 +707,24 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       ...scannerValues14(product,size),estimatedNutrients:product.estimatedNutrients,
       scannerSource:{id:product.id,name:product.source,[product.basis==='serving'?'servings':product.basis==='ml'?'ml':'grams']:size},
       portion:product.portionLabel||size+(product.basis==='ml'?' mL':' g'),imageUrl:product.imageUrl};
-    if(photo&&!prior?.foodPhoto201){await saveFoodPhoto201(entry.id,photo);product.foodPhoto201=entry.foodPhoto201=entry.id;}
-    const previous=S.library11;
-    S.library11=prior?previous.map(row=>row===prior?entry:row):[...(previous||[]),entry];
-    if(!save()){
-      S.library11=previous;
-      if(entry.foodPhoto201&&!prior?.foodPhoto201)await foodPhotoStore201('readwrite',store=>store.delete(entry.id));
-      throw Error('Unable to save this product on the device.');
-    }
+    const file=coverPicker.file||(!prior?.foodPhoto201?photo:null);
+    await saveWithFoodPhoto14(entry,file,()=>{
+      if(entry.foodPhoto201)product.foodPhoto201=entry.foodPhoto201;
+      const previous=S.library11;
+      S.library11=prior?previous.map(row=>row===prior?entry:row):[...(previous||[]),entry];
+      if(!save()){S.library11=previous;throw Error('Unable to save this product on the device.');}
+    });
+    if(coverPicker.file)coverPicker.clear();
     productEdited=false;return entry;
   }
   async function rememberProduct(){
     dialog.inert=true;form.dataset.busy='1';
     try{
       const saved=await storeProduct();
-      if(saved.foodPhoto201)selected.foodPhoto201=saved.foodPhoto201;
+      if(saved.foodPhoto201){
+        selected.foodPhoto201=saved.foodPhoto201;
+        find('[data-scan-picture]').removeAttribute('data-food');summary();
+      }
       showProductAction();return true;
     }catch(error){find('[data-save-status]').textContent=error.message;return false;}
     finally{dialog.inert=false;delete form.dataset.busy;}
@@ -692,10 +771,10 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   code.onkeydown = event => {if(event.key==='Enter')readBarcode();};
   code.oninput=()=>{camera.stop();releasePhoto();changed();};
 
-  function openLabelDraft(){
-    clearMatch();results.replaceChildren();form.hidden=false;manual.hidden=true;
+  function openLabelDraft(keepCover=false){
+    clearMatch(keepCover);results.replaceChildren();form.hidden=false;manual.hidden=true;
     find('[data-amount-controls]').hidden=true;find('[data-destination]').hidden=true;
-    find('[data-serving-text]').value='';find('[data-facts-serving]').hidden=false;
+    find('[data-serving-text]').value='';find('[data-facts-serving]').hidden=false;find('[data-attach-label]').hidden=false;
     grams.value='1';useLabel.hidden=false;submit.hidden=true;
     productButton.hidden=false;productButton.disabled=false;productButton.textContent='Save food to library';
   }
@@ -712,7 +791,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
   for(const input of dialog.querySelectorAll('[data-label-camera],[data-label-upload]'))input.onchange=()=>{
     const file=input.files[0];input.value='';if(!file)return;
     const name=fields.name.value;
-    releasePhoto();openLabelDraft();fields.name.value=name;photo=file;
+    releasePhoto();openLabelDraft(true);fields.name.value=name;
     const preview=find('[data-facts-preview]');preview.src=previewURL=URL.createObjectURL(file);preview.hidden=false;
     run('Reading the nutrition label…',async signal=>{
       const jpg=await compactPhoto201(file,1600),blob=await (await fetch(jpg)).blob();
@@ -845,7 +924,7 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
       food.portion=selected.portionLabel+(servingAmount!==1?' × '+servingAmount:'');
     }else if(mode==='ingredients'||scanningIntoMeal||ingredients.length||event.submitter===addToMeal){
       const unit=massUnit.value==='servings' && selected.basis!=='serving'?(selected.basis==='ml'?'ml':'g'):massUnit.value;
-      const entry={source:{...selected,name:food.name},amount:servingAmount,unit,food,photo:photo||ingredients[editing]?.photo};
+      const entry={source:{...selected,name:food.name},amount:servingAmount,unit,food,photo:coverPicker.file||photo||ingredients[editing]?.photo};
       if(abv.value!==''&&labelAlcohol()!=null && selected.basis!=='serving'){
         entry.source.per100g={...entry.source.per100g,alcohol:food.alcohol*100/servingAmount};
         entry.source.abv=abv.valueAsNumber;
@@ -862,8 +941,8 @@ window.openFoodScanner14 = function (modal, uid, options={}) {
     form.dataset.busy='1';submit.disabled=addToMeal.disabled=true;
     find('[data-close17]').disabled=true; cancel();
     try {
-      const cover=selected.plateIngredients?ingredients.find(entry=>entry.photo)?.photo:photo;
-      if(cover&&!food.foodPhoto201){await saveFoodPhoto201(id,cover);food.foodPhoto201=id;}
+      const cover=coverPicker.file||(selected.plateIngredients?ingredients.find(entry=>entry.photo)?.photo:photo);
+      if(cover&&(coverPicker.file||!food.foodPhoto201)){await saveFoodPhoto201(id,await cover);food.foodPhoto201=id;}
       const prior=S.logs[destination], log={...prior,customFoods:[...(prior?.customFoods||[]),food]};
       if(replace && slot!=='custom'){
         log[slot]=false;
@@ -982,20 +1061,20 @@ window.attachFoodCatalog14 = function(dialog,onSave) {
           const review=document.createElement('button'),saveFood=document.createElement('button');
           const liquid=food.basis==='ml', grams=(liquid?food.servingMl:food.servingGrams)||100,unit=liquid?' mL':' g',values=scannerValues14(food,grams);
           name.textContent=food.name;portion.textContent=grams+unit+' · '+(values.c??'—')+' calories';
-          review.textContent='Review & log';review.onclick=()=>{dialog.remove();scan19({food});};
-          const alreadySaved=()=>S.library11?.some(f=>f.scannerSource?.id===food.id&&f.scannerSource.name===food.source);
-          function savedState(){saveFood.disabled=!!alreadySaved();saveFood.textContent=saveFood.disabled?'Saved':'Save to my foods';}
-          saveFood.onclick=()=>{
-            if(alreadySaved())return;
-            const before=S.library11;
+          const savedEntry=()=>S.library11?.find(f=>f.scannerSource?.id===food.id&&f.scannerSource.name===food.source);
+          review.textContent='Review & log';review.onclick=()=>{dialog.remove();scan19({food:savedEntry()?.scanProduct||food});};
+          function savedState(){saveFood.disabled=!!savedEntry();saveFood.textContent=saveFood.disabled?'Saved':'Save to my foods';}
+          const cover=foodPhotoPicker14();
+          saveFood.onclick=async()=>{
+            if(savedEntry())return;
+            saveFood.disabled=true;
             const entry={id:'catalog_'+food.id,name:food.name,slot:'any',portion:grams+unit,...values,
-              barcode:food.barcode,scanProduct:food.barcode?food:undefined,imageUrl:food.imageUrl,estimatedNutrients:food.estimatedNutrients,
+              barcode:food.barcode,scanProduct:food,imageUrl:food.imageUrl,estimatedNutrients:food.estimatedNutrients,
               scannerSource:{name:food.source,id:food.id,[liquid?'ml':'grams']:grams}};
-            S.library11=[...(before||[]),entry];
-            if(!save()){S.library11=before;status.textContent='Unable to save this food.';return;}
-            onSave(entry);savedState();
+            try{await saveLibraryFood14(entry,cover.file);onSave(entry);cover.clear();cover.box.hidden=true;savedState();}
+            catch(error){status.textContent=error.message;savedState();}
           };
-          savedState();const photo=window.nexusMealPicture?.(food);if(photo)row.append(photo);row.append(name,portion,review,saveFood);results.append(row);
+          savedState();const photo=window.nexusMealPicture?.(food);if(photo)row.append(photo);cover.box.hidden=saveFood.disabled;row.append(name,portion,review,cover.box,saveFood);results.append(row);
         }
       }catch{if(request===current&&dialog.isConnected)status.textContent='Food catalog unavailable. Saved foods are available below.';}
     },220);

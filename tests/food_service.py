@@ -466,10 +466,13 @@ class ScannerTests(TestCase):
         row=library.locator(".expanded-food-library > div > div").first
         expect(row).to_contain_text("Doritos")
         expect(row.locator("img").first).to_have_attribute("src","meal-art/chips.webp")
+        row.get_by_text("Food photo (optional)",exact=True).click()
+        row.get_by_label("Take photo",exact=True).set_input_files(ROOT/"r4-food0.jpg")
         row.get_by_text("Save to my foods").click()
         expect(row.get_by_text("Saved",exact=True)).to_be_disabled()
         self.assertFalse(self.page.evaluate("!!log().customFoods?.length"))
         expect(library.locator("[data-results]")).to_contain_text("Limon")
+        expect(library.locator("[data-results] .meal-saved-photo img[src^='data:image/']")).to_be_visible()
         self.capture("25-expanded-food-library")
         row.get_by_text("Review & log").click()
         expect(self.page.locator(".food-scanner [name=name]")).to_have_value(re.compile("Doritos"))

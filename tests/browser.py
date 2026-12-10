@@ -2189,6 +2189,63 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("dailyExtraNutrients().map(f=>[f.caffeine,f.sodium,f.sugar,f.alcohol])"),[[35,12.5,6,0]])
         self.errors[:]=[e for e in self.errors if not e.startswith('404 '+self.url+'api/barcode/')]
 
+    def test_food_photo_with_scanned_label_and_saved_library(self):
+        self.open('nutrition')
+        p=self.page
+        p.route("**/api/foods?*",lambda r:r.fulfill(json={'foods':[]}))
+        p.route("**/api/nutrition-label",lambda r:r.fulfill(json={'blocks':[{'x':40,'y':10,'h':14,'text':'Calories 125'}]}))
+        p.evaluate("scan19({mode:'label'})")
+        d=p.locator('.food-scanner')
+        d.get_by_text('Food photo (optional)',exact=True).click()
+        camera=d.get_by_label('Take photo',exact=True)
+        expect(camera).to_have_attribute('capture','environment')
+        camera.set_input_files(ROOT/'r4-food0.jpg')
+        expect(d.get_by_alt_text('Selected food photo')).to_be_visible()
+        d.get_by_role('button',name='Remove selected photo').click()
+        expect(d.get_by_alt_text('Selected food photo')).to_have_count(0)
+        camera.set_input_files(ROOT/'r4-food1.jpg')
+        d.get_by_label('Upload label photo').set_input_files(ROOT/'r4-food2.jpg')
+        expect(d.locator('[name=c]')).to_have_value('125')
+        d.get_by_label('Food name on label').fill('Photo library test')
+        d.get_by_role('button',name='Save food to library').click()
+        expect(d.locator('[data-save-status]')).to_contain_text('Saved')
+        check=p.evaluate("""async()=>{const row=S.library11.at(-1);
+          const pic=await foodPhotoStore201('readonly',s=>s.get(row.foodPhoto201));
+          const source=await(await fetch('r4-food1.jpg')).blob();
+          return [pic===await compactPhoto201(source,1100),row.foodPhoto201===row.scanProduct.foodPhoto201,dailyExtraNutrients().length];
+        }""")
+        self.assertEqual(check,[True,True,0])
+        p.reload()
+        p.evaluate("showLibrary17('food')")
+        library=p.locator('.asc11-dialog').last
+        library.locator('[data-search]').fill('Photo library test')
+        image=library.get_by_alt_text('Saved photo of photo library test')
+        expect(image).to_be_visible()
+        expect(image).to_have_attribute('src',re.compile('^data:image/jpeg'))
+        library.get_by_role('button',name='Close',exact=True).click()
+        p.evaluate("scan19({mode:'label'})")
+        d.get_by_label('Upload label photo').set_input_files(ROOT/'r4-food2.jpg')
+        expect(d.locator('[name=c]')).to_have_value('125')
+        d.get_by_label('Food name on label').fill('Food without picture')
+        d.get_by_role('button',name='Save food to library').click()
+        expect(d.locator('[data-save-status]')).to_contain_text('Saved')
+        self.assertIsNone(p.evaluate("S.library11.at(-1).foodPhoto201"))
+
+    def test_custom_meal_photo_carries_to_consumed_and_library(self):
+        self.open('nutrition')
+        p=self.page
+        p.get_by_role('button',name='Custom meal',exact=True).click()
+        d=p.get_by_role('dialog',name='Custom meal',exact=True)
+        d.get_by_label('Meal name',exact=True).fill('Family rice bowl')
+        d.get_by_label('Calories',exact=True).fill('210')
+        d.get_by_text('Food photo (optional)',exact=True).click()
+        d.get_by_label('Choose photo',exact=True).set_input_files(ROOT/'r4-food0.jpg')
+        d.get_by_role('button',name='Log meal',exact=True).click()
+        expect(d).to_have_count(0)
+        p.reload()
+        self.assertTrue(p.evaluate("""async()=>{const row=S.meals11.at(-1),logged=log().customFoods.at(-1);
+          return row.foodPhoto201===logged.foodPhoto201 && !!await foodPhotoStore201('readonly',s=>s.get(row.foodPhoto201));}"""))
+
     def test_nutrition_label_save_search_and_consumed_portion(self):
         self.open("nutrition")
         p=self.page
