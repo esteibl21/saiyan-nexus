@@ -1606,7 +1606,7 @@ function saveTrainingConfig(config,week,editDay,selectedDay=S.day){
    const oldRows=dayRoutine(d,w),oldName=dayName(d,w);
    const archived={...record.savedWorkouts32};
    const historical=w<week || (w===week && d<editDay);
-   if(historical && hasWork){
+   if(historical && hasWork && (before==='program'||config.plans[before])){
      logs[key]={...record,workout14:oldRows,workoutName32:oldName};
      if(before!==after)config.days[key]=before;
      continue;
@@ -1660,9 +1660,39 @@ function renameWorkoutDay(week,day){
    d.remove();render();
  };
 }
+function deleteTrainingPlan(id){
+ const config=trainingConfig(),plan=config.plans[id];
+ if(id==='program'||!plan)return false;
+ for(const [slot,session] of Object.entries(S.nxSessions||{})){
+   const [week,day]=slot.split('-').map(Number);
+   if(session?.status==='active'&&scheduledPlanId(week,day)===id){
+     alert('Pause or finish the running workout on '+days[day]+' in week '+week+' before deleting '+plan.name+'.');return false;
+   }
+ }
+ if(!confirm('Delete “'+plan.name+'”? Days assigned to it will use their next scheduled plan. Logged workouts and XP will be kept.'))return false;
+ for(const slot of Object.keys(config.labels||{})){
+   const [week,day]=slot.split('-').map(Number);
+   if(scheduledPlanId(week,day,config)===id)delete config.labels[slot];
+ }
+ for(const assignments of [config.days,config.weeks]){
+   for(const [slot,assigned] of Object.entries(assignments))if(assigned===id)delete assignments[slot];
+ }
+ config.periods=config.periods.filter(period=>period.value!==id);
+ if(config.defaultId===id)config.defaultId='program';
+ (config.deletedPlanNames??={})[id]=plan.name;
+ delete config.plans[id];
+ // Legacy template IDs use array positions. Keep the other templates at their original indices.
+ const templates=S.templates11,legacy=/^template-(\d+)$/.exec(id);
+ if(legacy&&templates?.[+legacy[1]])S.templates11=templates.map((item,index)=>index===+legacy[1]?null:item);
+ if(!saveTrainingConfig(config,S.week,S.day)){
+   S.templates11=templates;alert('Could not save the deletion. Your plan is still available.');return false;
+ }
+ const oldPicker=q('#routineList11');if(oldPicker)oldPicker.innerHTML=workoutTemplateOptions();
+ return true;
+}
 function planSwitcher(){
  const id=scheduledPlanId(S.week,S.day),name=S.trainingPlans32?.plans?.[id]?.name||'Original program';
- return btn('Workout plan · '+name,()=>{
+ return btn('Workout plan · '+name,function openPlans(){
    const {a,d}=dialog('Workout plans'),form=el('div','meal-editor'),config=trainingConfig();
    const plans=el('select'),scope=el('select'),week=el('input'),day=el('select'),note=el('p');
    for(const [id,p] of Object.entries(config.plans))plans.add(new Option(p.name,id));
@@ -1676,12 +1706,16 @@ function planSwitcher(){
    const dayNameField=el('input');dayNameField.maxLength=40;
    mealField(form,'Day name (optional)',dayNameField);
    const readDayName=()=>{dayNameField.value=config.labels?.[week.value+'-'+day.value]||'';dayNameField.placeholder=dayName(+day.value,+week.value)};
-   let explicitChoice=false;plans.onchange=()=>{explicitChoice=true;};
+   const remove=btn('Delete selected plan',()=>{
+     if(deleteTrainingPlan(plans.value)){d.remove();render();openPlans()}
+   });
+   function showDelete(){remove.hidden=!config.plans[plans.value]}
+   let explicitChoice=false;plans.onchange=()=>{explicitChoice=true;showDelete()};
    function targetChanged(){
      readDayName();
      const w=scope.value==='default'?S.week:+week.value,dd=scope.value==='day'?+day.value:S.day;
      const assigned=scope.value==='default'?config.defaultId||'program':scheduledPlanId(w,dd,config);
-     if(!explicitChoice)plans.value=assigned;
+     if(!explicitChoice)plans.value=assigned;showDelete();
      note.textContent='Current plan · '+(config.plans[assigned]?.name||'Original program')+(scope.value==='week'?' · Day assignments take priority.':'');
    }
    week.oninput=day.onchange=targetChanged;readDayName();
@@ -1700,7 +1734,7 @@ function planSwitcher(){
      d.remove();render();
    }
    scope.onchange=refresh;refresh();form.append(note,btn('Apply plan',()=>apply(plans.value),'nx-gold'),inherit,
-    btn('Edit current plan',()=>customWorkoutPlan(true)),btn('Create workout plan',()=>customWorkoutPlan()));a.append(form);
+    btn('Edit current plan',()=>customWorkoutPlan(true)),btn('Create workout plan',()=>customWorkoutPlan()),remove);a.append(form);
  },'rb-toolslink');
 }
 function customWorkoutPlan(editActive=false) {
@@ -1956,10 +1990,13 @@ function finishedWorkouts(){
      const {fields,session,id,current}=entry,plan=S.trainingPlans32?.plans?.[id];
      const rows=fields.workout14??(current?dayRoutine(day,week):session?.names?.map(name=>[name])??plan?.r?.[day]??[]);
      const complete=rows.length>0&&rows.every((_,i)=>fields['done'+i]);
-     if(!complete&&!fields.workoutXpEarned50&&session?.status!=='finished')continue;
+     const finished=complete||fields.workoutXpEarned50||session?.status==='finished';
+     const deleted=S.trainingPlans32?.deletedPlanNames?.[id];
+     const hasProgress=deleted&&(session?.elapsed>0||rows.some((_,i)=>fields['done'+i]||fields['lift'+i]||fields['sets19_'+i]?.length));
+     if(!finished&&!hasProgress)continue;
      const name=(current?dayName(day,week):fields.workoutName32||plan?.n?.[day])||'Workout';
      const date=entry.date||fields.workoutCalendar45||rows.map((_,i)=>fields['checkedDate45_'+i]).filter(Boolean).sort().at(-1)||session?.finishedDate50;
-     workouts.push({week,day,name,date,fields,session,rows,plan:plan?.name||(id==='program'?'Original program':'')});
+     workouts.push({week,day,name,date,fields,session,rows,finished,plan:plan?.name||deleted||(id==='program'?'Original program':'')});
    }
  }
  return workouts.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.week-a.week||b.day-a.day);
@@ -1969,7 +2006,7 @@ function workoutHistory(){
  for(const entry of finishedWorkouts()){
    const {week,day,name,date,fields,session,rows,plan}=entry;
    const item=el('details'),title=el('summary'),detail=el('div','finished-workout-detail');
-   title.append(el('strong','',name),el('small','','Week '+week+' · '+days[day]+(date?' · '+date:'')));
+   title.append(el('strong','',name),el('small','',(entry.finished?'':'Partial workout · ')+'Week '+week+' · '+days[day]+(date?' · '+date:'')));
    if(plan)detail.append(el('small','',plan));
    const done=rows.filter((_,i)=>fields['done'+i]).length;
    const seconds=Math.floor(Number(session?.elapsed)||0);

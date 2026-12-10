@@ -1928,6 +1928,71 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(p.evaluate("dayName(1,2)"),"Mobility Tuesday")
         self.capture("named-training-week")
 
+    def test_delete_scheduled_plan_copy_keeps_history_and_other_plans(self):
+        p=self.page
+        p.clock.set_system_time("2026-12-08T12:00:00")
+        self.open("training/week")
+        p.evaluate("""S.week=2;S.day=1;S.startDate='2026-11-30';
+            const make=name=>({name,r:days.map(()=>[['Row','2 × 8','']]),n:days.map(()=>'Pull')});
+            S.trainingPlans32={plans:{first:make('Garage'),copy:make('Garage · Copy')},defaultId:'first',
+                periods:[{week:2,value:'copy'}],weeks:{1:'copy',5:'first'},days:{'2-1':'copy','2-5':'first'},
+                labels:{'2-1':'Tuesday pull','2-5':'Legs'}};
+            S.logs={'1-0':{done0:true,sets19_0:[{w:70,r:8}]},'2-1':{water:1.5,sets19_0:[{w:55,r:6}]}};
+            save();render()""")
+        def picker():
+            p.get_by_role("button",name=re.compile("^Workout plan ·")).click()
+            return p.get_by_role("dialog",name="Workout plans")
+        dialog=picker()
+        select=dialog.get_by_label("Workout plan",exact=True)
+        select.select_option("copy")
+        remove=dialog.get_by_role("button",name="Delete selected plan")
+        p.once("dialog",lambda d:d.dismiss())
+        remove.click()
+        self.assertEqual(p.evaluate("scheduledPlanId(2,1)"),"copy")
+        p.once("dialog",lambda d:d.accept())
+        remove.click()
+        expect(select.locator("option")).to_have_count(2)
+        select.select_option("program")
+        expect(remove).to_be_hidden()
+        dialog.get_by_role("button",name="Close",exact=True).click()
+        p.reload()
+        self.assertEqual(p.evaluate("[scheduledPlanId(1,0),scheduledPlanId(2,1),scheduledPlanId(5,0)]"),["first"]*3)
+        self.assertEqual(p.evaluate("Object.keys(S.trainingPlans32.plans)"),["first"])
+        self.assertEqual(p.evaluate("S.trainingPlans32.labels"),{'2-5':'Legs'})
+        self.assertEqual(p.evaluate("[lifetimeRewards().xp,S.logs['2-1'].water]"),[100,1.5])
+        p.get_by_role("button",name="Finished workouts").click()
+        hist=p.get_by_role("dialog",name="Finished workouts")
+        for label,reps in [("Week 1","70 lb × 8 reps"),("Partial workout","55 lb × 6 reps")]:
+            entry=hist.locator("details").filter(has_text=label)
+            entry.locator("summary").click()
+            expect(entry).to_contain_text("Garage · Copy")
+            expect(entry).to_contain_text(reps)
+        hist.get_by_role("button",name="Close").click()
+        dialog=picker()
+        select.select_option("first")
+        p.once("dialog",lambda d:d.accept())
+        remove.click()
+        self.assertEqual(p.evaluate("scheduledPlanId(2,1)"),"program")
+        expect(select.locator("option")).to_have_count(1)
+        expect(remove).to_be_hidden()
+
+    def test_deleted_legacy_plan_stays_deleted_after_another_import(self):
+        p=self.page
+        self.open("training/week")
+        p.evaluate("S.templates11=[{name:'Home',values:['Pull','Row | 3 × 8']},{name:'Gym',values:[]}];save();render()")
+        p.get_by_role("button",name=re.compile("^Workout plan ·")).click()
+        dialog=p.get_by_role("dialog",name="Workout plans")
+        select=dialog.get_by_label("Workout plan",exact=True)
+        select.select_option('template-0')
+        p.once("dialog",lambda d:d.accept())
+        dialog.get_by_role("button",name="Delete selected plan").click()
+        p.evaluate("S.templates11.push({name:'Another',values:[]});save()")
+        p.reload()
+        p.get_by_role("button",name=re.compile("^Workout plan ·")).click()
+        self.assertEqual(select.locator("option").all_text_contents(),["Gym","Another","Original program"])
+        self.assertEqual(select.locator("option").evaluate_all("a=>a.map(x=>x.value)"),["template-1","template-2","program"])
+        self.assertNotIn("Home",p.evaluate("workoutTemplateOptions()"))
+
     def test_switch_legacy_plan_and_edit_current_week(self):
         self.open("training")
         p=self.page

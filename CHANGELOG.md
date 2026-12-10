@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.51
+
+- Delete a saved workout plan or an individual copy from Training → Workout plan. Scheduled days fall back to the remaining plan. Logged sets, completed workouts, and lifetime XP stay in your history.
+
 ## Android 1.4.50
 
 - Open Finished workouts from Training to review saved exercises, weights and reps across weeks and workout plans.
