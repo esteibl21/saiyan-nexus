@@ -429,7 +429,57 @@ const characters=[
  ["Kefla · Super Saiyan 2", "portraits/kefla-super-saiyan-2.webp"],
  ["Cabba · Super Saiyan", "portraits/cabba-super-saiyan.webp"],
  ["Evil Buu", "portraits/evil-buu.webp"],
- ["Buu · Gotenks absorbed", "portraits/buu-gotenks-absorbed.webp"]
+ ["Buu · Gotenks absorbed", "portraits/buu-gotenks-absorbed.webp"],
+ ["Goku · Super Saiyan 1 debut on Namek (Frieza saga, torn gi)", "portraits/goku-namek-first-super-saiyan.webp"],
+ ["Vegeta · Original Saiyan armor, scouter and tail", "portraits/vegeta-saiyan-armor-scouter-tail.webp"],
+ ["Vegeta · Namek blue battle suit", "portraits/vegeta-namek-blue-armor.webp"],
+ ["Vegeta · Frieza battle, black suit", "portraits/vegeta-frieza-black-armor.webp"],
+ ["Vegeta · Pink BADMAN shirt", "portraits/vegeta-pink-badman-shirt.webp"],
+ ["Mr. Popo", "portraits/mr-popo.webp"],
+ ["Android 8 · Eighter", "portraits/android-8-eighter.webp"],
+ ["Android 21 · Lab coat", "portraits/android-21-lab-coat.webp"],
+ ["Android 21 · Majin form", "portraits/android-21-majin.webp"],
+ ["Android 17 · Super 17 (GT)", "portraits/super-17-gt.webp"],
+ ["Bulma · Pink adventure dress", "portraits/bulma-pink-adventure-dress.webp"],
+ ["Bulma · Namek expedition suit", "portraits/bulma-namek-expedition.webp"],
+ ["Chi-Chi · World Tournament blue gi", "portraits/chi-chi-tournament-blue.webp"],
+ ["Chi-Chi · Purple dress and gold scarf", "portraits/chi-chi-purple-gold.webp"],
+ ["Android 18 · Denim vest and striped sleeves", "portraits/android-18-denim.webp"],
+ ["Android 18 · Pink tournament tracksuit", "portraits/android-18-pink-tracksuit.webp"],
+ ["Android 18 · White vest", "portraits/android-18-white-vest.webp"],
+ ["Major Metallitron", "portraits/major-metallitron.webp"],
+ ["Mr. Satan · World champion", "portraits/mr-satan-champion.webp"],
+ ["Mr. Satan · Victory pose", "portraits/mr-satan-victory.webp"],
+ ["King Kai", "portraits/king-kai.webp"],
+ ["Zarbon", "portraits/zarbon.webp"],
+ ["Dodoria", "portraits/dodoria.webp"],
+ ["Dende", "portraits/dende.webp"],
+ ["Nail", "portraits/nail.webp"],
+ ["Ginyu Force · Captain Ginyu in armor", "portraits/captain-ginyu-armor.webp"],
+ ["Ginyu Force · Captain Ginyu", "portraits/captain-ginyu.webp"],
+ ["Ginyu Force · Jeice", "portraits/jeice.webp"],
+ ["Ginyu Force · Burter", "portraits/burter.webp"],
+ ["Ginyu Force · Recoome", "portraits/recoome.webp"],
+ ["Ginyu Force · Guldo", "portraits/guldo.webp"],
+ ["Android 19", "portraits/android-19.webp"],
+ ["Android 20 · Dr. Gero", "portraits/android-20-dr-gero.webp"],
+ ["Android 13", "portraits/android-13.webp"],
+ ["Android 14", "portraits/android-14.webp"],
+ ["Android 15", "portraits/android-15.webp"],
+ ["Android 17 · Park ranger", "portraits/android-17-ranger.webp"],
+ ["Android 13 · Super Android 13", "portraits/super-android-13.webp"],
+ ["Gamma 1", "portraits/gamma-1.webp"],
+ ["Gamma 2", "portraits/gamma-2.webp"],
+ ["Cell · Cell Jr.", "portraits/cell-jr.webp"],
+ ["Cell · Cell Max", "portraits/cell-max.webp"],
+ ["Bulma · Red dress and neckerchief", "portraits/bulma-red-dress.webp"],
+ ["Chi-Chi · Red dress and purple sash", "portraits/chi-chi-super.webp"],
+ ["Android 18 · Denim battle stance", "portraits/android-18-denim-battle.webp"],
+ ["Chi-Chi · GT party outfit", "portraits/chi-chi-gt-party.webp"],
+ ["Chi-Chi · Yellow top and green pants", "portraits/chi-chi-yellow-green.webp"],
+ ["Bulma · Red scarf and white top", "portraits/bulma-red-scarf.webp"],
+ ["Bulma · White and blue Capsule Corp outfit", "portraits/bulma-white-blue.webp"],
+ ["Android 18 · Purple skirt and black shirt", "portraits/android-18-purple-skirt.webp"]
 ];
 const defaultArt=()=>scenes[page][3];
 const characterScenes={
@@ -613,6 +663,7 @@ function clubMenu(){
 }
 function clubHeader(){
  clubTop();
+ if(page==='home'&&sub.home==='Overview'&&!tools)shell.append(sleepShortcuts());
  if(page==='friends')return;
  const t=displayTheme(),routine=dayRoutine(S.day);
  const scene=el('header','scene zc-hero');
@@ -725,7 +776,7 @@ function clubHome(){
      const info=el('div');info.append(el('small','zc-section-label',idx>=0?'Dinner suggestion':'Logged dinner'),el('h2','',meal[0]),el('p','',meal[2]+' kcal · '+meal[3]+' g protein'),btn(idx>=0?'Log dinner':'Edit dinner',()=>pickMeal(slot,chosen),'zc-text-btn'));c.append(info);row.append(c)}
  }
  const quick=card('Quick actions');quick.classList.add('zc-shortcuts');quick.append(clubHeading('Quick actions'));
- for(const [label,icon,cb] of [['Scan food','scan',()=>scan19()],['Log a measurement','scale',measurements19],['Log sleep','sleep',()=>sleepUI.edit()],['Theme Studio','studio',studio]])quick.append(clubButton(label,icon,cb,'zc-action-row'));
+ for(const [label,icon,cb] of [['Scan food','scan',()=>scan19()],['Log a measurement','scale',measurements19],['Theme Studio','studio',studio]])quick.append(clubButton(label,icon,cb,'zc-action-row'));
  row.append(quick);shell.append(row);
 }
 function clubDock(){
@@ -1347,9 +1398,15 @@ function nextMealCard(compact=false){
  nextMealTimer=setTimeout(()=>{if(cardNode.isConnected)cardNode.replaceWith(nextMealCard(compact))},Math.max(1,boundary-now));
  return cardNode;
 }
+function sleepShortcuts(){
+ const nav=el('nav','sleep-shortcuts');nav.setAttribute('aria-label','Sleep shortcuts');
+ const log=btn('Log sleep',()=>sleepUI.edit());log.prepend(clubIcon('sleep'));
+ nav.append(log,btn('Sleep history',()=>{sub.progress='Sleep';go('progress')}));
+ return nav;
+}
 function home(){
  if(clubMode()){clubHome();return}
- shell.append(accountShortcuts());
+ shell.append(sleepShortcuts(),accountShortcuts());
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
  const date=btn(S.week>12?'Week '+S.week+' · Cycle week '+cycleWeek():'Week '+S.week+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
  const trackers=dailyTrackers();
@@ -1361,7 +1418,7 @@ function home(){
  c.append(emblem,summary,b);shell.append(c,cardioUI.homeGlance(()=>{sub.training='Cardio';go('training')}),homeNutrition(trackers));
  shell.append(nextMealCard());
  shell.append(foodScanner());
- const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Log sleep',()=>sleepUI.edit()),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
+ const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
 }
 function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
 function weekControl(){let row=el('div','rb-row rb-between');row.append(el('small','','Program week'),btn('‹',()=>{navigateTrainingDay(Math.max(1,S.week-1),S.day)}));const w=el('input');w.type='number';w.min=1;w.step=1;w.value=S.week;w.setAttribute('aria-label','Program week');w.onchange=()=>{if(Number.isSafeInteger(+w.value)&&+w.value>0){navigateTrainingDay(+w.value,S.day)}};row.append(w,btn('›',()=>{navigateTrainingDay(S.week+1,S.day)}));shell.append(row)}

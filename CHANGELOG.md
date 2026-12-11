@@ -1,5 +1,10 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.54
+
+- Choose from 50 more portraits in Theme Studio and your profile, including the Namek and BADMAN outfits, the Ginyu Force, more androids, and outfit galleries for Bulma, Chi-Chi and Android 18.
+- Open Log sleep or Sleep history directly from the top of Home in both layouts.
+
 ## Android 1.4.53
 
 - Track bedtime, wake time, and a Good or Bad rating in Progress → Sleep. Log from Home, review your seven-day average, or import sleep sessions from Health Connect on Android 14 and later.

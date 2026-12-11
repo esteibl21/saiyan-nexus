@@ -1295,3 +1295,7 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .sleep-average,.sleep-entry small,.sleep-entry span{display:block}
 .sleep-entry{display:flex;gap:.75em;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.75em 0;border-bottom:1px solid currentColor}
 .sleep-actions{display:flex;gap:.4em}.sleep-average{margin-top:1em}
+
+#rb-screen .sleep-shortcuts{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.5rem 0;padding:0;background:none;border:0}
+.sleep-shortcuts button{display:inline-flex;justify-content:center;align-items:center;gap:.45rem;min-height:44px;margin:0}
+.sleep-shortcuts .zc-icon{width:1.25rem;height:1.25rem;flex:none}

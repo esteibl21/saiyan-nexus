@@ -138,7 +138,7 @@ window.ChamberFriends = (() => {
    const groups=new Map();
    const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
    for(const entry of characters){
-     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name;
+     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name.split(' · ')[0];
      if(!groups.has(group))groups.set(group,[]);
      groups.get(group).push(entry);
    }

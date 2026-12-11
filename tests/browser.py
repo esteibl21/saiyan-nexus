@@ -565,6 +565,44 @@ class MobileTests(unittest.TestCase):
         tracker.get_by_role("button",name="Cardio history").click()
         expect(p.locator(".cardio-history")).to_have_count(1)
 
+    def test_sleep_shortcuts_on_home_in_both_layouts(self):
+        self.open()
+        p=self.page
+        for appearance in ['', 'dark', 'light']:
+            p.evaluate("(a)=>{S.clubAppearance=a;save();render()}",appearance)
+            row=p.get_by_role("navigation",name="Sleep shortcuts")
+            log=row.get_by_role("button",name="Log sleep")
+            history=row.get_by_role("button",name="Sleep history")
+            expect(log).to_be_in_viewport()
+            expect(history).to_be_in_viewport()
+            self.assertTrue(row.evaluate("""e=>{const box=e.getBoundingClientRect(), title=document.querySelector('.zc-top')||document.querySelector('#rb-screen .scene');
+                const workout=document.querySelector('.zc-hero')||document.querySelector('#rb-screen [data-card="Today’s workout"]');
+                return box.top>=title.getBoundingClientRect().bottom-1 && box.bottom<=workout.getBoundingClientRect().top+1;}"""))
+            log.click()
+            expect(p.get_by_role("dialog",name="Log sleep")).to_be_visible()
+            p.get_by_role("dialog",name="Log sleep").get_by_role("button",name="Close").click()
+            history.click()
+            expect(p).to_have_url(re.compile(r"#progress/sleep$"))
+            p.go_back()
+            expect(row).to_be_visible()
+
+    def test_new_outfits_in_profile_picker(self):
+        p=self.page
+        p.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open("friends")
+        p.get_by_text("Choose character ·",exact=False).click()
+        search=p.get_by_role("searchbox")
+        grid=p.locator(".friend-portraits")
+        for query,label in [('badman','Vegeta · Pink BADMAN shirt'),('jeice','Ginyu Force · Jeice'),
+                            ('frieza torn','Goku · Super Saiyan 1 debut on Namek (Frieza saga, torn gi)'),
+                            ('pink tracksuit','Android 18 · Pink tournament tracksuit'),('gero','Android 20 · Dr. Gero')]:
+            search.fill(query)
+            option=grid.get_by_role("button",name=label,exact=True)
+            expect(option).to_be_visible()
+            self.assertTrue(option.locator("img").evaluate("async i=>{await i.decode();return i.naturalWidth>0}"))
+        option.click()
+        expect(p.get_by_text("Choose character · Android 20 · Dr. Gero",exact=True)).to_be_visible()
+
     def test_sleep_logs_ratings_history_and_home(self):
         p=self.page
         p.clock.set_system_time("2026-12-11T12:00:00")
@@ -1625,7 +1663,7 @@ class MobileTests(unittest.TestCase):
             next_page=browser.get_by_role("button",name="Next photos")
             if next_page.is_disabled():break
             next_page.click()
-        self.assertEqual(len(seen),98)
+        self.assertEqual(len(seen),148)
         self.assertEqual(len([f for f in seen if not f.startswith("portraits/")]),21)
         search=browser.get_by_role("searchbox")
         search.fill("Majiin Vegeta")
