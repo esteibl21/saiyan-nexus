@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 root = Path(__file__).resolve().parents[1]
-files = ["index.html", "chamber-profile.js", "launch-scenes.js", "barcode/reader.js", "barcode/zxing_reader.wasm", "movement-thumbnails.js", "manifest.json", "nexus14.js", "cardio.js", "theme-media.js", "chamber-friends.js", "nexus14.css", "simplified.css", "movement14.js", "meal-art/product-sources.md", "restaurant-photos.js", "product-library.js", "food-portions.js", "food-scanner.js", "nutrition-label.mjs", "scanner-product.mjs", "drink-types.json", "drink-types.mjs", "restaurant-menu.mjs", "restaurant-listings.mjs", "menu-additions.mjs"]
+files = ["index.html", "chamber-profile.js", "launch-scenes.js", "barcode/reader.js", "barcode/zxing_reader.wasm", "movement-thumbnails.js", "manifest.json", "nexus14.js", "cardio.js", "sleep.js", "theme-media.js", "chamber-friends.js", "nexus14.css", "simplified.css", "movement14.js", "meal-art/product-sources.md", "restaurant-photos.js", "product-library.js", "food-portions.js", "food-scanner.js", "nutrition-label.mjs", "scanner-product.mjs", "drink-types.json", "drink-types.mjs", "restaurant-menu.mjs", "restaurant-listings.mjs", "menu-additions.mjs"]
 files += sorted(p.name for p in root.iterdir() if p.suffix in {".png", ".jpg", ".webp", ".svg", ".wav"})
 for folder, pattern in [("fonts", "*.ttf"), ("meal-art", "*.webp"), ("demos", "*.webp"), ("portraits", "*.webp"), ("motion-art", "*.webm"), ("motion-art", "launch-*.mp4"), ("motion-art", "*.webp")]:
     files += sorted(p.relative_to(root).as_posix() for p in (root / folder).glob(pattern))

@@ -1287,3 +1287,11 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 .finished-workout-detail>div{margin-top:8px}
 
 .workout-history-editor fieldset{min-width:0;margin:8px 0;padding:10px}.history-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.history-set input{width:100%;box-sizing:border-box}.history-set button{grid-column:1/-1;justify-self:start}.finished-workout-detail>button{margin:8px 6px 0 0}
+
+.sleep-form input[type="datetime-local"]{box-sizing:border-box;max-width:100%;min-width:0;width:100%}
+.sleep-rating{display:flex;flex-wrap:wrap;gap:.8em;margin:1em 0}
+.sleep-form .sleep-rating label{display:inline-flex;align-items:center;gap:.35em;min-height:44px}
+.sleep-rating input[type="radio"]{width:auto;min-width:0;margin:0}
+.sleep-average,.sleep-entry small,.sleep-entry span{display:block}
+.sleep-entry{display:flex;gap:.75em;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.75em 0;border-bottom:1px solid currentColor}
+.sleep-actions{display:flex;gap:.4em}.sleep-average{margin-top:1em}

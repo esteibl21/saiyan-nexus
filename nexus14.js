@@ -8,7 +8,7 @@ if(window.ChamberNative)pageMap.friends='friends';
 const prior=render;
 const sections = {
  home:['Overview','Tools'], training:['Today','Week','Cardio','Exercises','Tools'], nutrition:['Today','Plan','Consumed','Tools'],
- groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Tools']
+ groceries:['Shopping List','Pantry','Meal Plan','Tools'], progress:['Overview','Photos','Trends','Sleep','Tools']
 };
 const toolPages={
  daily:'training',weekly:'training',training:'training',guide:'training',exercises:'training',exercise:'training',
@@ -528,6 +528,7 @@ const clubPaths = {
  nutrition:'<path d="M5 3v6m3-6v6m3-6v6c0 4-6 4-6 0m3 3v9M19 3c-3 3-4 7-4 10h4m0 8V3"/>',
  groceries:'<path d="m3 9 3 11h12l3-11zM2 9h20M8 9l4-6 4 6m-6 3v5m4-5v5"/>',
  progress:'<path d="M3 4v16h18M6 15l4-5 4 2 6-8"/>',
+ sleep:'<path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
  settings:'<path d="M3 6h8m5 0h5M3 12h2m5 0h11M3 18h10m5 0h3"/><circle cx="13.5" cy="6" r="2.3"/><circle cx="7.5" cy="12" r="2.3"/><circle cx="15.5" cy="18" r="2.3"/>',
  studio:'<path d="m4 20 12-12 3 3L7 23zM18 2v4m-2-2h4M5 4v4M3 6h4"/>',
@@ -571,7 +572,7 @@ function clubLogFood(){
 }
 function clubQuickLog(){
  const {a,d}=dialog('Quick log'),list=el('div','zc-picker');
- for(const [name,icon,action] of [['Log food','nutrition',clubLogFood],['Add water','water',()=>trackerEditor(5)],['Log a measurement','scale',measurements19],['Scan food','scan',()=>scan19()]]){
+ for(const [name,icon,action] of [['Log food','nutrition',clubLogFood],['Add water','water',()=>trackerEditor(5)],['Log a measurement','scale',measurements19],['Log sleep','sleep',()=>sleepUI.edit()],['Scan food','scan',()=>scan19()]]){
    list.append(clubButton(name,icon,()=>{d.remove();action()},'zc-picker-action'));
  }a.append(list);
 }
@@ -724,7 +725,7 @@ function clubHome(){
      const info=el('div');info.append(el('small','zc-section-label',idx>=0?'Dinner suggestion':'Logged dinner'),el('h2','',meal[0]),el('p','',meal[2]+' kcal · '+meal[3]+' g protein'),btn(idx>=0?'Log dinner':'Edit dinner',()=>pickMeal(slot,chosen),'zc-text-btn'));c.append(info);row.append(c)}
  }
  const quick=card('Quick actions');quick.classList.add('zc-shortcuts');quick.append(clubHeading('Quick actions'));
- for(const [label,icon,cb] of [['Scan food','scan',()=>scan19()],['Log a measurement','scale',measurements19],['Theme Studio','studio',studio]])quick.append(clubButton(label,icon,cb,'zc-action-row'));
+ for(const [label,icon,cb] of [['Scan food','scan',()=>scan19()],['Log a measurement','scale',measurements19],['Log sleep','sleep',()=>sleepUI.edit()],['Theme Studio','studio',studio]])quick.append(clubButton(label,icon,cb,'zc-action-row'));
  row.append(quick);shell.append(row);
 }
 function clubDock(){
@@ -1360,7 +1361,7 @@ function home(){
  c.append(emblem,summary,b);shell.append(c,cardioUI.homeGlance(()=>{sub.training='Cardio';go('training')}),homeNutrition(trackers));
  shell.append(nextMealCard());
  shell.append(foodScanner());
- const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
+ const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Log sleep',()=>sleepUI.edit()),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
 }
 function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
 function weekControl(){let row=el('div','rb-row rb-between');row.append(el('small','','Program week'),btn('‹',()=>{navigateTrainingDay(Math.max(1,S.week-1),S.day)}));const w=el('input');w.type='number';w.min=1;w.step=1;w.value=S.week;w.setAttribute('aria-label','Program week');w.onchange=()=>{if(Number.isSafeInteger(+w.value)&&+w.value>0){navigateTrainingDay(+w.value,S.day)}};row.append(w,btn('›',()=>{navigateTrainingDay(S.week+1,S.day)}));shell.append(row)}
@@ -2840,7 +2841,8 @@ function activityTrends(overview=false){
  }
  range.onchange=metric.onchange=draw;draw();c.append(controls,readout,plot,dates,details);return c;
 }
-function progress(){tabs(['Overview','Photos','Trends']);if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(activityTrends(),trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats,activityTrends(true),trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+const sleepUI=ChamberSleep.ui({el,btn,card,dialog,field:mealField,receipt:trackerReceipt,refresh:()=>{if(!tools&&(page==='home'||(page==='progress'&&sub.progress==='Sleep')))draw()}});
+function progress(){tabs(['Overview','Photos','Trends','Sleep']);if(sub.progress==='Sleep'){sleepUI.page(shell);return}if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(activityTrends(),trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats,activityTrends(true),trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){

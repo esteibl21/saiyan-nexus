@@ -565,6 +565,78 @@ class MobileTests(unittest.TestCase):
         tracker.get_by_role("button",name="Cardio history").click()
         expect(p.locator(".cardio-history")).to_have_count(1)
 
+    def test_sleep_logs_ratings_history_and_home(self):
+        p=self.page
+        p.clock.set_system_time("2026-12-11T12:00:00")
+        self.open()
+        p.get_by_role("button",name="Log sleep",exact=True).click()
+        dlg=p.get_by_role("dialog",name="Log sleep")
+        dlg.get_by_label("Bedtime").fill("2026-12-10T23:15")
+        dlg.get_by_label("Wake time").fill("2026-12-11T07:30")
+        dlg.get_by_role("radio",name="Good").check()
+        dlg.get_by_role("button",name="Save sleep").click()
+        expect(p.get_by_role("status").filter(has_text="Sleep saved")).to_be_visible()
+        self.main_tab("Progress")
+        p.get_by_role("button",name="Sleep",exact=True).click()
+        expect(p).to_have_url(re.compile(r"#progress/sleep$"))
+        p.reload()
+        entry=p.locator(".sleep-entry")
+        expect(entry).to_contain_text("Dec 11, 2026 · 8h 15m")
+        expect(entry).to_contain_text("Good")
+        expect(p.locator(".sleep-average")).to_have_text("8h 15m average per logged day")
+        p.get_by_role("button",name="Log sleep").click()
+        dlg.get_by_role("button",name="Save sleep").click()
+        expect(dlg.get_by_role("status")).to_contain_text("overlaps")
+        dlg.get_by_role("button",name="Close").click()
+        entry.get_by_role("button",name="Edit").click()
+        edit=p.get_by_role("dialog",name="Edit sleep")
+        edit.get_by_label("Wake time").fill("2026-12-10T07:30")
+        edit.get_by_role("button",name="Save sleep").click()
+        expect(edit.get_by_role("status")).to_contain_text("after bedtime")
+        edit.get_by_label("Wake time").fill("2026-12-11T06:45")
+        edit.get_by_role("radio",name="Bad").check()
+        edit.get_by_role("button",name="Save sleep").click()
+        expect(entry).to_contain_text("Bad")
+        expect(p.locator(".sleep-average")).to_have_text("7h 30m average per logged day")
+        p.once("dialog",lambda d:d.accept())
+        entry.get_by_role("button",name="Delete").click()
+        expect(entry).to_have_count(0)
+        self.fit()
+        p.evaluate("S.clubAppearance='dark';save();render()")
+        p.get_by_role("button",name="Quick log").click()
+        p.get_by_role("dialog",name="Quick log").get_by_role("button",name="Log sleep").click()
+        expect(dlg.get_by_role("radio",name="Good")).to_be_visible()
+        expect(dlg.get_by_role("radio",name="Bad")).to_be_visible()
+
+    def test_health_sleep_import_keeps_user_ratings_and_deletions(self):
+        p=self.page
+        p.clock.set_system_time("2026-12-11T12:00:00")
+        p.add_init_script("""window.testSleep={id:'first',origin:'watch.test',source:'Watch',
+                     start:1796943600000,end:1796972400000,day:'2026-12-11'};
+           window.ChamberNative={sleepStatus:()=>'connected',cardioRequest:(id,op)=>{
+             if(op==='sleep')queueMicrotask(()=>ChamberCardio.receive({id,rows:[testSleep,{...testSleep,id:'duplicate'}]}));
+           }}""")
+        self.open("progress/sleep")
+        imp=p.get_by_role("button",name="Import from Health Connect")
+        imp.click()
+        entry=p.locator(".sleep-entry")
+        expect(entry).to_have_count(1)
+        expect(entry).to_contain_text("Unrated")
+        entry.get_by_role("button",name="Edit").click()
+        edit=p.get_by_role("dialog",name="Edit sleep")
+        edit.get_by_role("radio",name="Good").check()
+        edit.get_by_role("button",name="Save sleep").click()
+        p.evaluate("testSleep.end-=3600000")
+        imp.click()
+        expect(entry).to_contain_text("7h 0m")
+        expect(entry).to_contain_text("Good")
+        p.once("dialog",lambda d:d.accept())
+        entry.get_by_role("button",name="Delete").click()
+        # Deleting a night also suppresses its duplicate source record.
+        imp.click()
+        expect(entry).to_have_count(0)
+        expect(p.get_by_role("status").filter(has_text="No new sleep entries")).to_be_visible()
+
     def test_progress_activity_trends_and_overlap(self):
         p=self.page
         p.clock.install(time="2026-12-07T12:00:00")

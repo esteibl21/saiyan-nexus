@@ -26,6 +26,7 @@ final class CardioHealth {
     private final HealthConnectManager manager;
     private final Consumer<JSONObject> send;
     private int permissionId;
+    private boolean sleepPermission;
 
     CardioHealth(Activity activity, Consumer<JSONObject> send) {
         this.activity = activity;
@@ -53,7 +54,48 @@ final class CardioHealth {
     void permissionResult() {
         int id = permissionId;
         permissionId = 0;
-        if (id != 0) list(id);
+        boolean sleep = sleepPermission;
+        sleepPermission = false;
+        if (id != 0) {
+            if (sleep) readSleep(id); else list(id);
+        }
+    }
+    String sleepStatus() {
+        if (manager == null) return "unavailable";
+        return granted(READ_SLEEP) ? "connected" : "available";
+    }
+    void sleep(int id) {
+        if (manager == null) { fail(id,"Health Connect is unavailable."); return; }
+        if (granted(READ_SLEEP)) { readSleep(id); return; }
+        if (permissionId != 0) { fail(id,"Finish the open permission request first."); return; }
+        permissionId = id;
+        sleepPermission = true;
+        try { activity.requestPermissions(new String[]{READ_SLEEP}, PERMISSION_REQUEST); }
+        catch (RuntimeException e) {
+            permissionId = 0; sleepPermission = false;
+            fail(id,"Open Health Connect permissions and allow sleep.");
+        }
+    }
+    private void readSleep(int id) {
+        if (!granted(READ_SLEEP)) { fail(id,"Allow sleep access in Health Connect to import sessions."); return; }
+        Instant now = Instant.now();
+        sleepPage(id,range(now.minus(Duration.ofDays(28)),now),-1L,new JSONArray());
+    }
+    private void sleepPage(int id, TimeInstantRangeFilter period, long token, JSONArray rows) {
+        ReadRecordsRequestUsingFilters.Builder<SleepSessionRecord> builder =
+            new ReadRecordsRequestUsingFilters.Builder<>(SleepSessionRecord.class).setTimeRangeFilter(period).setPageSize(100);
+        if (token == -1L) builder.setAscending(false); else builder.setPageToken(token);
+        manager.readRecords(builder.build(), activity.getMainExecutor(), receive(id, page -> {
+            for (SleepSessionRecord entry : page.getRecords()) {
+                String origin = entry.getMetadata().getDataOrigin().getPackageName();
+                rows.put(new JSONObject().put("origin",origin).put("source",sourceLabel(origin))
+                    .put("id",entry.getMetadata().getId()).put("start",entry.getStartTime().toEpochMilli())
+                    .put("end",entry.getEndTime().toEpochMilli())
+                    .put("day",entry.getEndTime().atOffset(entry.getEndZoneOffset()).toLocalDate().toString()));
+            }
+            if (page.getNextPageToken() == -1L) reply(id,"rows",rows);
+            else sleepPage(id,period,page.getNextPageToken(),rows);
+        }));
     }
     void settings() {
         try { activity.startActivity(new Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
@@ -65,9 +107,9 @@ final class CardioHealth {
         return new OutcomeReceiver<T,HealthConnectException>() {
             public void onResult(T result) {
                 try { next.accept(result); }
-                catch (JSONException | RuntimeException e) { fail(id, "Could not read this workout. Check permissions and try again."); }
+                catch (JSONException | RuntimeException e) { fail(id, "Could not read the health record. Check permissions and try again."); }
             }
-            public void onError(HealthConnectException e) { fail(id, "Health Connect could not read the workout. Check permissions and try again."); }
+            public void onError(HealthConnectException e) { fail(id, "Health Connect could not read the health record. Check permissions and try again."); }
         };
     }
     private <T> OutcomeReceiver<T,HealthConnectException> optional(int id, Runnable skip, Result<T> next) {
@@ -106,14 +148,17 @@ final class CardioHealth {
             else reply(id,"rows",rows);
         }));
     }
-    private JSONObject summary(ExerciseSessionRecord entry) throws JSONException {
-        String source = entry.getMetadata().getDataOrigin().getPackageName();
+    private String sourceLabel(String source) {
         String label = source;
         try {
             PackageManager pm = activity.getPackageManager();
             label = pm.getApplicationLabel(pm.getApplicationInfo(source,0)).toString();
         } catch (PackageManager.NameNotFoundException ignored) { }
-        return new JSONObject().put("id",entry.getMetadata().getId()).put("origin",source).put("source",label)
+        return label;
+    }
+    private JSONObject summary(ExerciseSessionRecord entry) throws JSONException {
+        String source = entry.getMetadata().getDataOrigin().getPackageName();
+        return new JSONObject().put("id",entry.getMetadata().getId()).put("origin",source).put("source",sourceLabel(source))
             .put("title",entry.getTitle() == null ? "" : entry.getTitle().toString())
             .put("modified",entry.getMetadata().getLastModifiedTime().toEpochMilli()).put("type",entry.getExerciseType()).put("start",entry.getStartTime().toEpochMilli())
             .put("end",entry.getEndTime().toEpochMilli());

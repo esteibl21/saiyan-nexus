@@ -849,5 +849,5 @@ window.ChamberCardio = (() => {
     }
     return {page,exerciseTracker,homeGlance,dailySeries,recordLifting,liftingCalories,reset};
   }
-  return {ui,receive};
+  return {ui,receive,request};
 })();

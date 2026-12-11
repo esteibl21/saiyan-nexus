@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.53
+
+- Track bedtime, wake time, and a Good or Bad rating in Progress → Sleep. Log from Home, review your seven-day average, or import sleep sessions from Health Connect on Android 14 and later.
+
 ## Android 1.4.52
 
 - Review, edit or permanently delete individual logged workouts from Training or your profile. Changes update workout counts, XP, rank and lifting history across current and archived plans.

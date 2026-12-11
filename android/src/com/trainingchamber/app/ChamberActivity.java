@@ -458,6 +458,7 @@ public final class ChamberActivity extends Activity {
                 }
             });
         }
+        @JavascriptInterface public String sleepStatus(){return Build.VERSION.SDK_INT>=34 && cardio!=null?cardio.sleepStatus():"unavailable";}
         @JavascriptInterface public String cardioStatus(){return Build.VERSION.SDK_INT>=34 && cardio!=null?cardio.status():"unavailable";}
         @JavascriptInterface public void cardioRequest(int id,String action,String record){
             runOnUiThread(()->{
@@ -465,6 +466,7 @@ public final class ChamberActivity extends Activity {
                 try{
                     switch(action){
                         case "connect": cardio.request(id);break;
+                        case "sleep": cardio.sleep(id);break;
                         case "list": cardio.list(id);break;
                         case "workout": cardio.details(id,record);break;
                         case "settings": cardio.settings();break;
