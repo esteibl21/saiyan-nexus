@@ -53,7 +53,9 @@ class AndroidPackages(unittest.TestCase):
                 self.assertIn('chamberEdition = "'+web_edition+'"', profile)
                 seed = json.loads(re.search(r"^const chamberSeed = (.*);$", profile, re.M)[1])
                 self.assertTrue(seed == (backup if edition=="personal" else None), "Seed differs from the requested edition")
-                self.assertEqual(len([n for n in names if n.startswith(prefix+"portraits/") and n.endswith(".webp")]), 77)
+                self.assertEqual({n.removeprefix(prefix+"portraits/") for n in names
+                                  if n.startswith(prefix+"portraits/") and n.endswith(".webp")},
+                                 {p.name for p in (ROOT/"portraits").glob("*.webp")})
                 self.assertIn('data-android', z.read(prefix+"index.html").decode())
                 self.assertNotIn(prefix+"sw.js", names)
                 metadata = json.loads(z.read(prefix+"engine/model.json"))
