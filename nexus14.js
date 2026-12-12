@@ -338,15 +338,15 @@ function completedExercises(routine){
  return routine.filter((_,i)=>record['done'+i]).length;
 }
 const scenes={
- home:['Training','Chamber','Saiyan','saiyan-highlands.webp','saiyan-highlands.webp','#ffc453'],
- training:['Gravity','Room','Saiyan Training','gravity-room.webp','gravity-room.webp','#ff7947'],
- nutrition:['Senzu Bean','Station','Korin’s Tower','korin-sanctuary.webp','korin-sanctuary.webp','#a0e36b'],
- groceries:['Capsule','Corp','Supply division','capsule-lab.webp','capsule-lab.webp','#66c9ff'],
+ home:['Training','Chamber','Saiyan','saiyan-highlands.webp','highlands-scenery.webp','#ffc453'],
+ training:['Gravity','Room','Saiyan Training','gravity-room.webp','chamber-interior.webp','#ff7947'],
+ nutrition:['Senzu Bean','Station','Korin’s Tower','korin-sanctuary.webp','tower-garden.webp','#a0e36b'],
+ groceries:['Capsule','Corp','Supply division','capsule-lab.webp','capsule-hangar.webp','#66c9ff'],
  progress:['Training','Progress','The Lookout','lookout-terrace.webp','lookout-terrace.webp','#97e1ff']
 };
 const reunionArt='friends-reunion.webp';
-if(pageMap.friends)scenes.friends=['Friends','','Z Fighters',reunionArt,reunionArt,'#edb765'];
-const {characters}=ChamberCharacterArt;
+if(pageMap.friends)scenes.friends=['Friends','','Z Fighters',reunionArt,'highlands-scenery.webp','#edb765'];
+const characters=[...ChamberCharacterArt.characters,...ChamberCharacterArt.fights];
 const defaultArt=()=>scenes[page][3];
 const characterScenes={
  'saiyan-highlands.webp':['goku-header.webp','highlands-scenery.webp'],
@@ -354,8 +354,15 @@ const characterScenes={
  'korin-sanctuary.webp':['korin-header.webp','tower-garden.webp'],
  'capsule-lab.webp':['bulma-header.webp','capsule-hangar.webp']
 };
-const originalScenes=[
+const pageScenery=[
  ...ChamberCharacterArt.scenery,
+ ['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
+ ['Tower garden','tower-garden.webp'],['Capsule hangar','capsule-hangar.webp'],['Lookout terrace','lookout-terrace.webp'],
+ ['Gravity chamber','theme-red.jpg'],['Time Chamber','chamber.jpg'],['Capsule sunset','capsule-horizon.webp'],
+ ['Dragon Ball landscape','r4-world.jpg']
+];
+const sceneryFiles=new Set(pageScenery.map(([,file])=>file));
+const originalScenes=[
  ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
  ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
  ['Z Fighters reunion',reunionArt],['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
@@ -370,14 +377,17 @@ const originalScenes=[
 const pagePortraits=[['Goku · Highlands','goku-header.webp'],['Vegeta · Gravity Room','vegeta-header.webp'],
  ['Korin · Tower','korin-header.webp'],['Bulma · Capsule Corp','bulma-header.webp']];
 function sceneBackground(t){
- const src=artURL(t.art||defaultArt()),frame=characterScene(t);
- if(page==='friends' && src===reunionArt && !t.background?.art)return 'highlands-scenery.webp';
- return artURL(t.background?.art)||(frame?frame[1]:src?.startsWith('portraits/')?ChamberCharacterArt.backdrop(src):src);
+ const background=artURL(t.background?.art);
+ if(background?.startsWith('data:image/')||ChamberArt.uploaded(background))return background;
+ const file=background||artURL(t.art);
+ if(sceneryFiles.has(file))return file;
+ // Earlier releases also offered these scenery files under other names.
+ if(file==='landscape.jpg'||file==='world.jpg')return 'capsule-horizon.webp';
+ if(file==='theme-blue.jpg')return 'chamber.jpg';
+ return characterScenes[file]?.[1]||scenes[page][4];
 }
 function keepBackground(t){
- if(t.background)return;
- const layer=q('.environment',shell);
- t.background={art:sceneBackground(t),fit:layer?.dataset.widthFit==='true'?'width':'cover',zoom:t.zoom??1};
+ t.background??={art:sceneBackground(t)};
 }
 function frameCharacterHeader(host,file){
  if(!file?.startsWith('portraits/'))return;
@@ -391,19 +401,12 @@ function layoutPortrait(img,t){
  if(t.panOrigin)img.style.translate=((t.x??50)-t.panOrigin.x)+'% '+((t.y??sceneY(t))-t.panOrigin.y)+'%';
 }
 function applyBackdropCrop(layer,t){
- const src=artURL(t.art||defaultArt()), bg=t.background;
- const pos=(t.x??50)+'% '+(t.y??sceneY(t))+'%';
- const standardLookout=src==='lookout-terrace.webp'&&(t.widthFit||((t.x??50)===50&&(t.y??0)===0&&(t.zoom??1)===1));
- layer.dataset.widthFit=String(bg?bg.fit!=='cover':!!standardLookout);
- if(bg){
-   layer.style.backgroundPosition='center top';
-   layer.style.transformOrigin='center top';
-   layer.style.transform='translate('+((bg.x??50)-50)+'%, '+(bg.y??0)+'%) scale('+(bg.zoom??1)+')';
- }else{
-   layer.style.backgroundPosition=layer.style.transformOrigin=pos;
-   layer.style.transform='scale('+(t.zoom??1)+')';
- }
- layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??(bg||worldArt.has(src)?100:67))/100;
+ const bg=t.background||{};
+ const position=clamp(bg.x??50,0,100)+'% '+clamp(bg.y??50,0,100)+'%';
+ layer.style.backgroundPosition=layer.style.transformOrigin=position;
+ layer.style.transform='scale('+clamp(bg.zoom??1,1,3)+')';
+ layer.style.setProperty('--backdrop-position',position);
+ layer.style.opacity=t.plain||t.fullPage===false?0:(t.backgroundStrength??100)/100;
 }
 function characterScene(theme){
  if(theme.plain||theme.pageEnergy)return null;
@@ -417,11 +420,10 @@ function backdrop(){
  if(plainSimplifiedBackground() || (clubMode() && !t.pageEnergy && (t.plain||(!t.art&&!t.background?.art)))){
    shell.dataset.world='false';document.body.style.setProperty('--world-art','none');return;
  }
- const src=artURL(t.art||scene[4]);
  const background=sceneBackground(t),moving=ChamberArt.isMotion(background);
  const picture=moving?'none':'url('+JSON.stringify(background)+')';
  shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
- shell.dataset.world=String((worldArt.has(src)||!!t.background)&&!t.plain&&!t.pageEnergy&&t.fullPage!==false);
+ shell.dataset.world=String(!t.plain&&!t.pageEnergy&&t.fullPage!==false);
  document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
  const layer=el('div','environment');layer.style.backgroundImage=picture;
  if(moving&&!t.pageEnergy&&!t.plain&&t.fullPage!==false)layer.append(ChamberArt.element(background,'backdrop-media'));
@@ -710,6 +712,7 @@ function header(){
  const frame=characterScene(t);
  const im=ChamberArt.element(frame?frame[0]:ChamberCharacterArt.header(artURL(t.art||scene[3])),'scene-art');if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
+ if(sceneryFiles.has(src)&&(!t.art||src===sceneBackground(t)))h.classList.add('scenery-header');
  if(src==='gravity-room.webp'){
    h.classList.add('chamber-scene');
    const untouched=!t.panOrigin && (t.zoom??1)===1 && (t.x??50)===50 && (t.y??0)===0;
@@ -3538,7 +3541,6 @@ function studio() {
  }
  function rebuild() {
    if(characterScene(draft))draft.portraitLayout=true;
-   if(!draft.background && artURL(draft.art||defaultArt())==='lookout-terrace.webp' && (draft.zoom??1)===1 && (draft.x??50)===50 && (draft.y??0)===0)draft.widthFit=true;
    uploadVersion++; busy = false;
    a.replaceChildren();
    const head = el('div','studio-head');
@@ -3585,7 +3587,7 @@ function studio() {
    for(const [id,title,caption,file,energy] of choices) {
      const choice = btn('',() => {
        delete draft.background;delete draft.panOrigin;
-       Object.assign(draft,{art:file,widthFit:file==='lookout-terrace.webp',portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
+       Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file],plain:false,pageEnergy:'',fullPage:true,x:50,y:sceneY({art:file}),zoom:1,accent:scenes[id][5]});
        clearPanelOverrides(draft,['border','energy','animate']);
        draft.all = {...draft.all,border:energy==='blue'?'blue':'gold',energy,animate:true};
        refresh();
@@ -3598,7 +3600,7 @@ function studio() {
      choice.append(pic,label); list.append(choice);
    }
    a.append(list);
-   function photoGallery(title,items,pick,current,alwaysOpen=false,keywords=name=>name){
+   function photoGallery(title,items,pick,current,alwaysOpen=false,keywords=name=>name,defaultPhoto=defaultArt()){
      const gallery=el('section','character-gallery'),head=el('div','gallery-heading');
      const controls=el('div','gallery-controls'),grid=el('div','character-roster');
      const search=el('input');search.type='search';search.placeholder=title==='Character artwork'?'Search characters or forms':'Search artwork';
@@ -3633,7 +3635,7 @@ function studio() {
          const button=btn('',()=>pick(file,x), 'character-option');
          button.dataset.file=file;button.setAttribute('aria-label',name);
          button.setAttribute('aria-pressed',String(file===current()));
-         const img=el('img');img.alt='';img.src=ChamberArt.isMotion(file)?file.replace(/\.webm$/,'.webp'):file||defaultArt();img.loading='lazy';
+         const img=el('img');img.alt='';img.src=ChamberArt.isMotion(file)?file.replace(/\.webm$/,'.webp'):file||defaultPhoto;img.loading='lazy';
          img.style.objectPosition=(x??50)+'% '+(x===undefined?14:50)+'%';
          button.append(img,el('span','',name));grid.append(button);
        }
@@ -3648,7 +3650,7 @@ function studio() {
    let familyPage;
    function versions(name){
      const back=btn('‹ All characters',()=>{gallery.replaceChildren(familyPage)},'back-families');
-     const options=photoGallery(name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??sceneX({art:file}),ChamberCharacterArt.scenic(file)?50:x===undefined?14:50),foreground,true);
+     const options=photoGallery(name==='Fights'?'Fight scenes':name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??sceneX({art:file}),ChamberCharacterArt.scenic(file)?50:x===undefined?14:50),foreground,true);
      gallery.replaceChildren(back,options);back.focus({preventScroll:true});
    }
    familyPage=photoGallery('Character artwork',familyEntries,file=>versions(familyFor(file)),
@@ -3684,7 +3686,7 @@ function studio() {
    base.oninput=()=>{draft.pageColor=base.value;refresh()}; field('Page color',base,art);
    function useImage(file,x=50,y=50) {
      delete draft.panOrigin;
-     Object.assign(draft,{art:file,widthFit:(file||defaultArt())==='lookout-terrace.webp',portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
+     Object.assign(draft,{art:file,portraitLayout:!!characterScenes[file||defaultArt()],pageEnergy:'',plain:false,fullPage:true,x,y,zoom:1});refresh();
    }
    function useCharacter(file,x=50,y=0) {
      keepBackground(draft);
@@ -3715,19 +3717,15 @@ function studio() {
    }
    upload('Upload artwork',art,1100,file=>ChamberArt.isMotion(file)?useCharacter(file,50,50):useImage(file));
    const bgEditor=group('Background artwork');
-   const bgFiles=[...originalScenes,...ChamberArt.clips,...characters.map(([label,file])=>[label,file]),...pagePortraits];
-   const bgGallery=photoGallery('Background image',[['Follow scene',''],...bgFiles],file=>{
+   const selectedBackground=()=>draft.background?.art?sceneBackground(draft):'';
+   const bgGallery=photoGallery('Background image',[['Page scenery',''],...pageScenery],file=>{
      if(file)draft.background={art:file};else delete draft.background;
      draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh();
-   },()=>draft.background?.art||'');
+   },selectedBackground,false,name=>name,sceneBackground({...draft,background:null}));
    bgEditor.append(bgGallery);
-   const bgFit=select([['width','Fit to width'],['cover','Fill screen']],'width',value=>{
-     keepBackground(draft);draft.background.fit=value;refresh();
-   });
-   field('Background fit',bgFit,bgEditor);
    upload('Upload background',bgEditor,1400,image=>{draft.background={art:image};draft.plain=false;draft.pageEnergy='';draft.fullPage=true;refresh()});
    const bgControls={};
-   for(const [label,key,min,max,step,initial] of [['Background size','zoom',.35,3,.05,1],['Background horizontal position','x',0,100,1,50],['Background vertical position','y',-100,100,1,0]]){
+   for(const [label,key,min,max,step,initial] of [['Background size','zoom',1,3,.05,1],['Background horizontal position','x',0,100,1,50],['Background vertical position','y',0,100,1,50]]){
      const input=el('input');Object.assign(input,{type:'range',min,max,step,value:initial});
      input.oninput=()=>{
        keepBackground(draft);
@@ -3860,7 +3858,7 @@ function studio() {
        if(bg)applyBackdropCrop(bg,draft);
      }
      cropControls.y.min=q('.framed-portrait,.separate-portrait,.reunion-scene',shell)?-100:0;
-     for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:worldArt.has(artURL(draft.art||defaultArt()))?100:67}))cropControls[key].value=draft[key]??value;
+     for(const [key,value] of Object.entries({x:sceneX(draft),y:sceneY(draft),zoom:1,backgroundStrength:100}))cropControls[key].value=draft[key]??value;
    }
    function refresh() {
      draw();
@@ -3869,7 +3867,6 @@ function studio() {
      const frame=q('.framed-portrait,.separate-portrait,.reunion-scene',clone);
      cropPreview.dataset.world=String(!!(frame||draft.background)&&shell.dataset.world==='true');
      const backdrop=q('.environment',clone);
-     cropPreview.dataset.widthFit=backdrop?.dataset.widthFit||'false';
      cropPreview.dataset.worldCrop=String(!frame&&shell.dataset.world==='true');
      cropPreview.style.setProperty('--world-ratio',shell.style.getPropertyValue('--world-ratio'));
      const cropScene=q('.scene,.zc-top',clone).cloneNode(true);
@@ -3893,9 +3890,8 @@ function studio() {
      for(const option of qa('.character-option',familyPage))
        option.setAttribute('aria-pressed',String(option.getAttribute('aria-label')===selectedFamily));
      for(const option of qa('.character-option',bgGallery))
-       option.setAttribute('aria-pressed',String(option.dataset.file===(draft.background?.art||'')));
-     bgFit.value=q('.environment',shell)?.dataset.widthFit==='true'?'width':'cover';
-     for(const [key,value] of Object.entries({zoom:1,x:50,y:0}))bgControls[key].value=draft.background?.[key]??value;
+       option.setAttribute('aria-pressed',String(option.dataset.file===selectedBackground()));
+     for(const [key,value] of Object.entries({zoom:1,x:50,y:50}))bgControls[key].value=draft.background?.[key]??value;
      plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
      nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();previewPanel();
    }

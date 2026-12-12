@@ -370,7 +370,7 @@ class MobileTests(unittest.TestCase):
         expect(screen.get_by_role("button",name="Friends",exact=True)).to_have_count(0)
         p.evaluate("S.rbThemes={...S.rbThemes,home:{art:'friends-reunion.webp'}};save()")
         self.main_tab("Home")
-        expect(screen.locator(".environment")).to_have_css("background-image",re.compile("friends-reunion"))
+        expect(screen.locator(".environment")).to_have_css("background-image",re.compile("highlands-scenery"))
         p.evaluate("S.rbThemes.home.background={art:'highlands-scenery.webp'};save();render()")
         expect(screen.locator(".scene-art")).to_have_css("opacity","1")
         expect(screen.locator(".scene-art")).to_have_attribute("src","friends-reunion.webp")
@@ -1661,7 +1661,7 @@ class MobileTests(unittest.TestCase):
             next_page=browser.get_by_role("button",name="Next photos")
             if next_page.is_disabled():break
             next_page.click()
-        self.assertEqual(len(seen),160)
+        self.assertEqual(len(seen),176)
         self.assertEqual(len([f for f in seen if not f.startswith("portraits/")]),21)
         search=browser.get_by_role("searchbox")
         search.fill("Majiin Vegeta")
@@ -3538,19 +3538,22 @@ class MobileTests(unittest.TestCase):
         self.open("progress")
         p=self.page
         bg=p.locator("#rb-screen > .environment")
-        expect(bg).to_have_attribute("data-width-fit","true")
-        self.assertEqual(bg.evaluate("n=>getComputedStyle(n).backgroundSize"),"100% auto")
+        expect(bg).to_have_css("background-size","cover")
         self.main_tab("Home")
         p.locator("#rb-screen .scene-shortcut").click()
         studio=p.locator(".studio")
         studio.get_by_text("Background artwork",exact=True).click()
         gallery=studio.locator(".character-gallery").filter(has=p.get_by_role("heading",name="Background image",exact=True))
         gallery.get_by_role("button",name="Browse").click()
-        for name,file in [("Cell Games Arena","cell-games-arena.webp"),("Planet Namek","planet-namek.webp"),("King Kai","king-kai-planet.webp"),("Snake Run","snake-way.webp"),("Classic home","r4-home.jpg"),("Classic nutrition","r4-nutrition.jpg"),("Classic groceries","r4-groceries.jpg"),("Classic progress","r4-progress.jpg"),("Home portrait","hero-home.jpg"),("Original Progress","nexus-progress.jpg"),("Bulma","bulma.jpg"),("Lookout terrace","lookout-terrace.webp")]:
+        for query in ["Bulma","Goku","Home portrait","Z Fighters"]:
+            gallery.get_by_role("searchbox").fill(query)
+            expect(gallery.locator(".character-option")).to_have_count(0)
+        for name,file in [("Cell Games Arena","cell-games-arena.webp"),("Planet Namek","planet-namek.webp"),("King Kai","king-kai-planet.webp"),("Snake Run","snake-way.webp"),("Lookout terrace","lookout-terrace.webp")]:
             gallery.get_by_role("searchbox").fill(name)
             gallery.locator(f'[data-file="{file}"]').click()
-            expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(file.replace(".","\\.")))
-        studio.get_by_label("Background size",exact=True).fill("0.75")
+            expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(re.escape(file)))
+            expect(studio.locator(".live-preview .scene-art")).to_have_attribute("src","goku-header.webp")
+        studio.get_by_label("Background size",exact=True).fill("1.25")
         studio.get_by_label("Background horizontal position").fill("61")
         studio.get_by_label("Background vertical position").fill("8")
         original=studio.locator(".live-preview .environment").evaluate("n=>n.style.transform")
@@ -3566,6 +3569,53 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(art.evaluate("n=>n.style.transform"),"scale(0.7)")
         self.assertNotEqual(art.evaluate("n=>n.style.translate"),"0% 0%")
         self.assertEqual(p.evaluate("S.rbThemes.home.background.art"),"lookout-terrace.webp")
+
+    def test_full_page_scenery_and_legacy_character_backgrounds(self):
+        self.open()
+        p=self.page
+        bg=p.locator("#rb-screen > .environment")
+        for layout in ["chamber","light","dark"]:
+            p.evaluate("""layout=>{
+                S.clubAppearance=layout;S.clubCustomization=true;
+                S.rbThemes={home:{art:'portraits/goku-yardrat.webp',background:{art:'planet-namek.webp',fit:'width',zoom:.5,y:100}}};save();render();
+            }""",layout)
+            for width,height in [(393,852),(852,393),(1080,800)]:
+                p.set_viewport_size({"width":width,"height":height})
+                p.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+                expect(bg).to_have_css("position","fixed")
+                expect(bg).to_have_css("background-size","cover")
+                expect(bg).to_have_css("mask-image","none")
+                self.assertEqual(bg.bounding_box(),dict(x=0,y=0,width=width,height=height))
+            for old in ["portraits/goku-yardrat.webp","portrait-scenes/goku-yardrat.webp","bulma.jpg","motion-art/goku.webm"]:
+                p.evaluate("file=>{S.rbThemes.home.background.art=file;render()}",old)
+                expect(bg).to_have_css("background-image",re.compile("highlands-scenery"))
+                expect(bg.locator(".backdrop-media")).to_have_count(0)
+            expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","portrait-scenes/goku-yardrat.webp")
+
+    def test_fight_gallery_in_studio_and_profile(self):
+        self.page.add_init_script("window.ChamberNative={friendsProof:()=>''}")
+        self.open()
+        p=self.page
+        p.locator("#rb-screen .scene-shortcut").click()
+        studio=p.locator(".studio")
+        gallery=studio.locator(".character-browser")
+        gallery.get_by_role("button",name="Fights",exact=True).click()
+        expect(gallery.get_by_role("heading",name="Fight scenes")).to_be_visible()
+        options=gallery.locator(".character-option")
+        self.assertTrue(options.evaluate_all("async a=>{await Promise.all(a.map(b=>b.querySelector('img').decode()));return a.length===6}"))
+        gallery.get_by_role("button",name="Next photos").click()
+        options.filter(has_text="Ultra Instinct Goku vs. Jiren").click()
+        studio.get_by_role("button",name="Apply theme",exact=True).click()
+        p.reload()
+        expect(p.locator("#rb-screen .scene-art")).to_have_attribute("src","portraits/fight-goku-jiren.webp")
+        expect(p.locator("#rb-screen .environment")).to_have_css("background-image",re.compile("highlands-scenery"))
+        self.main_tab("Friends")
+        p.get_by_text("Choose character ·",exact=False).click()
+        grid=p.locator(".friend-portraits")
+        grid.get_by_role("button",name="Fights",exact=True).click()
+        expect(p.locator(".friend-picker-path")).to_contain_text("Fight scenes")
+        grid.get_by_role("button",name="Father-Son Kamehameha · Cell Games",exact=True).click()
+        expect(p.get_by_text("Choose character · Father-Son Kamehameha",exact=False)).to_be_visible()
 
     def test_quick_add_uses_day_and_full_catalog(self):
         self.open("training")

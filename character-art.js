@@ -147,6 +147,25 @@ const characters=[
  ["Gohan · Great Saiyaman helmet", "portraits/gohan-great-saiyaman.webp"],
  ["Videl · Pigtails and training shirt", "portraits/videl-pigtails.webp"]
 ];
+const fights=[
+ ['Goku vs. Piccolo Jr. · World Tournament','portraits/fight-goku-piccolo.webp',50],
+ ['Goku vs. Vegeta · Saiyan Saga','portraits/fight-goku-vegeta.webp',50],
+ ['Super Saiyan Goku vs. Frieza · Namek','portraits/fight-goku-frieza.webp',50],
+ ['Piccolo vs. Android 17 · Android Saga','portraits/fight-piccolo-17.webp',50],
+ ['Teen Gohan vs. Perfect Cell · Cell Games','portraits/fight-gohan-cell.webp',50],
+ ['Father-Son Kamehameha · Cell Games','portraits/fight-father-son.webp',50],
+ ['Majin Vegeta vs. Goku · Buu Saga','portraits/fight-majin-vegeta-goku.webp',50],
+ ['Super Saiyan 3 Goku vs. Majin Buu','portraits/fight-ssj3-goku-buu.webp',50],
+ ['Super Saiyan 4 Gogeta vs. Omega Shenron · GT','portraits/fight-gogeta-omega.webp',50],
+ ['Super Saiyan God Goku vs. Beerus · Battle of Gods','portraits/fight-goku-beerus.webp',50],
+ ['Future Trunks vs. Goku Black · Future Trunks Saga','portraits/fight-trunks-black.webp',50],
+ ['Ultra Instinct Goku vs. Jiren · Tournament of Power','portraits/fight-goku-jiren.webp',50],
+ ['Kid Goku vs. Demon King Piccolo','portraits/fight-kid-goku-king-piccolo.webp',50],
+ ['Super Saiyan Blue Kaioken Goku vs. Hit · Universe 6','portraits/fight-goku-hit.webp',50],
+ ['Gogeta Blue vs. Broly','portraits/fight-gogeta-broly.webp',50],
+ ['Super Saiyan 4 Goku vs. Gomah · Daima','portraits/fight-goku-gomah.webp',50]
+];
+const isFight=file=>file?.startsWith('portraits/fight-');
 const landscapes=new Set([
  "portraits/android-13.webp",
  "portraits/android-14.webp",
@@ -193,7 +212,7 @@ const landscapes=new Set([
 ]);
 
  function header(file){return landscapes.has(file)?file.replace('portraits/','portrait-scenes/'):file;}
- function scenic(file){return landscapes.has(file);}
+ function scenic(file){return landscapes.has(file)||isFight(file);}
  function backdrop(file){
    if(scenic(file))return header(file);
    if(/android|gamma|bulma|vegeta|gero/i.test(file))return 'capsule-hangar.webp';
@@ -201,5 +220,5 @@ const landscapes=new Set([
    return 'highlands-scenery.webp';
  }
  const scenery=[["Cell Games Arena", "cell-games-arena.webp"], ["Planet Namek", "planet-namek.webp"], ["King Kai’s Planet", "king-kai-planet.webp"], ["Snake Way (Snake Run)", "snake-way.webp"]];
- return {characters,header,scenic,backdrop,scenery};
+ return {characters,fights,isFight,header,scenic,backdrop,scenery};
 })();

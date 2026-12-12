@@ -209,7 +209,7 @@ const ChamberArt = (() => {
       delete state.themeMediaFiles;
     } finally { for (const [key] of entries) staged.delete(key); }
   }
-  return {clips, isMotion, kind, prepare, element, ids, withBackup, restoreFiles,
+  return {clips, uploaded, isMotion, kind, prepare, element, ids, withBackup, restoreFiles,
     discard:key => staged.delete(key),
     store:keys => write([...keys].filter(key => staged.has(key)).map(key => [key,staged.get(key)])),
     remove:keys => write([],keys)};

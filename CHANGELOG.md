@@ -1,5 +1,11 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.56
+
+- Open Fights in the character selector to choose from 16 illustrated battles for your page header or profile, from the World Tournament and Namek to the Tournament of Power and Daima.
+
+[Combined screenshot notes for 1.4.55 and 1.4.56](review/1.4.55-to-1.4.56-new-features.jpg)
+
 ## Android 1.4.55
 
 - Choose from 160 character portraits, including six new characters and six new outfits. Theme Studio adds Cell Games Arena, Planet Namek, King Kai’s Planet and Snake Way as backgrounds.

@@ -138,11 +138,11 @@ window.ChamberFriends = (() => {
    const groups=new Map();
    const namedForms=['Goku Black','Master Roshi','Gotenks','Goten','Goku','Vegeta','Trunks','Vegito','Gogeta','Gohan','Piccolo','Buu','Broly','Frieza','Cell','Cooler','Zamasu','Jiren','Caulifla','Kale','Kefla','Cabba'];
    for(const entry of characters){
-     const name=entry[0],group=name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name.split(' · ')[0];
+     const name=entry[0],group=ChamberCharacterArt.isFight(entry[1])?'Fights':name.startsWith('Buu')?'Buu':namedForms.find(f=>new RegExp('\\b'+f+'\\b').test(name))||name.split(' · ')[0];
      if(!groups.has(group))groups.set(group,[]);
      groups.get(group).push(entry);
    }
-   const front=['Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
+   const front=['Fights','Goku','Vegeta','Trunks','Buu','Gohan','Master Roshi'];
    const families=[...groups.keys()].sort((a,b)=>(front.includes(a)?front.indexOf(a):99)-(front.includes(b)?front.indexOf(b):99)||a.localeCompare(b));
    return new Map(families.map(name=>[name,groups.get(name)]));
   }
@@ -252,14 +252,16 @@ window.ChamberFriends = (() => {
       const query=normalize(search.value), terms=query.split(/\s+/);
       const match=label=>terms.every(word=>normalize(label).includes(word));
       const families=[...groups].filter(([name,forms])=>match(name)||forms.some(([label])=>match(label)));
-      const specific=query&&families.length===1&&!match(families[0][0])?families[0][0]:'';
+      const exact=query && families.find(([,forms])=>forms.some(([label])=>normalize(label)===query));
+      const specific=exact && !match(exact[0]) ? exact[0] :
+        query && families.length===1 && !match(families[0][0]) ? families[0][0] : '';
       const versions=family||specific;
       const rows=versions?groups.get(versions).filter(([name])=>family||match(name)):families.map(([name,forms])=>[name,forms[0][1]]);
       const count=Math.max(1,Math.ceil(rows.length/6));page=Math.max(0,Math.min(page,count-1));
       path.replaceChildren();
       if(versions){
         const back=button('‹ All characters',()=>{family='';if(specific)search.value='';page=familyPage;choices()});
-        path.append(back,node('strong','',versions+' versions'));
+        path.append(back,node('strong','',versions==='Fights'?'Fight scenes':versions+' versions'));
       }
       grid.replaceChildren();
       for(const [label,file] of rows.slice(page*6,page*6+6)){

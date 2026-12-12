@@ -45,3 +45,7 @@ Six new costume illustrations depict Goku, Bulma, Android 18, Chi-Chi, Gohan and
 - Janemba — [Source image](https://dragonball-api.com/transformaciones/Janemba_artwork_SDBH.webp)
 - Dyspo — [Source image](https://dragonball-api.com/characters/Dispo_render.webp)
 - Marcarita — [Source image](https://dragonball-api.com/characters/Marcarita.webp)
+
+## Fight scenes
+
+The 16 `fight-*.webp` illustrations in the Fights gallery were generated for Training Chamber.

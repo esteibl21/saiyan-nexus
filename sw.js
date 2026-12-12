@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-dbd6cae312fa';
+const release = prefix + '1.4-6b2ec0506641';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -1299,6 +1299,22 @@ const FILES = [
   "portraits/dodoria.webp",
   "portraits/dyspo.webp",
   "portraits/evil-buu.webp",
+  "portraits/fight-father-son.webp",
+  "portraits/fight-gogeta-broly.webp",
+  "portraits/fight-gogeta-omega.webp",
+  "portraits/fight-gohan-cell.webp",
+  "portraits/fight-goku-beerus.webp",
+  "portraits/fight-goku-frieza.webp",
+  "portraits/fight-goku-gomah.webp",
+  "portraits/fight-goku-hit.webp",
+  "portraits/fight-goku-jiren.webp",
+  "portraits/fight-goku-piccolo.webp",
+  "portraits/fight-goku-vegeta.webp",
+  "portraits/fight-kid-goku-king-piccolo.webp",
+  "portraits/fight-majin-vegeta-goku.webp",
+  "portraits/fight-piccolo-17.webp",
+  "portraits/fight-ssj3-goku-buu.webp",
+  "portraits/fight-trunks-black.webp",
   "portraits/first-form-frieza.webp",
   "portraits/fused-zamasu.webp",
   "portraits/future-gohan.webp",
