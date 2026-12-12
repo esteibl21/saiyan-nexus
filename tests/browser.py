@@ -1800,7 +1800,7 @@ class MobileTests(unittest.TestCase):
             item=hist.locator("details").filter(has=p.locator("summary strong",has_text=name))
             item.locator("summary").click()
             return item
-        expect(hist).to_contain_text("550 XP · Kaioken")
+        expect(hist).to_contain_text("550 XP · Base Saiyan")
         detail("Earlier pull").get_by_role("button",name="Edit workout").click()
         editor=p.get_by_role("dialog",name="Edit workout")
         editor.get_by_label("Workout name").fill("Corrected pull")
@@ -1818,7 +1818,7 @@ class MobileTests(unittest.TestCase):
         editor.get_by_role("button",name="Remove set 2 for Row").click()
         editor.get_by_label("Exercise completed").check()
         editor.get_by_role("button",name="Save changes").click()
-        expect(hist).to_contain_text("550 XP · Kaioken")
+        expect(hist).to_contain_text("550 XP · Base Saiyan")
         for name,remaining in [('Corrected pull',3),('Today pull',2),('Home pull',1),('Gym pull',0)]:
             item=detail(name)
             p.once('dialog',lambda d:d.dismiss())
@@ -1847,7 +1847,7 @@ class MobileTests(unittest.TestCase):
         p.reload()
         p.get_by_role("button",name="View my stats").click()
         mine=p.locator(".friend-profile")
-        expect(mine).to_contain_text("Kaioken")
+        expect(mine).to_contain_text("Base Saiyan")
         mine.get_by_role("button",name="Workout history").click()
         hist=p.get_by_role("dialog",name="Workout history")
         hist.locator("summary").click()
@@ -1956,7 +1956,7 @@ class MobileTests(unittest.TestCase):
         self.assertEqual(calls[:2],[('list',750),('sync',850)])
         self.assertEqual(p.evaluate("lifetimeRewards().xp"),850)
         expect(p.locator('.power-values>b').first).to_have_text('850')
-        expect(p.locator('.power-values .rank').first).to_contain_text('Lv 2')
+        expect(p.locator('.power-values .rank').first).to_contain_text('Lv 8')
         p.reload()
         self.assertEqual(p.evaluate("lifetimeRewards().xp"),850)
 
@@ -1975,8 +1975,21 @@ class MobileTests(unittest.TestCase):
             request.fulfill(json=result)
         self.context.route("https://training-chamber-friends.opalhake16384.chatgpt.site/v1/**",route)
         self.open()
-        self.assertEqual(page.evaluate("Array.from({length:9},(_,i)=>ChamberFriends.rank(500*i).tier)"),list(range(1,10)))
-        self.assertEqual(page.evaluate("[499,500,4500].map(x=>ChamberFriends.rank(x).level)"),[1,2,10])
+        thresholds=[0,1152,3027,6083,11060,19168,32374,53885,88924,146000]
+        self.assertEqual(page.evaluate("xs=>xs.map(x=>ChamberFriends.rank(x).tier)",thresholds),list(range(1,11)))
+        self.assertEqual(page.evaluate("xs=>xs.map(x=>ChamberFriends.rank(x-1).tier)",thresholds[1:]),list(range(1,10)))
+        self.assertEqual(page.evaluate("[19168,32374].map(x=>ChamberFriends.rank(x).name)"),["Super Saiyan God","Super Saiyan God Super Saiyan"])
+        self.assertEqual(page.evaluate("xs=>xs.map(x=>ChamberFriends.rank(x).level)",thresholds),list(range(1,92,10)))
+        self.assertTrue(page.evaluate("""() => {
+            let previousCost=0;
+            for(let level=1;level<=150;level++){
+                const start=ChamberPower.xpForLevel(level),end=ChamberPower.xpForLevel(level+1);
+                const low=ChamberPower.rank(start),high=ChamberPower.rank(end-1);
+                if(low.level!==level||high.level!==level||low.levelXp!==0||high.remainingXp!==1||
+                   low.levelCost!==end-start||low.levelCost<=previousCost)return false;
+                previousCost=low.levelCost;
+            }return true;
+        }"""))
         page.locator(".dashboard-links").get_by_text("Friends",exact=True).click()
         page.get_by_label("Nickname",exact=True).fill("Vegeta")
         page.get_by_text("Choose character ·",exact=False).click()
@@ -1984,9 +1997,9 @@ class MobileTests(unittest.TestCase):
         page.get_by_role("button",name="Majin Vegeta",exact=True).click()
         page.get_by_role("button",name="Enable Friends").click()
         friend=page.get_by_role("button",name="View Korin’s progress")
-        expect(friend).to_contain_text("Super Saiyan · Lv 3")
+        expect(friend).to_contain_text("Base Saiyan · Lv 10")
         expect(page.get_by_role("button",name="Zoom Korin’s portrait · Korin").locator("img")).to_have_attribute("src","korin-header.webp")
-        expect(friend.locator(".saiyan-badge")).to_have_attribute("data-tier","3")
+        expect(friend.locator(".saiyan-badge")).to_have_attribute("data-tier","1")
         page.get_by_role("button",name="Zoom Korin’s portrait · Korin").click()
         expect(page.get_by_role("dialog",name="Korin")).to_be_visible()
         page.get_by_role("button",name="Close",exact=True).click()
@@ -2006,7 +2019,7 @@ class MobileTests(unittest.TestCase):
         detail=page.locator(".friend-profile")
         expect(detail.get_by_role("heading",name="Vegeta")).to_be_visible()
         self.assertEqual(detail.locator(".friend-stats strong").all_text_contents(),["100","1","2","1"])
-        expect(detail).to_contain_text("400 XP to level 2")
+        expect(detail).to_contain_text("88 XP to level 3")
         expect(detail.get_by_role("button",name="Remove friend")).to_have_count(0)
         expect(detail.get_by_role("button",name="Zoom Vegeta’s portrait · Majin Vegeta")).to_be_visible()
         detail.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
@@ -2018,13 +2031,13 @@ class MobileTests(unittest.TestCase):
         page.get_by_role("button",name="Back to friends").click()
         people[0]["xp"]=1600
         page.get_by_role("button",name="Refresh",exact=True).click()
-        expect(friend).to_contain_text("Super Saiyan 2 · Lv 4")
+        expect(friend).to_contain_text("Kaioken · Lv 13")
         page.get_by_role("button",name="Invite a friend",exact=True).click()
         page.wait_for_function("window.sharedInvite === 'TCF-'+'A'.repeat(24)")
         page.get_by_text("View my invite code",exact=True).click()
         expect(page.get_by_label("Your invite code")).to_have_value("TCF-"+"A"*24)
         page.reload()
-        expect(page.get_by_role("button",name="View Korin’s progress")).to_contain_text("Lv 4")
+        expect(page.get_by_role("button",name="View Korin’s progress")).to_contain_text("Lv 13")
         self.fit()
 
     def test_shared_message_and_paste_friend_invites(self):

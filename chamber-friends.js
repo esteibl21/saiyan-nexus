@@ -1,22 +1,7 @@
 'use strict';
 window.ChamberFriends = (() => {
   const endpoint = 'https://training-chamber-friends.opalhake16384.chatgpt.site/v1/';
-  const ranks = [
-    ['Base Saiyan','power-emblem.jpg','#e7af4c'],
-    ['Kaioken','portraits/goku-kaioken.webp','#ff5962'],
-    ['Super Saiyan','goku-header.webp','#ffdb4e'],
-    ['Super Saiyan 2','portraits/goku-super-saiyan-2.webp','#8acfff'],
-    ['Super Saiyan 3','portraits/goku-super-saiyan-3.webp','#ffaa36'],
-    ['Super Saiyan Blue','portraits/goku-super-saiyan-blue.webp','#35dfef'],
-    ['Ultra Instinct Sign','portraits/goku-ultra-instinct-sign.webp','#9c99ff'],
-    ['Ultra Instinct','portraits/goku-mastered-ultra-instinct.webp','#d6e3ff'],
-    ['Mastered Ultra Instinct','portraits/goku-mastered-ultra-instinct.webp','#ffffff']
-  ];
-  function rank(xp) {
-    const level=1+Math.floor(xp/500), tier=Math.min(level,ranks.length);
-    const [name,image,color]=ranks[tier-1];
-    return {level,tier,name,image,color};
-  }
+  const {rank}=ChamberPower;
   function node(tag,cls,text){
     const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
   }
@@ -320,8 +305,8 @@ window.ChamberFriends = (() => {
       for(const [label,value] of [['Total XP',p.xp],['Completed workouts',p.workouts],['Program week',p.week],['Workouts this week',p.thisWeek]]){
         const stat=node('div');stat.append(node('strong','',value.toLocaleString()),node('small','',label));grid.append(stat);
       }
-      const meter=node('progress');meter.max=500;meter.value=p.xp%500;meter.setAttribute('aria-label','XP toward next level');
-      summary.append(grid,meter,node('small','',(500-p.xp%500)+' XP to level '+(form.level+1)));
+      const meter=node('progress');meter.max=form.levelCost;meter.value=form.levelXp;meter.setAttribute('aria-label','XP toward next level');
+      summary.append(grid,meter,node('small','',form.remainingXp.toLocaleString()+' XP to level '+(form.level+1)),node('small','',ChamberPower.nextFormText(p.xp)));
       if(mine)summary.append(button('Workout history',options.workoutHistory));
       if(!mine)summary.append(
         node('small','friend-note','Progress updated '+new Date(p.updated).toLocaleString()),

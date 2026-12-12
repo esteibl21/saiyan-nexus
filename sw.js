@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-6b2ec0506641';
+const release = prefix + '1.4-9419d762f03c';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -16,6 +16,7 @@ const FILES = [
   "sleep.js",
   "theme-media.js",
   "chamber-friends.js",
+  "power-ranks.js",
   "nexus14.css",
   "simplified.css",
   "movement14.js",

@@ -2,9 +2,10 @@
 
 ## Android 1.4.56
 
+- Power level XP requirements adjusted.
 - Open Fights in the character selector to choose from 16 illustrated battles for your page header or profile, from the World Tournament and Namek to the Tournament of Power and Daima.
 
-[Combined screenshot notes for 1.4.55 and 1.4.56](review/1.4.55-to-1.4.56-new-features.jpg)
+[1.4.56 screenshot notes](review/1.4.56-patch-notes.jpg) · [Combined screenshot notes for 1.4.55 and 1.4.56](review/1.4.55-to-1.4.56-new-features.jpg)
 
 ## Android 1.4.55
 

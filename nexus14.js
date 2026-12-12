@@ -432,7 +432,7 @@ function backdrop(){
 }
 function scoreInfo(rows=allStats()){
  const {xp}=lifetimeRewards(rows);
- return {xp,rank:ChamberFriends.rank(xp).name}
+ return {xp,rank:ChamberPower.rank(xp)}
 }
 const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
 function sceneX(theme){if(ChamberCharacterArt.scenic(artURL(theme.art)))return 72;return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
@@ -559,7 +559,7 @@ function clubHeader(){
    training:['Gravity room',clubSession(),routine.length?routine.length+' exercises':'Rest & recovery',routine.length?'Open workout':'View weekly plan','training',clubStart],
    nutrition:['Korin’s tower','Meals today',trackerSlots().filter(slot=>smartIndex(slot,log())>=0).length+' meal slots logged','Log food','plus',clubLogFood],
    groceries:['Capsule Corp','Weekly shop',currentPlans201().length+' planned meals · Week '+S.week,'Plan meals','calendar',planWeek],
-   progress:['The Lookout',scoreInfo().rank,fmt(scoreInfo().xp)+' lifetime XP','Log measurement','scale',measurements19]
+   progress:['The Lookout',scoreInfo().rank.name,fmt(scoreInfo().xp)+' lifetime XP','Log measurement','scale',measurements19]
  }[page];
  const badge=el('span','zc-hero-label');badge.append(clubIcon(page==='home'||page==='training'?'training':clubPages[page][2]),document.createTextNode(content[0]));
  const title=el('h2','zc-hero-title',content[1]);
@@ -583,16 +583,16 @@ function goalRewardsPanel(){
  return panel;
 }
 function clubRank(){
- const {xp,rank}=scoreInfo(),level=Math.floor(xp/500)+1,r=card('Power level');
+ const {xp,rank}=scoreInfo(),level=rank.level,r=card('Power level');
  r.classList.add('zc-rank');const heading=el('div','zc-section-label');heading.append(clubIcon('bolt'),document.createTextNode('Power level'));
- const emblem=el('img','zc-rank-emblem');emblem.src='power-emblem.jpg';emblem.alt='';
- const vv=el('div','zc-rank-main');vv.append(el('span','zc-level','Level '+level),el('strong','',rank));
- const row=el('div','zc-rank-nums');row.append(el('b','',fmt(xp)+' lifetime XP'),el('span','',fmt(xp%500)+' / 500'));
+ const emblem=el('img','zc-rank-emblem');emblem.src=rank.image;emblem.alt='';
+ const vv=el('div','zc-rank-main');vv.append(el('span','zc-level','Level '+level),el('strong','',rank.name));
+ const row=el('div','zc-rank-nums');row.append(el('b','',fmt(xp)+' lifetime XP'),el('span','',fmt(rank.levelXp)+' / '+fmt(rank.levelCost)));
  const open=btn('',()=>{
    if(page!=='progress'){clubOpen('progress');return}
-   const {a}=dialog('Power level');a.append(el('h3','',fmt(xp)+' lifetime XP · '+rank+' · Level '+level),el('p','',fmt(500-xp%500)+' XP to the next level.'),goalRewardsPanel());
+   const {a}=dialog('Power level');a.append(el('h3','',fmt(xp)+' lifetime XP · '+rank.name+' · Level '+level),el('p','',fmt(rank.remainingXp)+' XP to the next level.'),el('p','',ChamberPower.nextFormText(xp)),goalRewardsPanel());
  },'zc-hit');open.setAttribute('aria-label',page==='progress'?'View rank details':'View power level and progress');
- r.append(heading,emblem,vv,bar(xp%500,500),row,open);return r;
+ r.append(heading,emblem,vv,bar(rank.levelXp,rank.levelCost),row,open);return r;
 }
 function clubHeading(label,action,fn){
  const row=el('div','zc-card-head');row.append(el('h2','',label));if(action)row.append(btn(action,fn,'zc-text-btn'));return row;
@@ -770,21 +770,21 @@ function updatePower(c){
  const badge=ChamberFriends.badge(xp),old=c.querySelector('.saiyan-badge');
  if(old)old.replaceWith(badge);else c.querySelector('.power-values').before(badge);
  c.querySelector('.power-values>b').textContent=fmt(xp);
- c.querySelector('.rank').textContent=rank+' · Lv '+(Math.floor(xp/500)+1);
- c.querySelector('.rb-bar>i').style.width=(xp%500/5)+'%';
- c.querySelector('.xp').textContent='XP '+xp%500+' / 500';
+ c.querySelector('.rank').textContent=rank.name+' · Lv '+rank.level;
+ c.querySelector('.rb-bar>i').style.width=(rank.levelXp/rank.levelCost*100)+'%';
+ c.querySelector('.xp').textContent='XP '+fmt(rank.levelXp)+' / '+fmt(rank.levelCost);
 }
 function power(){
  const c=card('Power level',true),info=el('div','power-values');c.classList.add('power');
- info.append(el('small','kicker','Power level'),el('b'),el('small','rank'),bar(0,500),el('small','xp'));
+ info.append(el('small','kicker','Power level'),el('b'),el('small','rank'),bar(0,1),el('small','xp'));
  c.append(info);updatePower(c);
  {
    const hit=btn('',()=>{
      if(page!=='progress'){sub.progress='Overview';go('progress');return}
      const {a}=dialog('Power level'),{xp,rank}=scoreInfo();
-     a.append(el('h3','',fmt(xp)+' XP · '+rank),
-       el('p','',fmt(500-xp%500)+' XP to level '+(Math.floor(xp/500)+2)+'.'),
-       goalRewardsPanel());
+     a.append(el('h3','',fmt(xp)+' XP · '+rank.name),
+       el('p','',fmt(rank.remainingXp)+' XP to level '+(rank.level+1)+'.'),
+       el('p','',ChamberPower.nextFormText(xp)),goalRewardsPanel());
    },'power-link');
    hit.setAttribute('aria-label',page==='progress'?'View XP and rank details':'View power level and training progress');
    c.append(hit);
