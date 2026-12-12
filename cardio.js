@@ -321,14 +321,61 @@ window.ChamberCardio = (() => {
     function dailyStepTarget(){
       return Number.isSafeInteger(S.dailyStepGoal)&&S.dailyStepGoal>0?S.dailyStepGoal:suggestedStepTarget();
     }
+    // The Android sensor can accumulate steps while the WebView is suspended.
+    let phoneHistory=null,historyDay='';
+    function stepGoalDays(pending){
+      const now=Date.now(),today=chamberDateKey(now);
+      const awards=S.stepAwards55||{},earned=new Set(Object.keys(awards));
+      function check(day,steps){
+        if(earned.has(day)||!(steps>0))return;
+        const history=S.stepGoalHistory55||{},key=Object.keys(history).filter(k=>k<=day).sort().at(-1);
+        const goal=day===today?dailyStepTarget():history[key]||dailyStepTarget();
+        if(steps<goal)return;
+        earned.add(day);
+        if(pending){S.stepAwards55=awards;pending.push([awards,day]);}
+      }
+      if(!phoneHistory||historyDay!==today){
+        phoneHistory=readings('phoneStepHistory',0);historyDay=today;
+      }
+      for(const [day,n] of Object.entries(phoneHistory)){
+        if(day<today&&!earned.has(day))check(day,stepsSinceReset(n,new Date(day+'T12:00:00')));
+      }
+      const phone=currentPhoneSteps();
+      check(today,phone);
+      const sessions=new Map();
+      for(const row of all()){
+        if(!(row.steps>0)||!(row.minutes>0)||!Number.isFinite(row.start))continue;
+        const end=Math.min(now,endOf(row));
+        for(let start=midnight(row.start);start<end;start=addDays(start,1)){
+          const day=chamberDateKey(start);
+          if(earned.has(day)||(day===today?phone!=null:Number.isFinite(phoneHistory[day])))continue;
+          if(!sessions.has(start))sessions.set(start,[]);
+          sessions.get(start).push(row);
+        }
+      }
+      for(const [start,rows] of sessions)
+        check(chamberDateKey(start),activityInRange(rows,start,Math.min(now,addDays(start,1)),null).steps);
+      return earned.size;
+    }
+    function syncStepAward(){
+      if(document.hidden)return;
+      const pending=[];
+      stepGoalDays(pending);
+      if(pending.length&&save()&&!document.querySelector('dialog[open],#rb-dialog,.asc11-dialog'))refresh();
+    }
+    function resumeSteps(){phoneHistory=null;syncStepAward();}
+    window.addEventListener('chamberresume',resumeSteps);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSteps()});
+    if(window.ChamberNative?.phoneSteps)setInterval(syncStepAward,15000);
     function editStepGoal(onSaved){
       const {d,area}=modal('Daily step goal');
       const form=el('form','cardio-form'),input=el('input'),status=statusNode();
       input.type='number';input.inputMode='numeric';input.min=1;input.step=1;input.required=true;input.value=dailyStepTarget();
       function apply(value){
-        const previous=S.dailyStepGoal;
+        const previous=S.dailyStepGoal,history=S.stepGoalHistory55,oldTarget=dailyStepTarget();
         if(value==null)delete S.dailyStepGoal;else S.dailyStepGoal=value;
-        if(!save()){S.dailyStepGoal=previous;status.textContent='Could not save the daily step goal.';return;}
+        S.stepGoalHistory55={'0000-00-00':oldTarget,...history,[chamberDateKey(Date.now())]:dailyStepTarget()};
+        if(!save()){S.stepGoalHistory55=history;S.dailyStepGoal=previous;status.textContent='Could not save the daily step goal.';return;}
         d.close();onSaved();
       }
       const submit=el('button','nx-gold','Save step goal');submit.type='submit';
@@ -847,7 +894,7 @@ window.ChamberCardio = (() => {
       }
       return {value:Math.round(total),estimated};
     }
-    return {page,exerciseTracker,homeGlance,dailySeries,recordLifting,liftingCalories,reset};
+    return {page,exerciseTracker,homeGlance,dailySeries,stepGoalDays,recordLifting,liftingCalories,reset};
   }
   return {ui,receive,request};
 })();

@@ -12,6 +12,27 @@ window.ChamberSleep = (() => {
     const minutes = Math.round(ms / 60000);
     return Math.floor(minutes/60)+'h '+minutes%60+'m';
   }
+  const defaultGoal = 480;
+  function goal(day=dateKey(new Date())) {
+    const history=S.sleepGoals55||{};
+    const effective=Object.keys(history).filter(key=>key<=day).sort().at(-1);
+    return history[effective]||defaultGoal;
+  }
+  function goalDays() {
+    const nights=new Map();
+    for(const row of store().sessions) {
+      if(row.end>row.start&&row.end<=Date.now())
+        nights.set(row.day,(nights.get(row.day)||0)+row.end-row.start);
+    }
+    return [...nights].filter(([day,ms])=>ms>=60000*goal(day)).length;
+  }
+  function latestSummary() {
+    const row=store().sessions.reduce((latest,row)=>!latest||row.end>latest.end?row:latest,null);
+    if(!row)return 'No sleep logged yet · Goal '+duration(goal()*60000);
+    const day=new Date(row.day+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    const rating={good:'Good',bad:'Bad'}[row.quality];
+    return [day,duration(row.end-row.start),rating].filter(Boolean).join(' · ');
+  }
   function commit(state) {
     const old = S.sleep53;
     S.sleep53 = state;
@@ -125,6 +146,18 @@ window.ChamberSleep = (() => {
       }
       c.append(el('h2','plate-title','Sleep · Last 7 days'),el('strong','sleep-average',nights.size?duration(total/nights.size)+' average per logged day':'No sleep logged in the last 7 days'),
         el('p','',nights.size+' of 7 days logged · '+good+' good · '+bad+' bad'),btn('Log sleep',()=>edit(),'nx-gold'));
+      const goalForm=el('form','sleep-goal'),target=el('input'),result=el('small');
+      target.type='number';target.min=.25;target.max=24;target.step=.25;target.required=true;target.value=goal()/60;
+      field(goalForm,'Daily sleep goal (hours)',target);
+      const change=el('button','','Save sleep goal');change.type='submit';
+      result.setAttribute('role','status');goalForm.append(change,result);c.append(goalForm);
+      goalForm.onsubmit=e=>{
+        e.preventDefault();if(!goalForm.reportValidity())return;
+        const prior=S.sleepGoals55;
+        S.sleepGoals55={...prior,[dateKey(new Date())]:Math.round(target.valueAsNumber*60)};
+        if(!save()){S.sleepGoals55=prior;result.textContent='Could not save sleep goal.';return;}
+        result.textContent='Sleep goal saved for today and future nights.';
+      };
       if((window.ChamberNative?.sleepStatus?.()||'unavailable')!=='unavailable') {
         const action=btn('Import from Health Connect',importSleep);
         action.disabled=importing;
@@ -153,5 +186,5 @@ window.ChamberSleep = (() => {
     }
     return {page,edit};
   }
-  return {ui};
+  return {ui,goalDays,latestSummary};
 })();

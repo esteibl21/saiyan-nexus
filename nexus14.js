@@ -346,141 +346,7 @@ const scenes={
 };
 const reunionArt='friends-reunion.webp';
 if(pageMap.friends)scenes.friends=['Friends','','Z Fighters',reunionArt,reunionArt,'#edb765'];
-const characters=[
- ['Broly','broly.webp',72],['Beerus','beerus.webp',72],['Whis','whis.webp',74],['Vegeta','vegeta.jpg'],
- ['Goku','goku.jpg'],['Gohan · SSJ2','gohan-ssj2.jpg'],['Piccolo','piccolo.jpg'],['Trunks','trunks.jpg'],
- ['Android 16','android-16.jpg'],['Android 17','android-17.jpg'],['Android 18','android-18.jpg'],
- ['Bulma','bulma.jpg',84],['Chi-Chi','chi-chi.jpg'],['Frieza','frieza.jpg'],['Goten','goten.jpg'],
- ['Korin','korin.jpg',83],['Krillin','krillin.jpg'],['Launch','launch.jpg'],['Majin Buu','majin-buu.jpg'],
- ['Perfect Cell','perfect-cell.jpg'],['Videl','videl.jpg'],
- ["Goku · Super Saiyan 2", "portraits/goku-super-saiyan-2.webp"],
- ["Goku · Super Saiyan 3", "portraits/goku-super-saiyan-3.webp"],
- ["Goku · Super Saiyan God", "portraits/goku-super-saiyan-god.webp"],
- ["Goku · Super Saiyan Blue", "portraits/goku-super-saiyan-blue.webp"],
- ["Goku · Mastered Ultra Instinct", "portraits/goku-mastered-ultra-instinct.webp"],
- ["Future Trunks · Super Saiyan Rage", "portraits/future-trunks-super-saiyan-rage.webp"],
- ["Vegeta · Super Saiyan", "portraits/vegeta-super-saiyan.webp"],
- ["Majin Vegeta", "portraits/majin-vegeta.webp"],
- ["Majin Vegeta · Lightning stance", "portraits/majin-vegeta-lightning-stance.webp"],
- ["Majin Vegeta · Arms crossed", "portraits/majin-vegeta-arms-crossed.webp"],
- ["Majin Vegeta · Close-up", "portraits/majin-vegeta-close-up.webp"],
- ["Goku · Kaioken charge (loading art)", "portraits/goku-loading-charge.webp"],
- ["Goku · Super Saiyan (loading art)", "portraits/goku-loading-powered.webp"],
- ["Majin Vegeta · Charging (loading art)", "portraits/vegeta-loading-charge.webp"],
- ["Majin Vegeta · Full power (loading art)", "portraits/vegeta-loading-powered.webp"],
- ["Teen Gohan · Super Saiyan (loading art)", "portraits/gohan-loading-charge.webp"],
- ["Teen Gohan · Super Saiyan 2 (loading art)", "portraits/gohan-loading-powered.webp"],
- ["Future Trunks · Base (loading art)", "portraits/trunks-loading-charge.webp"],
- ["Future Trunks · Super Saiyan (loading art)", "portraits/trunks-loading-powered.webp"],
- ["Vegeta · Super Saiyan God", "portraits/vegeta-super-saiyan-god.webp"],
- ["Vegeta · Blue Evolution", "portraits/vegeta-blue-evolution.webp"],
- ["Vegeta · Ultra Ego", "portraits/vegeta-ultra-ego.webp"],
- ["Future Trunks · Super Saiyan (Cell Saga)", "portraits/future-trunks-super-saiyan-cell-saga.webp"],
- ["Vegito · Base", "portraits/vegito-base.webp"],
- ["Super Vegito", "portraits/super-vegito.webp"],
- ["Vegito Blue", "portraits/vegito-blue.webp"],
- ["Gogeta · Base", "portraits/gogeta-base.webp"],
- ["Super Gogeta", "portraits/super-gogeta.webp"],
- ["Gogeta Blue", "portraits/gogeta-blue.webp"],
- ["Goten · Super Saiyan", "portraits/goten-super-saiyan.webp"],
- ["Teen Goten", "portraits/teen-goten.webp"],
- ["Kid Trunks · Super Saiyan", "portraits/kid-trunks-super-saiyan.webp"],
- ["Gotenks · Base", "portraits/gotenks-base.webp"],
- ["Gotenks · Super Saiyan", "portraits/gotenks-super-saiyan.webp"],
- ["Gotenks · Super Saiyan 3", "portraits/gotenks-super-saiyan-3.webp"],
- ["Good Buu", "portraits/good-buu.webp"],
- ["Super Buu", "portraits/super-buu.webp"],
- ["Kid Buu", "portraits/kid-buu.webp"],
- ["Buu · Gohan absorbed", "portraits/buu-gohan-absorbed.webp"],
- ["Master Roshi", "portraits/master-roshi.webp"],
- ["Master Roshi · Max Power", "portraits/master-roshi-max-power.webp"],
- ["Future Gohan", "portraits/future-gohan.webp"],
- ["Teen Gohan · Super Saiyan", "portraits/teen-gohan-super-saiyan.webp"],
- ["Ultimate Gohan", "portraits/ultimate-gohan.webp"],
- ["Beast Gohan", "portraits/beast-gohan.webp"],
- ["Piccolo · Potential Unleashed", "portraits/piccolo-potential-unleashed.webp"],
- ["Orange Piccolo", "portraits/orange-piccolo.webp"],
- ["Kid Goku", "portraits/kid-goku.webp"],
- ["Goku · Kaioken", "portraits/goku-kaioken.webp"],
- ["Goku · Ultra Instinct Sign", "portraits/goku-ultra-instinct-sign.webp"],
- ["Goku · Super Saiyan 4", "portraits/goku-super-saiyan-4.webp"],
- ["Vegeta · Super Saiyan 4", "portraits/vegeta-super-saiyan-4.webp"],
- ["Gogeta · Super Saiyan 4", "portraits/gogeta-super-saiyan-4.webp"],
- ["Bardock", "portraits/bardock.webp"],
- ["Raditz", "portraits/raditz.webp"],
- ["Nappa", "portraits/nappa.webp"],
- ["Broly · Wrathful", "portraits/broly-wrathful.webp"],
- ["Broly · Full Power", "portraits/broly-full-power.webp"],
- ["Broly · Legendary Super Saiyan (Z)", "portraits/broly-legendary-super-saiyan-z.webp"],
- ["First Form Frieza", "portraits/first-form-frieza.webp"],
- ["Golden Frieza", "portraits/golden-frieza.webp"],
- ["Black Frieza", "portraits/black-frieza.webp"],
- ["Cooler · Final Form", "portraits/cooler-final-form.webp"],
- ["Imperfect Cell", "portraits/imperfect-cell.webp"],
- ["Semi-Perfect Cell", "portraits/semi-perfect-cell.webp"],
- ["Goku Black", "portraits/goku-black.webp"],
- ["Goku Black · Super Saiyan Rosé", "portraits/goku-black-super-saiyan-rose.webp"],
- ["Zamasu", "portraits/zamasu.webp"],
- ["Fused Zamasu", "portraits/fused-zamasu.webp"],
- ["Hit", "portraits/hit.webp"],
- ["Jiren · Full Power", "portraits/jiren-full-power.webp"],
- ["Caulifla · Super Saiyan 2", "portraits/caulifla-super-saiyan-2.webp"],
- ["Kale · Berserk", "portraits/kale-berserk.webp"],
- ["Kefla · Super Saiyan 2", "portraits/kefla-super-saiyan-2.webp"],
- ["Cabba · Super Saiyan", "portraits/cabba-super-saiyan.webp"],
- ["Evil Buu", "portraits/evil-buu.webp"],
- ["Buu · Gotenks absorbed", "portraits/buu-gotenks-absorbed.webp"],
- ["Goku · Super Saiyan 1 debut on Namek (Frieza saga, torn gi)", "portraits/goku-namek-first-super-saiyan.webp"],
- ["Vegeta · Original Saiyan armor, scouter and tail", "portraits/vegeta-saiyan-armor-scouter-tail.webp"],
- ["Vegeta · Namek blue battle suit", "portraits/vegeta-namek-blue-armor.webp"],
- ["Vegeta · Frieza battle, black suit", "portraits/vegeta-frieza-black-armor.webp"],
- ["Vegeta · Pink BADMAN shirt", "portraits/vegeta-pink-badman-shirt.webp"],
- ["Mr. Popo", "portraits/mr-popo.webp"],
- ["Android 8 · Eighter", "portraits/android-8-eighter.webp"],
- ["Android 21 · Lab coat", "portraits/android-21-lab-coat.webp"],
- ["Android 21 · Majin form", "portraits/android-21-majin.webp"],
- ["Android 17 · Super 17 (GT)", "portraits/super-17-gt.webp"],
- ["Bulma · Pink adventure dress", "portraits/bulma-pink-adventure-dress.webp"],
- ["Bulma · Namek expedition suit", "portraits/bulma-namek-expedition.webp"],
- ["Chi-Chi · World Tournament blue gi", "portraits/chi-chi-tournament-blue.webp"],
- ["Chi-Chi · Purple dress and gold scarf", "portraits/chi-chi-purple-gold.webp"],
- ["Android 18 · Denim vest and striped sleeves", "portraits/android-18-denim.webp"],
- ["Android 18 · Pink tournament tracksuit", "portraits/android-18-pink-tracksuit.webp"],
- ["Android 18 · White vest", "portraits/android-18-white-vest.webp"],
- ["Major Metallitron", "portraits/major-metallitron.webp"],
- ["Mr. Satan · World champion", "portraits/mr-satan-champion.webp"],
- ["Mr. Satan · Victory pose", "portraits/mr-satan-victory.webp"],
- ["King Kai", "portraits/king-kai.webp"],
- ["Zarbon", "portraits/zarbon.webp"],
- ["Dodoria", "portraits/dodoria.webp"],
- ["Dende", "portraits/dende.webp"],
- ["Nail", "portraits/nail.webp"],
- ["Ginyu Force · Captain Ginyu in armor", "portraits/captain-ginyu-armor.webp"],
- ["Ginyu Force · Captain Ginyu", "portraits/captain-ginyu.webp"],
- ["Ginyu Force · Jeice", "portraits/jeice.webp"],
- ["Ginyu Force · Burter", "portraits/burter.webp"],
- ["Ginyu Force · Recoome", "portraits/recoome.webp"],
- ["Ginyu Force · Guldo", "portraits/guldo.webp"],
- ["Android 19", "portraits/android-19.webp"],
- ["Android 20 · Dr. Gero", "portraits/android-20-dr-gero.webp"],
- ["Android 13", "portraits/android-13.webp"],
- ["Android 14", "portraits/android-14.webp"],
- ["Android 15", "portraits/android-15.webp"],
- ["Android 17 · Park ranger", "portraits/android-17-ranger.webp"],
- ["Android 13 · Super Android 13", "portraits/super-android-13.webp"],
- ["Gamma 1", "portraits/gamma-1.webp"],
- ["Gamma 2", "portraits/gamma-2.webp"],
- ["Cell · Cell Jr.", "portraits/cell-jr.webp"],
- ["Cell · Cell Max", "portraits/cell-max.webp"],
- ["Bulma · Red dress and neckerchief", "portraits/bulma-red-dress.webp"],
- ["Chi-Chi · Red dress and purple sash", "portraits/chi-chi-super.webp"],
- ["Android 18 · Denim battle stance", "portraits/android-18-denim-battle.webp"],
- ["Chi-Chi · GT party outfit", "portraits/chi-chi-gt-party.webp"],
- ["Chi-Chi · Yellow top and green pants", "portraits/chi-chi-yellow-green.webp"],
- ["Bulma · Red scarf and white top", "portraits/bulma-red-scarf.webp"],
- ["Bulma · White and blue Capsule Corp outfit", "portraits/bulma-white-blue.webp"],
- ["Android 18 · Purple skirt and black shirt", "portraits/android-18-purple-skirt.webp"]
-];
+const {characters}=ChamberCharacterArt;
 const defaultArt=()=>scenes[page][3];
 const characterScenes={
  'saiyan-highlands.webp':['goku-header.webp','highlands-scenery.webp'],
@@ -489,6 +355,7 @@ const characterScenes={
  'capsule-lab.webp':['bulma-header.webp','capsule-hangar.webp']
 };
 const originalScenes=[
+ ...ChamberCharacterArt.scenery,
  ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
  ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
  ['Z Fighters reunion',reunionArt],['Highlands scenery','highlands-scenery.webp'],['Chamber interior','chamber-interior.webp'],
@@ -505,12 +372,17 @@ const pagePortraits=[['Goku · Highlands','goku-header.webp'],['Vegeta · Gravit
 function sceneBackground(t){
  const src=artURL(t.art||defaultArt()),frame=characterScene(t);
  if(page==='friends' && src===reunionArt && !t.background?.art)return 'highlands-scenery.webp';
- return artURL(t.background?.art)||(frame?frame[1]:src);
+ return artURL(t.background?.art)||(frame?frame[1]:src?.startsWith('portraits/')?ChamberCharacterArt.backdrop(src):src);
 }
 function keepBackground(t){
  if(t.background)return;
  const layer=q('.environment',shell);
  t.background={art:sceneBackground(t),fit:layer?.dataset.widthFit==='true'?'width':'cover',zoom:t.zoom??1};
+}
+function frameCharacterHeader(host,file){
+ if(!file?.startsWith('portraits/'))return;
+ host.classList.add(ChamberCharacterArt.scenic(file)?'character-landscape':'character-bust');
+ host.style.setProperty('--character-backdrop','url('+JSON.stringify(ChamberCharacterArt.backdrop(file))+')');
 }
 function layoutPortrait(img,t){
  const pos=(t.x??sceneX(t))+'% '+(t.y??sceneY(t))+'%';
@@ -561,7 +433,7 @@ function scoreInfo(rows=allStats()){
  return {xp,rank:ChamberFriends.rank(xp).name}
 }
 const worldArt=new Set(Object.values(scenes).map(scene=>scene[3]));
-function sceneX(theme){return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
+function sceneX(theme){if(ChamberCharacterArt.scenic(artURL(theme.art)))return 72;return artURL(theme.art)==='korin.jpg'?83:artURL(theme.art)==='bulma.jpg'?84:50}
 function sceneY(theme){return worldArt.has(artURL(theme.art||defaultArt()))?0:50}
 const clubPages = {
  home: ['Overview', 'Today', 'home'],
@@ -663,13 +535,20 @@ function clubMenu(){
 }
 function clubHeader(){
  clubTop();
- if(page==='home'&&sub.home==='Overview'&&!tools)shell.append(sleepShortcuts());
  if(page==='friends')return;
  const t=displayTheme(),routine=dayRoutine(S.day);
  const scene=el('header','scene zc-hero');
  const defaults={home:'battlefield.webp',training:'gravity-room.webp',nutrition:'korin.jpg',groceries:'bulma.jpg',progress:'lookout-terrace.webp'};
- const art=ChamberArt.element(t.art?artURL(t.art):defaults[page],'scene-art');art.alt='';art.draggable=false;layoutPortrait(art,t);
- if(!t.art)art.style.objectPosition=({home:'74% 34%',training:'77% 17%',nutrition:'75% center',groceries:'82% center',progress:'58% 25%'})[page];
+ const file=artURL(t.art)||defaults[page];
+ const original=!t.art&&({training:characterScenes['gravity-room.webp'],nutrition:characterScenes['korin-sanctuary.webp'],groceries:characterScenes['capsule-lab.webp']})[page];
+ if(original&&!t.plain&&!t.pageEnergy){
+   scene.classList.add('zc-original-portrait');
+   scene.style.setProperty('--character-backdrop','url('+JSON.stringify(original[1])+')');
+ }
+ if(!t.plain&&!t.pageEnergy)frameCharacterHeader(scene,file);
+ const art=ChamberArt.element(original?original[0]:ChamberCharacterArt.header(file),'scene-art');art.alt='';art.draggable=false;layoutPortrait(art,t);
+ if(original)art.style.objectPosition='center bottom';
+ else if(!t.art)art.style.objectPosition=({home:'74% 34%',training:'77% 17%',nutrition:'75% center',groceries:'82% center',progress:'58% 25%'})[page];
  if(t.plain||t.pageEnergy){art.hidden=true;scene.classList.add('zc-no-image');scene.style.backgroundColor=t.pageColor||palette[t.pageEnergy]||'#191c25'}
  if(t.art)scene.dataset.custom='true';art.style.setProperty('--zc-art-opacity',String((t.opacity??100)/100));
  const copy=el('div','wordmark zc-hero-copy');
@@ -693,6 +572,14 @@ function clubHeader(){
    const lead=el('div','zc-lead');lead.append(scene,clubRank());shell.append(lead);
  }else shell.append(scene);
 }
+function goalRewardsPanel(){
+ const {workouts,food,stepDays,sleepDays}=lifetimeRewards();
+ const panel=el('div','goal-reward-summary');
+ for(const [label,count,points] of [['Completed workouts',workouts,100],['Daily nutrition targets',food,50],['Daily step goal',stepDays,25],['Nightly sleep goal',sleepDays,25]]){
+  const row=el('div');row.append(el('span','',label),el('strong','',fmt(count)+' × '+points+' XP'));panel.append(row);
+ }
+ return panel;
+}
 function clubRank(){
  const {xp,rank}=scoreInfo(),level=Math.floor(xp/500)+1,r=card('Power level');
  r.classList.add('zc-rank');const heading=el('div','zc-section-label');heading.append(clubIcon('bolt'),document.createTextNode('Power level'));
@@ -701,7 +588,7 @@ function clubRank(){
  const row=el('div','zc-rank-nums');row.append(el('b','',fmt(xp)+' lifetime XP'),el('span','',fmt(xp%500)+' / 500'));
  const open=btn('',()=>{
    if(page!=='progress'){clubOpen('progress');return}
-   const {a}=dialog('Power level');a.append(el('h3','',fmt(xp)+' lifetime XP · '+rank+' · Level '+level),el('p','',fmt(500-xp%500)+' XP to the next level.'),el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
+   const {a}=dialog('Power level');a.append(el('h3','',fmt(xp)+' lifetime XP · '+rank+' · Level '+level),el('p','',fmt(500-xp%500)+' XP to the next level.'),goalRewardsPanel());
  },'zc-hit');open.setAttribute('aria-label',page==='progress'?'View rank details':'View power level and progress');
  r.append(heading,emblem,vv,bar(xp%500,500),row,open);return r;
 }
@@ -766,15 +653,8 @@ function clubWeek(){
 }
 function clubHome(){
  const cols=el('div','zc-overview-grid');cols.append(homeNutrition(),clubWeek());shell.append(cols);
- const row=el('div','zc-overview-grid'),slot=trackerSlots().find(s=>s[1]==='dinner');
- if(currentPlans201().some(p=>+p.day===S.day)){
-   row.append(nextMealCard(true));
- }else if(slot?.[3].length){
-   const remaining=trackerSlots().filter(s=>smartIndex(s,log())<0&&s[3].length),idx=remaining.findIndex(s=>s[1]==='dinner');
-   const chosen=idx>=0?searchMeals(snapshot().total,remaining).p[idx]:smartIndex(slot,log()),meal=slot[3][Math.max(0,chosen)];
-   if(meal){const c=card('Recommended meal');c.classList.add('zc-dinner');const image=mealPicture(meal);if(image)c.append(image);
-     const info=el('div');info.append(el('small','zc-section-label',idx>=0?'Dinner suggestion':'Logged dinner'),el('h2','',meal[0]),el('p','',meal[2]+' kcal · '+meal[3]+' g protein'),btn(idx>=0?'Log dinner':'Edit dinner',()=>pickMeal(slot,chosen),'zc-text-btn'));c.append(info);row.append(c)}
- }
+ const row=el('div','zc-overview-grid');
+ row.append(nextMealCard(true),sleepShortcuts());
  const quick=card('Quick actions');quick.classList.add('zc-shortcuts');quick.append(clubHeading('Quick actions'));
  for(const [label,icon,cb] of [['Scan food','scan',()=>scan19()],['Log a measurement','scale',measurements19],['Theme Studio','studio',studio]])quick.append(clubButton(label,icon,cb,'zc-action-row'));
  row.append(quick);shell.append(row);
@@ -828,7 +708,7 @@ function header(){
  if(clubMode()){clubHeader();return}
  const t=displayTheme(),scene=scenes[page],h=el('header','scene');
  const frame=characterScene(t);
- const im=ChamberArt.element(frame?frame[0]:artURL(t.art||scene[3]),'scene-art');if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
+ const im=ChamberArt.element(frame?frame[0]:ChamberCharacterArt.header(artURL(t.art||scene[3])),'scene-art');if(t.plain||t.pageEnergy){im.hidden=true;h.classList.add('plain-scene');h.style.background=t.pageEnergy?'linear-gradient(125deg,#071126,'+(palette[t.pageEnergy]||'#d58a20')+'88,#101a26)':t.pageColor||'#101828'}im.alt='';layoutPortrait(im,t);im.style.opacity=(t.opacity??100)/100;if(t.art)h.dataset.custom='true';
  const src=artURL(t.art||defaultArt());
  if(src==='gravity-room.webp'){
    h.classList.add('chamber-scene');
@@ -839,7 +719,9 @@ function header(){
  const logo=el('div','wordmark');logo.append(el('small','kicker',scene[2]),el('h1','',scene[0]));if(scene[1])logo.append(el('strong','',scene[1]));
  const menuButton=btn('☰',menu,'gear');menuButton.setAttribute('aria-label','Menu');
  if(t.background && !t.plain && !t.pageEnergy && t.art && (!worldArt.has(src)||src===reunionArt))h.classList.add('separate-portrait');
- if(frame||src.startsWith('portraits/')||pagePortraits.some(([,file])=>file===src)){
+ if(src.startsWith('portraits/')&&!t.plain&&!t.pageEnergy){
+   frameCharacterHeader(h,src);h.append(im);
+ }else if(frame||pagePortraits.some(([,file])=>file===src)){
    h.classList.add('framed-portrait');
    const portrait=el('div','portrait-window');portrait.append(im);h.append(portrait);
  }else if(page==='friends' && src===reunionArt){
@@ -899,7 +781,7 @@ function power(){
      const {a}=dialog('Power level'),{xp,rank}=scoreInfo();
      a.append(el('h3','',fmt(xp)+' XP · '+rank),
        el('p','',fmt(500-xp%500)+' XP to level '+(Math.floor(xp/500)+2)+'.'),
-       el('p','','A completed workout earns 100 XP. A day within all three nutrition ranges earns 50 XP.'));
+       goalRewardsPanel());
    },'power-link');
    hit.setAttribute('aria-label',page==='progress'?'View XP and rank details':'View power level and training progress');
    c.append(hit);
@@ -1127,14 +1009,18 @@ const mealTypes={breakfastChoice:'Breakfast',lunchChoice:'Lunch',dinner:'Dinner'
 const sameMealType=(a,b)=>!!a && !!b && mealTypes[a]===mealTypes[b];
 const dishKey=name=>name.toLowerCase().replace(/\s+·.*$/,'').replace(/\s+(breakfast|lunch|snack|dinner)$/,'').replace(/\s*(?:&|\+|\bwith\b|\band\b)\s*/g,' ').replace(/\s+/g,' ').trim();
 function mealShortlist(rows,limit=8){
- if(rows.some(r=>r.personal&&!r.planned))rows=rows.filter(r=>r.personal||r.planned);
  const used=new Set(),families=new Map(),top=[];
- for(const r of rows){
-  const key=dishKey(r.name),family=r.family||key;
-  if(used.has(key) || (!r.planned && (families.get(family)||0)>=2))continue;
-  used.add(key);families.set(family,(families.get(family)||0)+1);top.push(r);
-  if(top.length===limit)break;
+ function add(row){
+  if(!row||top.length>=limit)return;
+  const key=dishKey(row.name),family=row.family||key;
+  if(used.has(key)||(!row.planned&&(families.get(family)||0)>=2))return;
+  used.add(key);families.set(family,(families.get(family)||0)+1);top.push(row);
  }
+ add(rows.find(r=>r.planned));
+ add(rows.find(r=>r.personal));
+ add(rows.find(r=>r.fit===0));
+ add(rows.find(r=>!r.personal&&!r.planned&&r.fit===0)||rows.find(r=>!r.personal&&!r.planned));
+ for(const row of rows){add(row);if(top.length===limit)break;}
  return top;
 }
 function mealPicker(select,label){
@@ -1142,7 +1028,8 @@ function mealPicker(select,label){
  let rows=[],page=0;
  const size=10;
  filter.setAttribute('aria-label','Browse meals by type');
- const previous=btn('Previous',()=>{page--;draw(select.value)}),next=btn('Next',()=>{page++;draw(select.value)});
+ function browse(delta){page+=delta;draw();select.dispatchEvent(new Event('change',{bubbles:true}));}
+ const previous=btn('Previous',()=>browse(-1)),next=btn('Next',()=>browse(1));
  count.setAttribute('aria-live','polite');pager.append(previous,count,next);
  function choose(value){draw(String(value));select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}))}
  const nutrient=nutrientFilter(()=>{
@@ -1151,11 +1038,11 @@ function mealPicker(select,label){
  });
  const search=mealSearch(()=>rows.filter(r=>nutrient.matches(r.macros)).map(r=>({name:r.label||r.name,value:r.value,detail:foodMacroSummary(r.macros)})),choose,label);
  box.append(search,nutrient.box,filter,pager);
- filter.onchange=()=>{page=0;draw(select.value)};
+ filter.onchange=()=>{page=0;browse(0)};
  function draw(selected){
   const found=rows.filter(r=>nutrient.matches(r.macros)),restricted=Object.keys(nutrient.values()).length>0;
   const curated=filter.value==='top';
-  let list=curated?(restricted?found:mealShortlist(found.filter(r=>r.relevant!==false))):
+  let list=curated?mealShortlist(found.filter(r=>r.relevant!==false),restricted?found.length:8):
    found.filter(r=>filter.value==='all'||(mealTypes[r.slot]||mealTypes.any)===filter.value)
     .sort((a,b)=>(mealTypes[a.slot]||mealTypes.any).localeCompare(mealTypes[b.slot]||mealTypes.any)||a.name.localeCompare(b.name));
   const start=page*size,slice=list.slice(start,start+size),active=found.find(r=>String(r.value)===selected);
@@ -1181,7 +1068,7 @@ function mealPicker(select,label){
  return {box,search,update,choose};
 }
 function pickerRows(entry,options){
- return options.map((o,i)=>({value:i,name:o.row[0],macros:Object.fromEntries(nutrientKeys201.map((k,j)=>[k,o.row[j+2]])),planned:o.planned,personal:o.taste.priority>0,relevant:o.recommended,slot:o.planned?entry.plan.slot:o.recipe?.slot||entry.slot?.[1],
+ return options.map((o,i)=>({value:i,name:o.row[0],macros:Object.fromEntries(nutrientKeys201.map((k,j)=>[k,o.row[j+2]])),planned:o.planned,personal:o.taste.priority>0,fit:o.fit,relevant:o.recommended,slot:o.planned?entry.plan.slot:o.recipe?.slot||entry.slot?.[1],
   family:o.recipe?.ingredients?.split(', ')[0],label:[o.recommended?(mealFitLabels[o.fit]||'Limited data'):'',o.row[0]+(o.planned?' (planned)':''),o.taste.reason].filter(Boolean).join(' · ')}));
 }
 function suggestionPlan(entry,choice){
@@ -1240,12 +1127,11 @@ window.nexusRecommendRemaining=function(){
  for(const entry of schedule.filter(e=>!e.eaten)){
   const ranked=mealSuggestions(entry,projectedMealTotals(schedule,entry,total));
   const choices=ranked.filter(o=>o.recommended);
-  const bestMatches=choices[0]?.taste.matches;
-  const preferred=choices.filter(o=>o.taste.matches===bestMatches);
-  const choice=preferred.find(o=>o.planned)||preferred.find(o=>!used.has(o.row[0]))||preferred[0];
+  const fresh=choices.filter(o=>!used.has(o.row[0]));
+  const choice=choices.find(o=>o.planned)||fresh.find(o=>o.taste.matches>0&&o.fit===0)||fresh[0]||choices[0];
   if(!choice)continue;
   used.add(choice.row[0]);picks.push({entry,choice});total=plus(total,vec(choice.row));
-  const row=el('p');row.append(el('strong','',entry.slot?.[0]||'Planned meal'),document.createElement('br'),
+  const row=el('p',choice.fit===0?'meal-good-match':'');row.append(el('strong','',entry.slot?.[0]||'Planned meal'),document.createElement('br'),
    document.createTextNode([mealFitLabels[choice.fit],choice.row[0],choice.taste.reason].filter(Boolean).join(' · ')),
    el('small','meal-portion',servingText201(mealPortion201({name:choice.row[0],portion:choice.row[1]}),entry.plan?.servings)));
   out.append(row);
@@ -1338,6 +1224,7 @@ function showMealSuggestions(entry,options,label,initial=0){
   const o=options[+select.value],img=mealPicture(o.planned?entry.plan:o.recipe||o.row);
   preview.replaceChildren();if(img)preview.append(img);
   preview.append(el('strong','',o.row[0]),el('small','',mealMacrosText(o.row)));
+  if(o.recommended&&o.fit===0)preview.append(el('strong','meal-match-label','Good match'));
   preview.append(el('p','',servingText201(mealPortion201({name:o.row[0],portion:o.row[1]}),entry.plan?.servings)));
   preview.append(btn('Edit ingredients & portions',()=>editMealParts(o.planned?{...entry.plan,parts201:entry.plan.parts}:o.recipe||{name:o.row[0],portion:o.row[1]},food=>{
     const recipe={...food,slot:o.recipe?.slot||entry.slot?.[1]||'any'},row=[food.name,food.portion,...nutrientKeys201.map(k=>food[k])];
@@ -1370,13 +1257,14 @@ function nextMealCard(compact=false){
  const details=el('div'),label=entry?.slot?.[0]?.split(' · ').at(-1)||'Planned meal';
  let action;
  if(entry){
-  const options=mealSuggestions(entry,projectedMealTotals(schedule,entry,snap.total)),choice=options.find(o=>o.planned)||options[0];
+  const options=mealSuggestions(entry,projectedMealTotals(schedule,entry,snap.total)),choice=options.find(o=>o.planned)||options.find(o=>o.recommended);
   const available=choice?.planned||choice?.recommended;
   const slot=entry.slot||['','',null,[]],photo=available?mealPicture(choice.planned?entry.plan:choice.recipe||choice.row):null;
   cardNode.append(photo||el('span','meal-placeholder','🍽'));
   const time=Number.isFinite(entry.time)?mealClockLabel(Math.floor(entry.time/60)+':'+String(entry.time%60).padStart(2,'0')):'';
   const heading=[label,time].filter(Boolean).join(' · ');
   details.append(el('small',compact?'zc-section-label':'kicker',(entry.time<current?'Earlier planned meal · ':'Up next · ')+heading),el('h2','',available?choice.row[0]:'Choose your meal'),el('small','',available?[mealMacrosText(choice.row),choice.taste.reason].filter(Boolean).join(' · '):'Browse the meal library'));
+  if(choice?.recommended&&choice.fit===0)details.append(el('small','meal-match-label','Good match'));
   if(available)details.append(el('small','meal-portion',servingText201(mealPortion201({name:choice.row[0],portion:choice.row[1]}),entry.plan?.servings)));
   action=btn('Compare',()=>showMealSuggestions(entry,options,heading,String(options.indexOf(choice))),'arrow meal-card-action');
   action.setAttribute('aria-label','Compare meal suggestions for '+heading);
@@ -1399,14 +1287,16 @@ function nextMealCard(compact=false){
  return cardNode;
 }
 function sleepShortcuts(){
+ const panel=card('Sleep');
+ panel.append(el('h2','plate-title','Sleep'),el('p','sleep-home-summary',ChamberSleep.latestSummary()));
  const nav=el('nav','sleep-shortcuts');nav.setAttribute('aria-label','Sleep shortcuts');
  const log=btn('Log sleep',()=>sleepUI.edit());log.prepend(clubIcon('sleep'));
  nav.append(log,btn('Sleep history',()=>{sub.progress='Sleep';go('progress')}));
- return nav;
+ panel.append(nav);return panel;
 }
 function home(){
  if(clubMode()){clubHome();return}
- shell.append(sleepShortcuts(),accountShortcuts());
+ shell.append(accountShortcuts());
  const routine=dayRoutine(S.day),c=card('Today’s workout',true),summary=el('div');c.classList.add('mission');
  const date=btn(S.week>12?'Week '+S.week+' · Cycle week '+cycleWeek():'Week '+S.week+' of 12',programDay,'kicker week-picker');date.setAttribute('aria-label','Change training week and day');
  const trackers=dailyTrackers();
@@ -1417,7 +1307,7 @@ function home(){
  const emblem=el('img','workout-emblem');emblem.src='nav1.jpg';emblem.alt='';
  c.append(emblem,summary,b);shell.append(c,cardioUI.homeGlance(()=>{sub.training='Cardio';go('training')}),homeNutrition(trackers));
  shell.append(nextMealCard());
- shell.append(foodScanner());
+ shell.append(foodScanner(),sleepShortcuts());
  const links=el('div','dashboard-links');links.append(btn('Plan week',planWeek),btn('Theme Studio',studio),...(window.ChamberNative?[btn('Friends',openFriends)]:[]),btn('My plan & tools',()=>openSection('Tools')));shell.append(links)
 }
 function tabs(items){const e=el('div','rb-tabs');for(const t of new Set([...items,'Tools'])){const b=btn(t,()=>{openSection(t)},sub[page]===t?'rb-selected':'');b.setAttribute('aria-pressed',String(sub[page]===t));e.append(b)}shell.append(e)}
@@ -2013,6 +1903,7 @@ function checkedWorkoutHistory(){
 }
 const cardioUI=ChamberCardio.ui({el,btn,card,checkedWorkoutHistory,weightLb:()=>recent('weight')[0]?.value||S.profile14?.weight||S.personal11?.p0,refresh:()=>draw(),watchUpdated:()=>{if((page==='training'&&sub.training==='Cardio'||page==='progress'&&['Overview','Trends'].includes(sub.progress))&&!tools&&!q('dialog[open],#rb-dialog'))draw();},
  watchLink:start=>{const {week,day}=chamberProgramDate(start);return week>0?{week,day,dayName:days[day]+' · '+dayName(day,week)}:null}});
+window.chamberStepGoalDays=cardioUI.stepGoalDays;
 function workoutCardioLink(){return {week:S.week,day:S.day,planId:scheduledPlanId(S.week,S.day),dayName:days[S.day]+' · '+dayName(S.day)};}
 function exerciseTracker(){return cardioUI.exerciseTracker(workoutCardioLink(),()=>openSection('Cardio'));}
 window.openExerciseCardio=()=>{
@@ -2345,6 +2236,7 @@ function pickMeal(slot,suggested,planned,scannedFood){
   const o=choices[+select.value];preview.replaceChildren();if(!o||select.selectedIndex<0)return;
   const picture=mealPicture(o.recipe);if(picture)preview.append(picture);
   preview.append(el('strong','',o.recipe.name),el('small','',mealMacrosText([o.recipe.name,'',...nutrientKeys201.map(k=>o.recipe[k]==null?null:round201(o.recipe[k]*(servings.valueAsNumber||1)))])));
+  if(o.fit===0)preview.append(el('small','meal-match-label','Good match'));
   preview.append(el('small','meal-portion',servingText201(mealPortion201(o.recipe),servings.valueAsNumber)));
   preview.append(btn('Edit ingredients & portions',()=>editMealParts(o.recipe,food=>{
     const recipe={...food,slot:o.recipe.slot},row=[recipe.name,recipe.portion,...nutrientKeys201.map(k=>recipe[k])];
@@ -2361,17 +2253,18 @@ function pickMeal(slot,suggested,planned,scannedFood){
       (o.taste.matches>0 && mainMealSlot(o.recipe.slot) && mainMealSlot(slotKey)));
   });
   const levels=mealFitLevels(relevant.map(i=>rows[i]),projected),byChoice=new Map(relevant.map((i,k)=>[i,levels[k]]));
+  choices.forEach((o,i)=>o.fit=byChoice.get(i));
   const selected=select.value;
   const preferred=suggested!=null?choices.findIndex(o=>o.i===suggested):-1;
   const logged=consumed?choices.findIndex(o=>o.recipe.name===consumed.name):choices.findIndex(o=>legacyIndex>=0 && o.i===legacyIndex);
-  const ranked=choices.map((o,i)=>({value:i,name:o.recipe.name,macros:Object.fromEntries(nutrientKeys201.map((k,j)=>[k,rows[i][j+2]])),planned:o.planned,personal:o.taste.priority>0,relevant:byChoice.has(i),slot:o.recipe.slot||(o.i!=null?slotKey:'any'),family:o.recipe.ingredients?.split(', ')[0],
+  const ranked=choices.map((o,i)=>({value:i,name:o.recipe.name,macros:Object.fromEntries(nutrientKeys201.map((k,j)=>[k,rows[i][j+2]])),planned:o.planned,personal:o.taste.priority>0,fit:byChoice.get(i),relevant:byChoice.has(i),slot:o.recipe.slot||(o.i!=null?slotKey:'any'),family:o.recipe.ingredients?.split(', ')[0],
    label:(byChoice.has(i)?(mealFitLabels[byChoice.get(i)]||'Limited data')+' · ':'')+o.recipe.name+(o.planned?' (planned)':'')+(o.taste.reason&&!o.planned?' · '+o.taste.reason:'')}))
    .sort((a,b)=>Number(b.relevant)-Number(a.relevant)||choices[b.value].taste.matches-choices[a.value].taste.matches||Number(!!b.planned)-Number(!!a.planned)||
      choices[b.value].taste.priority-choices[a.value].taste.priority||(byChoice.get(a.value)??4)-(byChoice.get(b.value)??4)||
      projectedTotals[a.value]-projectedTotals[b.value]||Number(choices[b.value].taste.menu)-Number(choices[a.value].taste.menu));
   list.replaceChildren();
   for(const pick of mealShortlist(ranked.filter(r=>r.relevant),6)){
-   const b=btn(pick.label,()=>picker.choose(pick.value));b.append(el('small','',foodMacroSummary(pick.macros)));
+   const b=btn(pick.label,()=>picker.choose(pick.value),pick.fit===0?'meal-good-match':'');b.append(el('small','',foodMacroSummary(pick.macros)));
    b.append(el('small','',servingText201(mealPortion201(choices[pick.value].recipe),count)));list.append(b);
   }
   if(!list.childElementCount)list.append(el('small','','Search all meals for another choice.'));
@@ -2818,11 +2711,11 @@ function weeklyMealPlan(plans){
   const picks=recipes.map((r,i)=>({i,r,taste:taste(r)})).filter(o=>o.taste.allowed);
   const fits=mealFitLevels(picks.map(o=>[o.r.name,'',...nutrientKeys201.map(k=>o.r[k]==null?null:o.r[k]*serv.valueAsNumber)]),alreadyPlanned);
   picks.forEach((o,i)=>o.fit=fits[i]);picks.sort((a,b)=>b.taste.matches-a.taste.matches||b.taste.priority-a.taste.priority||Number(b.taste.menu)-Number(a.taste.menu)||(a.fit<0?3:a.fit)-(b.fit<0?3:b.fit));
-  const ranked=picks.map(o=>({name:o.r.name,value:o.i,macros:o.r,personal:o.taste.priority>0,slot:o.r.slot,family:o.r.ingredients?.split(', ')[0]}));
+  const ranked=picks.map(o=>({name:o.r.name,value:o.i,macros:o.r,fit:o.fit,personal:o.taste.priority>0,slot:o.r.slot,family:o.r.ingredients?.split(', ')[0]}));
   const allowed=new Set(ranked.map(r=>r.value));
   picker.update([...ranked,...recipes.flatMap((r,i)=>allowed.has(i)?[]:[{name:r.name,value:i,macros:r,slot:r.slot,relevant:false}])],meal.value||ranked[0]?.value||'0');
   showPortion();
-  suggestionList.replaceChildren(...mealShortlist(ranked,4).map(r=>picks.find(o=>o.i===r.value)).map(o=>btn([mealFitLabels[o.fit]||'Limited data',o.r.name,o.taste.reason,foodMacroSummary(o.r)].filter(Boolean).join(' · '),()=>picker.choose(o.i))));
+  suggestionList.replaceChildren(...mealShortlist(ranked,4).map(r=>picks.find(o=>o.i===r.value)).map(o=>btn([mealFitLabels[o.fit]||'Limited data',o.r.name,o.taste.reason,foodMacroSummary(o.r)].filter(Boolean).join(' · '),()=>picker.choose(o.i),o.fit===0?'meal-good-match':'')));
   if(!picks.length)suggestionList.textContent='No matching suggestions. Search the full meal library.';
   list.setAttribute('aria-label',name+' meals');list.replaceChildren(el('h3','',name+'’s meals'));
   if(!items.length)list.append(el('p','','No meals planned for '+name+'.'));
@@ -2899,7 +2792,7 @@ function activityTrends(overview=false){
  range.onchange=metric.onchange=draw;draw();c.append(controls,readout,plot,dates,details);return c;
 }
 const sleepUI=ChamberSleep.ui({el,btn,card,dialog,field:mealField,receipt:trackerReceipt,refresh:()=>{if(!tools&&(page==='home'||(page==='progress'&&sub.progress==='Sleep')))draw()}});
-function progress(){tabs(['Overview','Photos','Trends','Sleep']);if(sub.progress==='Sleep'){sleepUI.page(shell);return}if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(activityTrends(),trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats,activityTrends(true),trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rows=allStats();perf.append(el('h2','','Training record'),el('p','',rows.filter(r=>r.complete).length+' completed workouts · '+rows.filter(r=>inGoals(r.t,r.w)).length+' days within nutrition goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
+function progress(){tabs(['Overview','Photos','Trends','Sleep']);if(sub.progress==='Sleep'){sleepUI.page(shell);return}if(sub.progress==='Photos'){shell.append(galleryCard());return}if(sub.progress==='Trends'){shell.append(activityTrends(),trend(),trend('fat'),btn('All strength & nutrition graphs',()=>legacy('progress'),'rb-cta'));return}let stats=el('div','rb-statgrid');for(const [label,k] of [['Weight','weight'],['Body Fat','fat']]){const r=el('div');r.append(el('small','',label),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));stats.append(r)}shell.append(stats,activityTrends(true),trend());const c=card('Body measurements',nexus);let row=el('div','rb-row rb-between');row.append(el('h2','','Body Measurements'),btn('Edit',()=>measurements19(),'rb-link'));c.append(row);let grid=el('div','rb-statgrid rb-measures');for(const [name,k] of [['Chest','chest'],['Arms','arm'],['Waist','waist'],['Hips','hips'],['Thighs','thigh'],['Neck','neck']]){let x=el('div');x.append(el('small','',name),el('strong','',recent(k)[0]?fmt(measurementValue(k,recent(k)[0].value))+' '+measurementUnit(k):'—'));grid.append(x)}c.append(grid);shell.append(c,galleryCard());const perf=card('Workout and nutrition progress',true),rewards=lifetimeRewards();perf.append(el('h2','','Training record'),el('p','',rewards.workouts+' completed workouts · '+rewards.food+' nutrition goals · '+rewards.stepDays+' step goals · '+rewards.sleepDays+' sleep goals'));const records=main.querySelectorAll('section');for(const section of records){if(/lifetime personal records/i.test(section.querySelector('h2')?.textContent||'')){const list=el('details');list.append(el('summary','','Personal records'));for(const item of section.querySelectorAll('p'))list.append(el('p','',item.textContent));perf.append(list);break}}shell.append(perf);shell.append(btn('Full measurements, records & graphs',()=>legacy('progress'),'rb-toolslink'))}
 const paths=['<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>','<path d="M3 8v8m4-11v14m10-14v14m4-11v8M7 12h10"/>','<path d="M5 3v7m4-7v7m-4 0h4m-2 0v11M17 3c-3 4-3 9 0 10h2V3m0 10v8"/>','<path d="M2 3h3l3 13h11l3-9H6m3 13h.01m9 0h.01"/>','<path d="M3 20h18M5 17v-5m5 5V8m5 9v-7m5 7V4"/>'];
 
 function exercisePicture(name){
@@ -3755,7 +3648,7 @@ function studio() {
    let familyPage;
    function versions(name){
      const back=btn('‹ All characters',()=>{gallery.replaceChildren(familyPage)},'back-families');
-     const options=photoGallery(name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??50,x===undefined?14:50),foreground,true);
+     const options=photoGallery(name+' versions',groups.get(name),(file,x)=>useCharacter(file,x??sceneX({art:file}),ChamberCharacterArt.scenic(file)?50:x===undefined?14:50),foreground,true);
      gallery.replaceChildren(back,options);back.focus({preventScroll:true});
    }
    familyPage=photoGallery('Character artwork',familyEntries,file=>versions(familyFor(file)),

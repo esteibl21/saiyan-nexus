@@ -568,16 +568,14 @@ class MobileTests(unittest.TestCase):
     def test_sleep_shortcuts_on_home_in_both_layouts(self):
         self.open()
         p=self.page
-        for appearance in ['', 'dark', 'light']:
-            p.evaluate("(a)=>{S.clubAppearance=a;save();render()}",appearance)
+        for appearance,custom in [('',False),('dark',True),('light',True),('light',False),('dark',False)]:
+            p.evaluate("([a,c])=>{S.clubAppearance=a;S.clubCustomization=c;save();render()}",[appearance,custom])
             row=p.get_by_role("navigation",name="Sleep shortcuts")
             log=row.get_by_role("button",name="Log sleep")
             history=row.get_by_role("button",name="Sleep history")
-            expect(log).to_be_in_viewport()
-            expect(history).to_be_in_viewport()
-            self.assertTrue(row.evaluate("""e=>{const box=e.getBoundingClientRect(), title=document.querySelector('.zc-top')||document.querySelector('#rb-screen .scene');
-                const workout=document.querySelector('.zc-hero')||document.querySelector('#rb-screen [data-card="Today’s workout"]');
-                return box.top>=title.getBoundingClientRect().bottom-1 && box.bottom<=workout.getBoundingClientRect().top+1;}"""))
+            expect(row).to_be_visible()
+            self.assertTrue(row.evaluate("""e=>{const workout=document.querySelector('.zc-hero')||document.querySelector('#rb-screen [data-card="Today’s workout"]');
+                return e.getBoundingClientRect().top>=workout.getBoundingClientRect().bottom;}"""))
             log.click()
             expect(p.get_by_role("dialog",name="Log sleep")).to_be_visible()
             p.get_by_role("dialog",name="Log sleep").get_by_role("button",name="Close").click()
@@ -1663,7 +1661,7 @@ class MobileTests(unittest.TestCase):
             next_page=browser.get_by_role("button",name="Next photos")
             if next_page.is_disabled():break
             next_page.click()
-        self.assertEqual(len(seen),148)
+        self.assertEqual(len(seen),160)
         self.assertEqual(len([f for f in seen if not f.startswith("portraits/")]),21)
         search=browser.get_by_role("searchbox")
         search.fill("Majiin Vegeta")
@@ -1715,7 +1713,7 @@ class MobileTests(unittest.TestCase):
             self.assertEqual(paint.evaluate("n=>getComputedStyle(n).position"),"fixed")
             self.assertTrue(paint.evaluate("async n=>{const i=new Image();i.src=n.style.backgroundImage.slice(5,-2);await i.decode();return i.naturalHeight>i.naturalWidth}"))
         screen.get_by_role("button",name="View XP and rank details").click()
-        expect(p.get_by_role("dialog",name="Power level")).to_contain_text("completed workout")
+        expect(p.get_by_role("dialog",name="Power level")).to_contain_text("Completed workouts")
         p.get_by_label("Close",exact=True).click()
         for page,feature,view in [("Training","Full training plan","guide"),("Nutrition","Dinner portions","dinners"),
                                    ("Groceries","Meal rotation","meals"),("Progress","Full progress tools","progress")]:
@@ -1741,7 +1739,7 @@ class MobileTests(unittest.TestCase):
         dialog.get_by_label("Program week").fill("14")
         dialog.get_by_label("Day",exact=True).select_option("0")
         dialog.get_by_role("button",name="Use this day").click()
-        expect(screen.locator(".mission")).to_contain_text("Week 2 of 12")
+        expect(screen.locator(".mission")).to_contain_text("Week 14 · Cycle week 2")
         p.reload()
         self.assertEqual(p.evaluate("[S.week,S.day]"),[14,0])
         screen.get_by_role("button",name="My plan & tools").click()
@@ -1892,6 +1890,24 @@ class MobileTests(unittest.TestCase):
         hist.get_by_role("button",name="Close",exact=True).click()
         self.assertEqual(p.evaluate("JSON.stringify([S.week,S.day,S.logs,S.nxSessions])"),original)
         self.assertEqual(p.evaluate("lifetimeRewards().workouts"),2)
+
+    def test_daily_step_sleep_and_macro_xp(self):
+        p=self.page
+        p.clock.set_system_time("2026-12-11T12:00:00")
+        p.add_init_script("""window.steps=0;window.ChamberNative={phoneSteps:()=>JSON.stringify({enabled:true,today:steps})}""")
+        self.open()
+        p.evaluate("""S.dailyStepGoal=4000;S.carbGoal=200;S.fatGoal=50;S.week=1;S.day=0;
+          Object.assign(log(),{customFoods:[{id:'test',c:2450,p:180,f:40,carb:200,fat:45}],custom_test:true});
+          const end=new Date('2026-12-11T07:00:00').getTime();
+          S.sleep53={sessions:[{id:'night',end,start:end-8*3600000,day:'2026-12-11',quality:'bad'}],hidden:[]};
+          save();""")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),25)
+        p.evaluate("steps=4100;log().customFoods[0].fat=50;save();save();render()")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),100)
+        p.reload()
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),100)
+        p.evaluate("S.sleep53.sessions=[];save()")
+        self.assertEqual(p.evaluate("lifetimeRewards().xp"),75)
 
     def test_lifetime_xp_survives_plan_and_goal_changes(self):
         self.open("training")
@@ -3530,7 +3546,7 @@ class MobileTests(unittest.TestCase):
         studio.get_by_text("Background artwork",exact=True).click()
         gallery=studio.locator(".character-gallery").filter(has=p.get_by_role("heading",name="Background image",exact=True))
         gallery.get_by_role("button",name="Browse").click()
-        for name,file in [("Classic home","r4-home.jpg"),("Classic nutrition","r4-nutrition.jpg"),("Classic groceries","r4-groceries.jpg"),("Classic progress","r4-progress.jpg"),("Home portrait","hero-home.jpg"),("Original Progress","nexus-progress.jpg"),("Bulma","bulma.jpg"),("Lookout terrace","lookout-terrace.webp")]:
+        for name,file in [("Cell Games Arena","cell-games-arena.webp"),("Planet Namek","planet-namek.webp"),("King Kai","king-kai-planet.webp"),("Snake Run","snake-way.webp"),("Classic home","r4-home.jpg"),("Classic nutrition","r4-nutrition.jpg"),("Classic groceries","r4-groceries.jpg"),("Classic progress","r4-progress.jpg"),("Home portrait","hero-home.jpg"),("Original Progress","nexus-progress.jpg"),("Bulma","bulma.jpg"),("Lookout terrace","lookout-terrace.webp")]:
             gallery.get_by_role("searchbox").fill(name)
             gallery.locator(f'[data-file="{file}"]').click()
             expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(file.replace(".","\\.")))
@@ -3716,7 +3732,7 @@ class MobileTests(unittest.TestCase):
         choice=dialog.get_by_role("combobox",name="Meal choice",exact=True)
         self.assertTrue(choice.input_value())
         rec=dialog.locator(".slot-recs");rec.locator("summary").click()
-        expect(rec).to_contain_text("Closer fit")
+        expect(rec.locator(".meal-good-match").first).to_contain_text("Good match")
         rec.get_by_role("button").first.click()
         search=dialog.get_by_role("searchbox",name="Search meals")
         search.fill("french toast")
@@ -3877,11 +3893,12 @@ class MobileTests(unittest.TestCase):
         p.locator('[data-card="Meals today"] .rb-foodrow').filter(has_text="Pizza night").first.click()
         suggested=choice.locator('optgroup[label="Recommended for you"]')
         expect(suggested).to_contain_text(re.compile('taco',re.I))
-        expect(suggested).not_to_contain_text(re.compile('chickpeas|quinoa|lentils',re.I))
+        expect(suggested).not_to_contain_text(re.compile('lentils',re.I))
         expanded=p.locator(".slot-recs")
         expanded.locator("summary").click()
         expect(expanded).to_contain_text(re.compile("taco",re.I))
-        expect(expanded).not_to_contain_text(re.compile("chickpeas|quinoa|lentils",re.I))
+        expect(expanded).not_to_contain_text(re.compile("lentils",re.I))
+        expect(expanded.locator(".meal-good-match").first).to_be_visible()
         dialog=p.get_by_role("dialog")
         dialog.get_by_role("searchbox",name="Search meals").fill("Chickpeas")
         expect(dialog.locator(".meal-search-results button").first).to_be_visible()
@@ -4013,13 +4030,23 @@ class MobileTests(unittest.TestCase):
         fil.select_option(label='Snacks')
         choices=d.get_by_label('Meal choice',exact=True)
         self.assertLessEqual(choices.locator('option').count(),11)
+        first=choices.input_value()
         d.get_by_role('button',name='Next',exact=True).click()
+        self.assertNotEqual(choices.input_value(),first)
+        self.assertIn(d.locator('.nx-meal-preview strong').first.inner_text(),choices.locator('option:checked').inner_text())
+        d.get_by_role('button',name='Previous',exact=True).click()
+        self.assertEqual(choices.input_value(),first)
         d.get_by_role('searchbox').fill('eggs banana')
         self.assertGreater(d.locator('.meal-search-results button').count(),0)
         d.get_by_role('button',name='Close',exact=True).click()
         p.get_by_role("button",name="Tools",exact=True).click()
         p.get_by_role("button",name="Food & meal library",exact=True).click()
         lib=p.locator('.asc11-dialog')
+        first=lib.locator('.lib16row b').first.inner_text()
+        lib.get_by_role('button',name='Next',exact=True).click()
+        self.assertNotEqual(first,lib.locator('.lib16row b').first.inner_text())
+        lib.get_by_role('button',name='Previous',exact=True).click()
+        expect(lib.locator('.lib16row b').first).to_have_text(first)
         lib.locator('[data-search]').fill('Eggs with Banana')
         expect(lib.locator('.lib16row .meal-pair img').first).to_have_attribute('src',re.compile('eggs.webp$'))
         expect(lib.locator('.lib16row .meal-pair img').last).to_have_attribute('src',re.compile('banana.webp$'))

@@ -1,5 +1,12 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.55
+
+- Choose from 160 character portraits, including six new characters and six new outfits. Theme Studio adds Cell Games Arena, Planet Namek, King Kai’s Planet and Snake Way as backgrounds.
+- Earn 50 XP for meeting your daily calorie and tracked macro goals, plus 25 XP each for meeting your step and sleep goals.
+- See your latest night, log sleep and open sleep history below training and nutrition on both Home layouts.
+- Browse food library pages and see green nutritional matches in meal suggestions that account for your likes and exclusions.
+
 ## Android 1.4.54
 
 - Choose from 50 more portraits in Theme Studio and your profile, including the Namek and BADMAN outfits, the Ginyu Force, more androids, and outfit galleries for Bulma, Chi-Chi and Android 18.

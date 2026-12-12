@@ -479,7 +479,7 @@ body[data-hud-art=off] .console > .scene { background: #101d2e; }
 .console[data-world=true][data-page] > .scene {
   background: transparent; border: 0; box-shadow: none;
 }
-.console[data-world=true] > .scene:not(.framed-portrait,.separate-portrait,.reunion-scene) .scene-art { opacity: 0 !important; }
+.console[data-world=true] > .scene:not(.framed-portrait,.separate-portrait,.reunion-scene,.character-landscape,.character-bust) .scene-art { opacity: 0 !important; }
 .console[data-world=true] > .scene::after {
   background: linear-gradient(95deg,#030b185c,transparent 60%);
   mask-image: linear-gradient(#000 77%,transparent);
@@ -1299,3 +1299,18 @@ body.rb-mode .food-scanner form>button[data-add-to-meal]{background:#172c43!impo
 #rb-screen .sleep-shortcuts{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:.5rem 0;padding:0;background:none;border:0}
 .sleep-shortcuts button{display:inline-flex;justify-content:center;align-items:center;gap:.45rem;min-height:44px;margin:0}
 .sleep-shortcuts .zc-icon{width:1.25rem;height:1.25rem;flex:none}
+
+#rb-screen .meal-match-label,.meal-match-label {color:#90dd98;font-weight:700}
+html[data-club=light] .meal-match-label {color:#216637}
+.slot-recs-list button.meal-good-match,.meal-good-match {border-inline-start:4px solid #5cb677;padding-inline-start:.65rem}
+.sleep-home-summary {margin:.55rem 0}
+
+.console .scene.character-landscape>.scene-art {inset:0;width:100%;height:100%;max-width:none;object-fit:cover;mask-image:none}
+.console .scene.character-bust,.mini-page .scene.character-bust,.crop-preview .scene.character-bust {background:var(--character-backdrop) center / cover}
+.console .scene.character-bust>.scene-art,.mini-page .scene.character-bust>.scene-art,.crop-preview .scene.character-bust>.scene-art {
+  inset:0 0 0 auto;width:68%;height:100%;max-width:none;object-fit:cover;
+  mask-image:linear-gradient(90deg,transparent,#000 27%);
+}
+
+.goal-reward-summary>div{display:flex;align-items:baseline;justify-content:space-between;gap:.7rem;padding:.55rem 0;border-bottom:1px solid currentColor}
+.goal-reward-summary strong{white-space:nowrap}

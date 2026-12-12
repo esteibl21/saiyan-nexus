@@ -34,3 +34,14 @@ The Goku and Vegeta costume studies, Mr. Popo, Eighter, Android 21, Super 17, Ma
 - Bulma · Red scarf and white top — [Source image](https://www.dbs-cardgame.com/fw/images/cards/card/en/FB12-016.webp)
 - Bulma · White and blue Capsule Corp outfit — [Source image](https://www.dbs-cardgame.com/fw/images/cards/card/en/FS14-06.webp)
 - Android 18 · Purple skirt and black shirt — [Source image](https://www.dbs-cardgame.com/fw/images/cards/card/en/FB06-013.webp)
+
+## Artwork preview additions
+
+Six new costume illustrations depict Goku, Bulma, Android 18, Chi-Chi, Gohan and Videl. New character portraits use these source illustrations with existing Training Chamber scenery.
+
+- Yamcha — [Source image](https://dragonball-api.com/characters/Final_Yamcha.webp)
+- Tien Shinhan — [Source image](https://dragonball-api.com/characters/Tenshinhan_Universo7.webp)
+- Babidi — [Source image](https://dragonball-api.com/characters/Babidi_Artwork.webp)
+- Janemba — [Source image](https://dragonball-api.com/transformaciones/Janemba_artwork_SDBH.webp)
+- Dyspo — [Source image](https://dragonball-api.com/characters/Dispo_render.webp)
+- Marcarita — [Source image](https://dragonball-api.com/characters/Marcarita.webp)

@@ -434,3 +434,17 @@ html[data-club=light] .quick-color-sample:not([style]) {background:var(--club-ca
    text-shadow:-1px -1px 2px var(--readable-backing),1px 1px 2px var(--readable-backing)!important;
  }
 }
+
+html[data-club] .scene.zc-hero.character-bust {background:var(--character-backdrop) center/cover}
+html[data-club] .scene.zc-hero.character-bust>.scene-art {inset:0 0 0 auto;width:68%;mask-image:linear-gradient(90deg,transparent,#000 27%)}
+html[data-club] .scene.zc-hero.character-landscape>.scene-art {inset:0;width:100%;mask-image:none}
+
+@layer club-priority {
+ html[data-club] #rb-screen .sleep-shortcuts button {
+   background:var(--club-paper)!important;color:var(--club-ink)!important;-webkit-text-fill-color:currentColor!important;
+   border:1px solid var(--club-line)!important;text-shadow:none!important;
+ }
+}
+
+html[data-club] .zc-shell .scene.zc-original-portrait {background:var(--character-backdrop) center 33% / cover}
+html[data-club] .zc-shell .scene.zc-original-portrait>.scene-art:not([hidden]) {inset:0 0 0 auto;width:65%;height:100%;object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 16%)}
