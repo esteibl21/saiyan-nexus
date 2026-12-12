@@ -362,6 +362,8 @@ const pageScenery=[
  ['Dragon Ball landscape','r4-world.jpg']
 ];
 const sceneryFiles=new Set(pageScenery.map(([,file])=>file));
+const extendedScenery=new Set(['cell-games-arena.webp','planet-namek.webp','king-kai-planet.webp','snake-way.webp',
+ 'theme-red.jpg','chamber.jpg','capsule-horizon.webp','r4-world.jpg']);
 const originalScenes=[
  ['Saiyan highlands','saiyan-highlands.webp'],['Gravity Room','gravity-room.webp'],
  ['Korin’s sanctuary','korin-sanctuary.webp'],['Capsule lab','capsule-lab.webp'],['Lookout terrace','lookout-terrace.webp'],
@@ -402,7 +404,8 @@ function layoutPortrait(img,t){
 }
 function applyBackdropCrop(layer,t){
  const bg=t.background||{};
- const position=clamp(bg.x??50,0,100)+'% '+clamp(bg.y??50,0,100)+'%';
+ const defaultY=layer.classList.contains('extended-scenery')?0:50;
+ const position=clamp(bg.x??50,0,100)+'% '+clamp(bg.y??defaultY,0,100)+'%';
  layer.style.backgroundPosition=layer.style.transformOrigin=position;
  layer.style.transform='scale('+clamp(bg.zoom??1,1,3)+')';
  layer.style.setProperty('--backdrop-position',position);
@@ -425,7 +428,12 @@ function backdrop(){
  shell.style.setProperty('--world-ratio',shell.clientWidth/Math.max(1,window.innerHeight));
  shell.dataset.world=String(!t.plain&&!t.pageEnergy&&t.fullPage!==false);
  document.body.style.setProperty('--world-art',t.plain||t.pageEnergy?'none':picture);
- const layer=el('div','environment');layer.style.backgroundImage=picture;
+ const layer=el('div','environment');
+ if(extendedScenery.has(background)&&!t.pageEnergy&&!t.plain){
+   layer.classList.add('extended-scenery');
+   layer.style.setProperty('--wide-scenery',picture);
+   layer.style.setProperty('--tall-scenery','url("page-scenes/'+background.replace(/\.jpg$/,'.webp')+'")');
+ }else layer.style.backgroundImage=picture;
  if(moving&&!t.pageEnergy&&!t.plain&&t.fullPage!==false)layer.append(ChamberArt.element(background,'backdrop-media'));
  if(t.pageEnergy){layer.dataset.field=t.pageEnergy;layer.classList.add('energy-field');layer.style.backgroundImage='';layer.style.setProperty('--field',palette[t.pageEnergy]||'#ffd248')}
  applyBackdropCrop(layer,t);shell.append(layer)
@@ -3891,7 +3899,8 @@ function studio() {
        option.setAttribute('aria-pressed',String(option.getAttribute('aria-label')===selectedFamily));
      for(const option of qa('.character-option',bgGallery))
        option.setAttribute('aria-pressed',String(option.dataset.file===selectedBackground()));
-     for(const [key,value] of Object.entries({zoom:1,x:50,y:50}))bgControls[key].value=draft.background?.[key]??value;
+     const backgroundY=backdrop?.classList.contains('extended-scenery')?0:50;
+     for(const [key,value] of Object.entries({zoom:1,x:50,y:backgroundY}))bgControls[key].value=draft.background?.[key]??value;
      plain.checked=!!draft.plain;sceneEffect.value=draft.pageEnergy||'';
      nav.style.setProperty('--accent',draft.accent||scenes[page][5]);updateCrop();previewPanel();
    }

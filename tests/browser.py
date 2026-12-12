@@ -3561,10 +3561,16 @@ class MobileTests(unittest.TestCase):
         for query in ["Bulma","Goku","Home portrait","Z Fighters"]:
             gallery.get_by_role("searchbox").fill(query)
             expect(gallery.locator(".character-option")).to_have_count(0)
-        for name,file in [("Cell Games Arena","cell-games-arena.webp"),("Planet Namek","planet-namek.webp"),("King Kai","king-kai-planet.webp"),("Snake Run","snake-way.webp"),("Lookout terrace","lookout-terrace.webp")]:
+        preview = studio.locator(".live-preview .environment")
+        for name,file in [("Cell Games Arena","cell-games-arena.webp"),("Planet Namek","planet-namek.webp"),("King Kai","king-kai-planet.webp"),("Snake Run","snake-way.webp"),("Gravity chamber","theme-red.jpg"),("Time Chamber","chamber.jpg"),("Capsule sunset","capsule-horizon.webp"),("Dragon Ball landscape","r4-world.jpg"),("Lookout terrace","lookout-terrace.webp")]:
             gallery.get_by_role("searchbox").fill(name)
             gallery.locator(f'[data-file="{file}"]').click()
-            expect(studio.locator(".live-preview .environment")).to_have_css("background-image",re.compile(re.escape(file)))
+            expected = file if file=="lookout-terrace.webp" else "page-scenes/"+Path(file).stem+".webp"
+            expect(preview).to_have_css("background-image",re.compile(re.escape(expected)))
+            self.assertTrue(preview.evaluate("""async e=>{
+                const img=new Image(); img.src=getComputedStyle(e).backgroundImage.slice(5,-2);
+                await img.decode(); return img.naturalHeight>img.naturalWidth;
+            }"""))
             expect(studio.locator(".live-preview .scene-art")).to_have_attribute("src","goku-header.webp")
         studio.get_by_label("Background size",exact=True).fill("1.25")
         studio.get_by_label("Background horizontal position").fill("61")
@@ -3596,6 +3602,9 @@ class MobileTests(unittest.TestCase):
                 p.set_viewport_size({"width":width,"height":height})
                 p.evaluate("window.scrollTo(0,document.body.scrollHeight)")
                 expect(bg).to_have_css("position","fixed")
+                chosen = "page-scenes/planet-namek.webp" if height>=width else "saiyan-nexus/planet-namek.webp"
+                expect(bg).to_have_css("background-image",re.compile(re.escape(chosen)))
+                self.assertEqual(p.evaluate("S.rbThemes.home.background.art"),"planet-namek.webp")
                 expect(bg).to_have_css("background-size","cover")
                 expect(bg).to_have_css("mask-image","none")
                 self.assertEqual(bg.bounding_box(),dict(x=0,y=0,width=width,height=height))

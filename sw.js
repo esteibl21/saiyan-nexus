@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'saiyan-nexus@' + scope + ':';
-const release = prefix + '1.4-9419d762f03c';
+const release = prefix + '1.4-9118712f4a7c';
 const shell = new URL('index.html', scope).href;
 const FILES = [
   "index.html",
@@ -1449,6 +1449,14 @@ const FILES = [
   "portrait-scenes/videl-pigtails.webp",
   "portrait-scenes/yamcha.webp",
   "portrait-scenes/zarbon.webp",
+  "page-scenes/capsule-horizon.webp",
+  "page-scenes/cell-games-arena.webp",
+  "page-scenes/chamber.webp",
+  "page-scenes/king-kai-planet.webp",
+  "page-scenes/planet-namek.webp",
+  "page-scenes/r4-world.webp",
+  "page-scenes/snake-way.webp",
+  "page-scenes/theme-red.webp",
   "motion-art/buu.webm",
   "motion-art/destructo-disc.webm",
   "motion-art/fei.webm",

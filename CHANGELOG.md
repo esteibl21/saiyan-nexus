@@ -1,5 +1,9 @@
 # Saiyan Training Chamber V1.4
 
+## Android 1.4.57
+
+- Eight backgrounds now extend into the foreground in portrait. Rotate to landscape to see the original wide artwork. [Preview all eight backgrounds](review/1.4.57-expanded-backgrounds.jpg)
+
 ## Android 1.4.56
 
 - Power level XP requirements adjusted.
