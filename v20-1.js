@@ -2,6 +2,43 @@
 
 const round201 = value => Math.round(value * 100) / 100;
 const nutrientKeys201 = ['c','p','f','carb','fat'];
+const extraNutrients = {
+  caffeine:['Caffeine','mg'], sugar:['Total sugar','g'], sodium:['Sodium','mg'],
+  satFat:['Saturated fat','g'], alcohol:['Alcohol','g']
+};
+function activeNutrients() {
+  return Object.keys(extraNutrients).filter(key=>S.trackedNutrients?.includes(key));
+}
+function dailyExtraNutrients() {
+  const record=log(),recipes=recipesFor201(),rows=[];
+  const referenceRecipes=S.blankFood13?[...recipes,...classicRecipes201(true)]:recipes;
+  for(const slot of trackerSlots()){
+    const row=slot[3][smartIndex(slot,record)];
+    if(!row)continue;
+    const recipe=referenceRecipes.find(r=>r.name===row[0] && r.portion===row[1] && (r.slot===slot[1]||r.slot==='any'))||referenceRecipes.find(r=>r.name===row[0]&&r.portion===row[1]);
+    const food={...recipe,...record.labelNutrients?.[slot[2]],name:row[0],portion:row[1]};
+    rows.push(foodPortions.enrich(food,recipe&&recipeParts201(recipe)));
+  }
+  for(const food of record.customFoods||[])if(record['custom_'+food.id] && !food.quickNutrient && food.id!=='nexus_quick_intake'){
+    const recipe=referenceRecipes.find(r=>r.name===food.name&&(r.portion===food.portionPerServing||r.portion===food.portion));
+    const parts=food.parts201;
+    const placeholder=parts?.length===1 && parts[0].name===food.name && parts[0].unit==='servings' && !parts[0].source;
+    rows.push(foodPortions.enrich(food,(!placeholder&&parts?.length)?parts:recipe&&recipeParts201(recipe),Number(food.servings)||1));
+  }
+  return rows;
+}
+function hasNutrientAmount(row,key) {
+  const value=row[key];
+  return value!=null && value!=='' && Number.isFinite(Number(value));
+}
+function nutrientTotal(rows,key) {
+  const reported=rows.filter(row=>hasNutrientAmount(row,key));
+  if(rows.length && !reported.length)return '—';
+  const total=reported.reduce((sum,row)=>sum+Number(row[key]),0);
+  const partial=reported.filter(row=>row.partialNutrients?.includes(key)).length;
+  const estimated=reported.some(row=>row.estimatedNutrients?.includes(key));
+  return (partial?'≥ ':'')+(estimated?'~':'')+round201(total)+' '+extraNutrients[key][1]+(partial?' · '+partial+' partial':'');
+}
 const nutrientNames201 = ['Calories','Protein','Fiber','Carbohydrate','Fat'];
 const category201 = () => ['shop','meals','groceries','rotation'].includes(view) ? 'groceries' :
   ['daily','weekly','exercises','exercise','training','guide'].includes(view) ? 'training' :
@@ -64,12 +101,18 @@ function legacyMacros201(row,done,l){
 }
 function total201(){
   const l=log(),totals=[0,0,0,0,0],missing=[0,0,0,0,0];
-  const add=values=>values.forEach((n,i)=>{if(n==null||!Number.isFinite(+n))missing[i]++;else totals[i]+=+n});
+  const add=(values,partial)=>values.forEach((n,i)=>{
+    if(n==null||!Number.isFinite(+n)){missing[i]++;return;}
+    totals[i]+=+n;if(partial?.includes(nutrientKeys201[i]))missing[i]++;
+  });
   for(const slot of trackerSlots()){
     const row=slot[3][smartIndex(slot,l)];
     if(row)add(legacyMacros201(row,slot[2],l));
   }
-  for(const x of l.customFoods||[])if(l['custom_'+x.id])add(nutrientKeys201.map(k=>x[k]));
+  for(const x of l.customFoods||[])if(l['custom_'+x.id]){
+    const food=foodPortions.enrich(x,x.parts201,Number(x.servings)||1);
+    add(nutrientKeys201.map(k=>food[k]),food.partialNutrients);
+  }
   return {totals,missing};
 }
 function macroPanel201(){
@@ -79,10 +122,10 @@ function macroPanel201(){
     `<div class="guide-row"><b>${name}</b><span>${round201(totals[i])} ${i?'g':'kcal'}${missing[i]?' + unrecorded':''}</span></div>`).join('');
   for(const slot of trackerSlots()){
     const row=slot[3][smartIndex(slot,l)];if(!row)continue;
-    addMacroFields201(el,row[0],legacyMacros201(row,slot[2],l), (i,v)=>{l['override_'+slot[2]+'_'+i]=v});
+    addMacroFields201(el,row[0],legacyMacros201(row,slot[2],l), (i,v)=>{l['override_'+slot[2]+'_'+i]=v}, (l.labelNutrients??={})[slot[2]]??={});
   }
   for(const x of l.customFoods||[])if(l['custom_'+x.id]){
-    addMacroFields201(el,x.name,nutrientKeys201.map(k=>x[k]),(i,v)=>{if(v==='')delete x[nutrientKeys201[i]];else x[nutrientKeys201[i]]=+v});
+    addMacroFields201(el,x.name,nutrientKeys201.map(k=>x[k]),(i,v)=>{if(v==='')delete x[nutrientKeys201[i]];else x[nutrientKeys201[i]]=+v},x);
     if(x.foodPhoto201){
       const b=document.createElement('button');b.textContent='View food photo · '+x.name;
       b.onclick=async()=>{try{const src=await foodPhotoStore201('readonly',s=>s.get(x.foodPhoto201));if(!src)throw Error('Photo unavailable on this device');const img=new Image();img.src=src;img.alt=x.name;img.style.maxWidth='100%';b.replaceWith(img)}catch(err){b.textContent=err.message}};el.append(b);
@@ -90,14 +133,21 @@ function macroPanel201(){
   }
   main.prepend(el);
 }
-function addMacroFields201(el,title,values,update){
+function addMacroFields201(el,title,values,update,extra={}){
   const d=document.createElement('details');d.innerHTML='<summary>'+esc(title)+' · edit macros</summary>';
   nutrientNames201.forEach((name,i)=>{
     const label=document.createElement('label');label.textContent=name+(i?' (g)':' (kcal)');
     const input=document.createElement('input');input.type='number';input.step='any';input.min=0;
     input.value=values[i]??'';input.placeholder='Enter label value';
     input.onchange=()=>{if(!input.validity.valid)return;update(i,input.value);save();render()};label.append(input);d.append(label);
-  });el.append(d);
+  });
+  for(const key of Object.keys(extraNutrients)){
+    const [name,unit]=extraNutrients[key],label=document.createElement('label'),input=document.createElement('input');
+    label.textContent=name+' ('+unit+')';input.type='number';input.step='any';input.min=0;input.value=extra[key]??'';
+    input.onchange=()=>{if(input.validity.valid){if(input.value==='')delete extra[key];else extra[key]=input.valueAsNumber;for(const flag of ['estimatedNutrients','partialNutrients'])if(extra[flag])extra[flag]=extra[flag].filter(k=>k!==key);save();render()}};
+    label.append(input);d.append(label);
+  }
+  el.append(d);
 }
 
 const normalize201=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
@@ -124,33 +174,102 @@ function recipeParts201(meal){
   return [qty201(base,meal.slot==='am'?.5:1,'servings'),qty201(side,1,'servings')];
 }
 function recipesFor201(){
-  return [...classicRecipes201(),...window.recipes201,...(S.library11||[]),...(S.meals11||[])];
+  const recipes=[...classicRecipes201(),...window.recipes201,...(S.library11||[]),...(S.meals11||[])];
+  if(!S.blankFood13||!savedFoodLikes().trim())return recipes;
+  // Setup clears the default menu slots. Their recipes can still match a person's likes.
+  const known=new Set(recipes.map(r=>r.name.toLowerCase()));
+  const match=foodPreferenceMatch(savedFoodLikes(),S.profile14?.exclude,S.profile14?.diet);
+  for(const r of classicRecipes201(true)){
+    const fit=match(recipePreferenceText(r)),name=r.name.toLowerCase();
+    if(fit.allowed&&fit.liked&&!known.has(name)){recipes.push(r);known.add(name);}
+  }
+  return recipes;
+}
+function groceryMeasure201(part){
+  const unit=String(part.unit||'servings').toLowerCase(),name=normalize201(part.name);
+  const mass={g:1,grams:1,kg:1000,oz:28.349523125,lb:453.59237};
+  const volume={ml:1,l:1000,'fl oz':29.5735295625,cups:236.5882365,tbsp:14.78676478125,tsp:4.92892159375};
+  const ref=foodPortions.ingredient({...part,amount:1});
+  if(ref?.source.basis==='g')return {key:foodPortions.canonicalName(ref.source).toLowerCase()+'|mass',factor:ref.amount};
+  if(mass[unit])return {key:name+'|mass',factor:mass[unit]};
+  if(volume[unit])return {key:name+'|volume',factor:volume[unit]};
+  return {key:name+'|'+unit,factor:1};
 }
 function required201(plans){
   const items=new Map();
-  for(const plan of plans)for(const part of plan.parts){
-    const k=ingredientId201(part),entry=items.get(k)||{...part,amount:0};
-    entry.amount+=part.amount*plan.servings;items.set(k,entry);
+  for(const plan of plans){
+    const parts=plan.parts?.length?plan.parts:recipeParts201(recipesFor201().find(r=>r.name===plan.name)||plan);
+    for(const part of parts){
+      const measure=groceryMeasure201(part),entry=items.get(measure.key)||{...part,amount:0};
+      entry.amount+=Number(part.amount)*Number(plan.servings??1)*measure.factor/groceryMeasure201(entry).factor;
+      items.set(measure.key,entry);
+    }
   }
   return [...items.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
 function currentPlans201(){return (S.weekPlans201||{})[S.week]||[]}
 function setPlans201(rows){(S.weekPlans201??={})[S.week]=rows;save();render()}
-function stock201(part){return Number(S.pantry201?.[ingredientId201(part)]?.amount)||0}
-function createPlan201(recipe,day,servings){
-  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,
-    parts:recipeParts201(recipe),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
+function stock201(part){
+ const measure=groceryMeasure201(part);
+ return Object.values(S.pantry201||{}).reduce((total,p)=>{
+   const other=groceryMeasure201(p);
+   return total+(other.key===measure.key?Number(p.amount)*other.factor/measure.factor:0);
+ },0);
 }
-function logPlan201(plan){
-  const record=S.logs[S.week+'-'+plan.day]??={},id='plan_'+plan.id;
-  if(record['custom_'+id])return;
-  record.customFoods??=[];
-  if(!record.customFoods.some(x=>x.id===id)){
-    const x={id,name:plan.name,time:'Planned meal',portion:plan.servings+' servings'};
-    nutrientKeys201.forEach((k,i)=>{if(plan.nutrition[i]!=null)x[k]=round201(plan.nutrition[i]*plan.servings)});
-    record.customFoods.push(x);
-  }
-  record['custom_'+id]=true;save();render();
+function purchase201(part,amount){
+ const id=ingredientId201(part),pantry=S.pantry201??={};
+ pantry[id]={...part,amount:(Number(pantry[id]?.amount)||0)+amount};
+}
+function measuredServing201(count,amount,unit){
+ const fractions={0.25:'¼',0.5:'½',0.75:'¾'};
+ const label=fractions[count]||String(count);
+ return label+(count<=1?' serving':' servings')+' · '+Number(amount.toFixed(2))+' '+unit;
+}
+function mealPortion201(meal,library){
+ const previous=/^(\d+(?:\.\d+)?)\s+servings?$/i.exec(meal.portion||'');
+ if(previous && meal.scannerSource){
+  const {grams,ml,servings}=meal.scannerSource;
+  if(Number.isFinite(servings))return servings+' menu '+(servings===1?'serving':'servings');
+  if(Number.isFinite(grams)||Number.isFinite(ml))return measuredServing201(+previous[1],grams??ml,grams!=null?'g':'mL');
+ }
+ const specific=s=>typeof s==='string' && s.trim() && !/^(?:label serving|(?:\d+(?:\.\d+)?\s*(?:×\s*)?)?servings?)$/i.test(s.trim());
+ if(specific(meal.portion))return meal.portion.trim();
+ const embedded=/\(([^)]*\d[^)]*(?:cups?|oz|grams?|g|ml|tbsp|tsp|pieces?|slices?)[^)]*)\)/i.exec(meal.name||'');
+ if(embedded)return embedded[1];
+ const recipe=library?.find(r=>r.name===meal.name && specific(r.portion));
+ if(recipe)return recipe.portion;
+ return (meal.parts||meal.parts201||[]).filter(p=>p.name && p.amount>0 && p.unit &&
+   !(p.name===meal.name && /serving/i.test(p.unit))).map(p=>[p.amount,p.unit,p.name].join(' ')).join(', ');
+}
+function servingText201(portion,count=1){
+ const amount=Number(count)||1,servings=amount+(amount===1?' serving':' servings');
+ return portion?(amount===1?portion:servings+' · '+portion+' per serving'):servings+' · portion size unrecorded';
+}
+function createPlan201(recipe,day,servings){
+  recipe=foodPortions.enrich(recipe,recipeParts201(recipe));
+  return {id:(crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)),day,servings,name:recipe.name,slot:recipe.slot,scannerSource:recipe.scannerSource,imageUrl:recipe.imageUrl,foodPhoto201:recipe.foodPhoto201,portion:mealPortion201(recipe),
+    parts:recipeParts201(recipe),partialNutrients:recipe.partialNutrients,estimatedNutrients:recipe.estimatedNutrients,extraNutrition:Object.fromEntries(Object.keys(extraNutrients).filter(k=>recipe[k]!=null).map(k=>[k,recipe[k]])),nutrition:nutrientKeys201.map(k=>recipe[k]??null)};
+}
+function plannedFood201(plan){
+ const perServing=mealPortion201(plan,plan.portion?undefined:recipesFor201());
+ const food={id:'plan_'+plan.id,name:plan.name,parts201:plan.parts,partialNutrients:plan.partialNutrients,estimatedNutrients:plan.estimatedNutrients,scannerSource:plan.scannerSource,imageUrl:plan.imageUrl,foodPhoto201:plan.foodPhoto201,time:plan.time?mealClockLabel(plan.time):'Planned meal',portion:servingText201(perServing,plan.servings),portionPerServing:perServing,servings:plan.servings};
+ nutrientKeys201.forEach((k,i)=>{if(plan.nutrition?.[i]!=null)food[k]=round201(plan.nutrition[i]*plan.servings)});
+ for(const key of Object.keys(extraNutrients))if(plan.extraNutrition?.[key]!=null)food[key]=round201(plan.extraNutrition[key]*plan.servings);
+ return foodPortions.enrich(food,plan.parts,plan.servings);
+}
+function logPlan201(plan,useDisplayedPortion=false){
+ const dest=S.week+'-'+plan.day,prior=S.logs[dest],record={...prior},food=plannedFood201(plan),id=food.id;
+ if(record['custom_'+id])return;
+ const foods=record.customFoods||[],old=foods.find(x=>x.id===id);
+ record.customFoods=[...foods.filter(x=>x.id!==id),old && !useDisplayedPortion?old:food];
+ record['custom_'+id]=true;
+ if(+plan.day===S.day){
+  const slot=trackerSlots().find(s=>s[1]===plan.slot);
+  if(slot){record[slot[2]]=false;if(plan.id!=='slot_'+slot[1])record['custom_plan_slot_'+slot[1]]=false;}
+ }
+ S.logs[dest]=record;
+ if(!save()){if(prior)S.logs[dest]=prior;else delete S.logs[dest];alert('Unable to save this meal.');return}
+ render();
 }
 function groceries201(){
   const recipes=recipesFor201(),plans=currentPlans201(),needed=required201(plans);
@@ -177,13 +296,13 @@ function groceries201(){
   const missing=needed.map(i=>({...i,amount:Math.max(0,i.amount-stock201(i))})).filter(i=>i.amount>0.0001);
   q('[data-needs]').textContent=missing.length?'':plans.length?'Your pantry covers all planned ingredients.':'Add a meal to calculate quantities.';
   missing.forEach(i=>{const p=document.createElement('p');p.textContent=display(i)+' ';const purchased=action('Add to pantry',()=>{
-    (S.pantry201??={})[ingredientId201(i)]={...i,amount:round201(stock201(i)+i.amount)};save();render();
+    purchase201(i,i.amount);save();render();
   });purchased.className='pantry201-buy';p.append(purchased);q('[data-needs]').append(p)});
   const available=new Map();for(const r of recipes)for(const part of recipeParts201(r))available.set(ingredientId201(part),part);
   for(const part of [...needed,...Object.values(S.pantry201||{})])available.set(ingredientId201(part),part);
   const pantry=q('[data-pantry]'),select=pantry.part;
   for(const [k,p] of [...available].sort((a,b)=>a[1].name.localeCompare(b[1].name)))select.add(new Option(p.name+' ('+p.unit+')',k));
-  select.onchange=()=>pantry.amount.value=stock201(available.get(select.value));if(select.length)select.onchange();
+  select.onchange=()=>pantry.amount.value=S.pantry201?.[select.value]?.amount||0;if(select.length)select.onchange();
   pantry.onsubmit=e=>{e.preventDefault();const p=available.get(select.value);if(!p)return;S.pantry201??={};if(+pantry.amount.value)S.pantry201[select.value]={...p,amount:+pantry.amount.value};else delete S.pantry201[select.value];save();render();main.querySelector('[data-stock]').open=true};
   for(const p of Object.values(S.pantry201||{})){const line=document.createElement('p');line.textContent=display(p);q('[data-inventory]').append(line)}
   const [cGoal,pGoal]=mids();

@@ -1,0 +1,90 @@
+[
+  [
+    "hard seltzer",
+    "\\b(?:hard seltzer|spiked (?:sparkling )?water|white claw|truly hard)\\b"
+  ],
+  [
+    "margarita",
+    "\\b(?:margarita|ritas?)\\b"
+  ],
+  [
+    "daiquiri",
+    "\\bdaiquiris?\\b"
+  ],
+  [
+    "cocktail",
+    "\\b(?:martini|long island (?:iced? )?tea|mudslide|irish coffee|coffee liqueur|espresso liqueur|moscow mule|bloody mary|hard (?:root beer|lemonade|soda|iced tea)|spiked (?:lemonade|tea|coffee)|sangria)\\b"
+  ],
+  [
+    "vodka",
+    "\\bvodka\\b"
+  ],
+  [
+    "whiskey",
+    "\\b(?:whisk(?:e)?y|bourbon|scotch)\\b"
+  ],
+  [
+    "gin",
+    "\\bgin\\b"
+  ],
+  [
+    "rum",
+    "\\brum\\b"
+  ],
+  [
+    "cider",
+    "\\bcider\\b"
+  ],
+  [
+    "sake",
+    "\\bsake\\b"
+  ],
+  [
+    "wine",
+    "\\b(?:wine|chardonnay|merlot|pinot|cabernet|prosecco|riesling|sauvignon|champagne|moscato|zinfandel)\\b"
+  ],
+  [
+    "soda",
+    "\\b(?:root ?beer|ginger (?:ale|beer)|birch beer|cream soda)\\b"
+  ],
+  [
+    "beer",
+    "\\b(?:beer|lager|stout|pilsner|pale ale|ipa|heineken|bud light|budweiser|coors|corona extra|miller lite|guinness|stella artois|modelo)\\b"
+  ],
+  [
+    "smoothie",
+    "\\bsmoothies?\\b"
+  ],
+  [
+    "iced tea",
+    "\\b(?:iced? (?:black |green |sweet |lemon |peach )?tea|sweet(?:ened)? tea|tea,? (?:iced|ready.to.drink)|brisk (?:iced )?tea)\\b"
+  ],
+  [
+    "tea",
+    "\\b(?:tea|matcha|chai|oolong|yerba mate)\\b"
+  ],
+  [
+    "latte",
+    "\\b(?:latt[e\u00e9]s?|caffelatte)\\b"
+  ],
+  [
+    "coffee",
+    "\\b(?:coffee|espresso|cappuccino|macchiato|americano|mocha|frappuccino|cold brew|ristretto|doubleshot|tripleshot)\\b"
+  ],
+  [
+    "energy drink",
+    "\\b(?:energy (?:drinks?|beverages?|shots?)|red bull|rockstar|monster energy|celsius|alani nu|c4 energy|nos energy|baya energy)\\b"
+  ],
+  [
+    "water",
+    "\\b(?:club soda|soda water|tonic water|(?:vitamin|coconut|sparkling|carbonated|mineral|purified|spring|distilled|bottled|tap|electrolyte|drinking|artesian|flavou?red) water|vitaminwater|seltzer|dasani|aquafina|water,? (?:bottled|tap|nfs|carbonated|mineral|spring|sparkling|purified|distilled))\\b|^(?:(?:plain|still|carbonated,?) )?water$"
+  ],
+  [
+    "juice",
+    "\\b(?:juices?|cran-grape|cran-apple|clamato|nectar|lemonade|limeade)\\b"
+  ],
+  [
+    "soda",
+    "\\b(?:sodas?|colas?(?! company\\b)|coke|pepsi|sprite|fanta|sunkist|(?:dr|diet dr)\\.? pepper|m(?:oun)?t(?:ain|n) dew|7 ?up|soft drinks?|carbonated beverages?)\\b"
+  ]
+]

@@ -1,0 +1,16 @@
+ONNX Runtime Web 1.23.2, Microsoft and contributors, MIT License.
+https://github.com/microsoft/onnxruntime
+
+PP-OCRv4 detection and recognition models from PaddleOCR, packaged in
+RapidOCR ONNX Runtime 1.4.4, Apache License 2.0. The character table is
+extracted from the recognition model.
+https://github.com/PaddlePaddle/PaddleOCR
+https://pypi.org/project/rapidocr-onnxruntime/1.4.4/
+
+Swin Food-101 by aspis, quantized ONNX conversion by onnx-community, Apache 2.0.
+https://huggingface.co/onnx-community/swin-finetuned-food101-ONNX
+
+The local catalogs use USDA FoodData Central branded and survey foods.
+Additional live UPC records come from Open Food Facts under ODbL.
+https://fdc.nal.usda.gov/
+https://world.openfoodfacts.org/data

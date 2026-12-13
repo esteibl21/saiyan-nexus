@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recipient setup · Saiyan Training Chamber</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#081322;color:#f6f3ed;font:16px/1.4 system-ui,sans-serif}
+main{display:grid;gap:12px;max-width:600px;margin:auto;padding:16px}
+h1{margin:0;font-size:clamp(23px,5vw,31px)}
+nav{display:flex;align-items:center;gap:8px}nav button,select{font:inherit;background:#15273a;color:#f6f3ed;border:1px solid #74879a;border-radius:6px;min-height:44px;padding:5px 9px}
+select{flex:1;min-width:0}nav button:disabled{opacity:.4}
+figure{margin:0}figure a{display:block;text-align:center;background:#060d16;border-radius:7px}
+img{display:block;margin:auto;max-width:100%;height:min(63dvh,665px);object-fit:contain}
+figcaption{margin-top:10px;color:#e0e8f1}a{color:#ffd978}
+</style>
+</head>
+<body>
+<main>
+<h1>Recipient setup</h1>
+<nav aria-label="Walkthrough steps">
+<button id="prev" aria-label="Previous step">‹</button>
+<select id="steps" aria-label="Choose a setup step"></select>
+<button id="next" aria-label="Next step">›</button>
+</nav>
+<figure aria-live="polite"><a id="zoom" aria-label="Open full-size screenshot"><img id="screen" alt=""></a><figcaption id="caption"></figcaption></figure>
+</main>
+<script>
+const steps=[
+ ['Activate this phone','33-recipient-activation','The recipient sends their device request to you. After you approve it in your personal app, they paste the code and tap Activate. The device request is hidden in this Android test screenshot.'],
+ ['Your profile','28-setup-profile','They enter their age, height, weight, activity level and goal. The following screens use sample answers.'],
+ ['Your training','29-setup-training','They choose their equipment, experience, available time, training days and any exercises to avoid.'],
+ ['Your meals','30-setup-meals','They choose their food preferences, ingredients to exclude and usual meal times.'],
+ ['Review your plan','31-setup-review','They can edit the suggested targets, workouts and meals before tapping Save personalized plan. Their own dashboard opens next.']
+];
+const select=document.getElementById('steps'),prev=document.getElementById('prev'),next=document.getElementById('next');
+const screen=document.getElementById('screen'),zoom=document.getElementById('zoom'),caption=document.getElementById('caption');
+steps.forEach(([label],i)=>select.add(new Option((i+1)+' / '+steps.length+' · '+label,i)));
+function show(index){
+ const [title,file,description]=steps[index];
+ select.selectedIndex=index;prev.disabled=index===0;next.disabled=index===steps.length-1;
+ screen.src=zoom.href='mobile/'+file+'.png';screen.alt=title+' screen';caption.textContent=description;
+}
+select.onchange=()=>show(select.selectedIndex);
+prev.onclick=()=>show(select.selectedIndex-1);next.onclick=()=>show(select.selectedIndex+1);
+show(0);
+</script>
+</body>
+</html>

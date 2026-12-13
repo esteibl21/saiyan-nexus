@@ -1,6 +1,6 @@
 {
-  "name": "Saiyan Nexus",
-  "short_name": "Saiyan Nexus",
+  "name": "Saiyan Training Chamber",
+  "short_name": "Training Chamber",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -16,7 +16,18 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
-  "id": "./"
+  "id": "./",
+  "description": "Train, plan meals and track your progress.",
+  "categories": [
+    "fitness",
+    "health"
+  ]
 }
